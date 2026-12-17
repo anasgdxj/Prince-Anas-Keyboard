@@ -314,8 +314,8 @@ jobs:
           PY
           apksigner verify --verbose work/output/Prince-Anas-Keyboard-phase1-release.apk \
             | tee work/output/final-signature-schemes.txt
-          grep -q "Verified using v2 scheme: true" work/output/final-signature-schemes.txt
-          grep -q "Verified using v3 scheme: true" work/output/final-signature-schemes.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" work/output/final-signature-schemes.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" work/output/final-signature-schemes.txt
           aapt dump badging work/output/Prince-Anas-Keyboard-phase1-release.apk \
             | head -n 6 | tee work/output/apk-badging.txt
           sha256sum work/output/Prince-Anas-Keyboard-phase1-release.apk \
