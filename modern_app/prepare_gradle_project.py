@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import shutil
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -123,6 +124,39 @@ def prepare_sources(src: Path, dest: Path) -> dict[str, int]:
         "byte_array_helper_relocated": int(relocated),
     }
 
+def repair_jadx_output(java_root: Path) -> dict[str, int]:
+    """Repair small, deterministic JADX syntax failures without dropping app classes."""
+    repaired = {"glide_get_root_methods": 0, "dictionary_editor_image_view_declarations": 0}
+    for filename in ("ErrorRequestCoordinator.java", "ThumbnailRequestCoordinator.java"):
+        candidates = list(java_root.rglob(filename))
+        for file in candidates:
+            text = file.read_text(encoding="utf-8", errors="replace")
+            pattern = r"public\\s+RequestCoordinator\\s+getRoot\\(\\)\\s*\\{.*?\\n\\s*\\}"
+            replacement = (
+                "public RequestCoordinator getRoot() {\\n"
+                "        synchronized (this.requestLock) {\\n"
+                "            return this.parent == null ? this : this.parent.getRoot();\\n"
+                "        }\\n"
+                "    }"
+            )
+            updated, count = re.subn(pattern, replacement, text, count=1, flags=re.S)
+            if count:
+                file.write_text(updated, encoding="utf-8")
+                repaired["glide_get_root_methods"] += 1
+
+    dictionary_files = list(java_root.rglob("DictionaryEditor.java"))
+    for file in dictionary_files:
+        text = file.read_text(encoding="utf-8", errors="replace")
+        updated, count = re.subn(
+            r"\\?\\?\\s+r1\\s*=\\s*\\(ImageView\\)",
+            "final ImageView r1 = (ImageView)",
+            text,
+        )
+        if count:
+            file.write_text(updated, encoding="utf-8")
+            repaired["dictionary_editor_image_view_declarations"] += count
+    return repaired
+
 def modernize_manifest(src: Path, dest: Path) -> dict[str, int]:
     tree = ET.parse(src)
     root = tree.getroot()
@@ -198,6 +232,7 @@ def main() -> None:
     resource_count = copy_tree(apk / "res", main_dir / "res")
     resource_aliases = normalize_resource_identifiers(main_dir / "res")
     source_stats = prepare_sources(args.jadx_sources, main_dir / "java")
+    source_stats.update(repair_jadx_output(main_dir / "java"))
     source_stats["java_files_with_rewritten_resource_names"] = rewrite_java_resource_references(
         main_dir / "java", resource_aliases
     )
