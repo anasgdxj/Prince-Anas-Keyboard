@@ -105,36 +105,13 @@ jobs:
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Decompile DEX to Java with JADX 1.5.7
+      - name: Prepare Gradle app and legacy bytecode project
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL \
-            "https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip" \
-            -o work/jadx.zip
-          mkdir -p work/jadx-bin
-          unzip -q work/jadx.zip -d work/jadx-bin
-          JADX_BIN="$(find work/jadx-bin -type f -path '*/bin/jadx' -print -quit)"
-          test -x "${JADX_BIN}"
-          set +e
-          "${JADX_BIN}" --show-bad-code \
-            -d work/output/jadx work/input/reconstructed-original.apk \
-            2>&1 | tee work/output/jadx.log
-          JADX_STATUS="${PIPESTATUS[0]}"
-          set -e
-          echo "${JADX_STATUS}" > work/output/jadx.exit-code
-          test -d work/output/jadx/sources
-          SOURCE_COUNT="$(find work/output/jadx/sources -name '*.java' | wc -l)"
-          echo "JADX exit code: ${JADX_STATUS}; generated Java files: ${SOURCE_COUNT}"
-          test "${SOURCE_COUNT}" -gt 100
-
-      - name: Prepare the Gradle app source set and modern manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 modern_app/prepare_gradle_project.py \
-            --jadx-sources work/output/jadx/sources \
+          python3 modern_app/prepare_gradle_from_smali.py \
             --apktool-project work/output/apktool-full \
+            --bytecode-project work/output/apktool-gradle \
             --project-root modern_app/gradle
           test -s modern_app/gradle/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
@@ -150,24 +127,64 @@ jobs:
           for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
               for item in app.findall(tag):
                   components.append((tag, item.attrib.get(android + "name"), item.attrib.get(android + "exported")))
-          missing = [x for x in components if x[2] not in ("true", "false")]
+          missing = [item for item in components if item[2] not in ("true", "false")]
           assert not missing, f"components missing android:exported: {missing}"
-          names = {name: exported for _, name, exported in components}
-          assert names.get("com.android.inputmethod.latin.DictionaryEditor") == "true"
-          assert names.get("com.android.inputmethod.latin.spellcheck.AndroidSpellCheckerService") == "true"
-          print(f"Manifest validated: {len(components)} components all declare android:exported.")
+          ime = next((e for e in app.findall("service") if e.get(android + "name") == "com.android.inputmethod.latin.DictionaryEditor"), None)
+          assert ime is not None and ime.get(android + "exported") == "true"
+          assert ime.get(android + "permission") == "android.permission.BIND_INPUT_METHOD"
+          print(f"Manifest validated: {len(components)} components declare android:exported; IME binding protected.")
           PY
 
-      - name: Assemble debug APK using Android Gradle Plugin
+      - name: Compile preserved legacy Smali into DEX
         shell: bash
         run: |
-          set -o pipefail
+          set -euo pipefail
+          java -jar work/apktool.jar b -f \
+            work/output/apktool-gradle \
+            -o work/output/legacy-bytecode.apk 2>&1 | tee work/output/apktool-bytecode-build.log
+          test -s work/output/legacy-bytecode.apk
+          unzip -Z1 work/output/legacy-bytecode.apk | grep -E '^classes[0-9]*\\.dex$' | sort -V \
+            | tee work/output/legacy-dex-list.txt
+          test -s work/output/legacy-dex-list.txt
+          echo "Legacy DEX files: $(wc -l < work/output/legacy-dex-list.txt)"
+
+      - name: Assemble Gradle APK and inject preserved application bytecode
+        shell: bash
+        run: |
+          set -euo pipefail
           gradle --no-daemon --stacktrace \
             --project-dir modern_app/gradle \
             :app:assembleDebug 2>&1 | tee work/output/gradle-build.log
           test -s modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
+
+          python3 modern_app/inject_legacy_dex.py \
+            --gradle-apk modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
+            --legacy-apk work/output/legacy-bytecode.apk \
+            --apktool-project work/output/apktool-gradle \
+            --output work/output/prince-anas-phase1-unsigned.apk \
+            2>&1 | tee work/output/dex-injection.log
+
+          keytool -genkeypair -v \
+            -keystore work/output/phase1-debug.keystore \
+            -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          zipalign -f -p 4 \
+            work/output/prince-anas-phase1-unsigned.apk \
+            work/output/prince-anas-phase1-aligned.apk
+          apksigner sign \
+            --ks work/output/phase1-debug.keystore \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out work/output/Prince-Anas-Keyboard-phase1-debug.apk \
+            work/output/prince-anas-phase1-aligned.apk
+          apksigner verify --verbose work/output/Prince-Anas-Keyboard-phase1-debug.apk \
+            | tee work/output/apk-signature-verification.txt
+          aapt dump badging work/output/Prince-Anas-Keyboard-phase1-debug.apk \
+            | head -n 6 | tee work/output/apk-badging.txt
+          sha256sum work/output/Prince-Anas-Keyboard-phase1-debug.apk \
             | tee work/output/debug-apk.sha256
+          test -s work/output/Prince-Anas-Keyboard-phase1-debug.apk
 
       - name: Publish phase 1 build report
         if: always()
@@ -180,8 +197,8 @@ jobs:
             echo "- Android Gradle Plugin: 9.5.3"
             echo "- compileSdk / targetSdk: 36 / 36"
             echo "- minSdk: 24"
-            echo "- AndroidX: legacy source copies are excluded and stable Maven dependencies are declared"
-            echo "- Original DEX Java source and decoded resources are reconstructed during CI"
+            echo "- AndroidX: maintained Maven dependencies are packaged in the Gradle base DEX; duplicate legacy AndroidX Smali is excluded"
+            echo "- Original Smali bytecode is rebuilt into secondary DEX files and injected after Gradle packaging"
             echo ""
             if [ -f work/output/gradle-build.log ]; then
               if grep -q "BUILD SUCCESSFUL" work/output/gradle-build.log; then
