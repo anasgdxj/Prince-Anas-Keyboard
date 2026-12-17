@@ -140,6 +140,46 @@ jobs:
           for item in missing[:25]:
               print("MISSING_LAYOUT", *item)
           PY
+          # Inspect the original resource table independently of Apktool. The legacy APK
+          # contains compiled XML payloads under obfuscated filenames; do not guess paths.
+          AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
+          "${AAPT2}" dump resources work/input/reconstructed-original.apk \
+            > work/output/aapt2-resources-dump.txt 2> work/output/aapt2-resources-dump.err || true
+          grep -Eo 'res/layout[^ )]+' work/output/aapt2-resources-dump.txt \
+            | sort -u > work/output/aapt2-layout-paths.txt || true
+          : > work/output/aapt2-layout-xmltree.txt
+          while IFS= read -r resource_path; do
+            [ -n "${resource_path}" ] || continue
+            {
+              echo "===== ${resource_path} ====="
+              "${AAPT2}" dump xmltree work/input/reconstructed-original.apk --file "${resource_path}" 2>&1 || true
+            } >> work/output/aapt2-layout-xmltree.txt
+          done < work/output/aapt2-layout-paths.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import collections
+          root = Path("work/output/apktool-full/unknown")
+          binary_xml = []
+          if root.exists():
+              for path in root.rglob("*"):
+                  if path.is_file():
+                      try:
+                          with path.open("rb") as stream:
+                              header = stream.read(8)
+                          if len(header) >= 8 and header[:4] == bytes.fromhex("03000800"):
+                              binary_xml.append((path.relative_to(root).as_posix(), path.stat().st_size))
+                      except OSError:
+                          pass
+          report = Path("work/output/unknown-binary-xml-inventory.txt")
+          report.write_text(
+              f"binary_xml_count={len(binary_xml)}\\n" +
+              "\\n".join(f"{size}\\t{name}" for name, size in binary_xml),
+              encoding="utf-8",
+          )
+          print(f"UNKNOWN_BINARY_XML_COUNT={len(binary_xml)}")
+          print(f"AAPT2_LAYOUT_PATH_COUNT={sum(1 for _ in Path('work/output/aapt2-layout-paths.txt').open(encoding='utf-8'))}")
+          PY
+          echo "AAPT2 resource-table inspection completed (diagnostic only)."
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
