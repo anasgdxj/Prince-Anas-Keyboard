@@ -54,8 +54,53 @@ jobs:
       - name: Decode APK resources and manifest (DEX handled separately by JADX)
         shell: bash
         run: |
+          set -euo pipefail
+          cp work/input/reconstructed-original.apk work/input/resources-only.apk
+          # Keep the original APK untouched for JADX; remove DEX only from this temporary copy.
+          zip -q -d work/input/resources-only.apk 'classes*.dex' || true
+          if unzip -Z1 work/input/resources-only.apk | grep -Eq '(^|/)classes([0-9]+)?\.dex
+
+      - name: Decompile DEX to Java
+        shell: bash
+        run: |
           set +e
-          java -jar work/apktool.jar d --no-src -f work/input/reconstructed-original.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
+          work/jadx/bin/jadx --show-bad-code -d work/output/jadx work/input/reconstructed-original.apk 2>&1 | tee work/output/jadx.log
+          echo "${PIPESTATUS[0]}" > work/output/jadx.exit-code
+          set -e
+
+      - name: Summarize decompilation
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "# Legacy APK decompilation result"
+            echo
+            echo "- Source: GitHub Release v0.1.0 extraction bundle"
+            echo "- APKTool resource-only exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
+            echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
+            echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
+            echo
+            echo "This artifact is a read-only reverse-engineering reference. Do not edit or replace original package/service identifiers."
+          } > work/output/RESULT.md
+          cat work/output/RESULT.md
+          cd work
+          zip -qr legacy-decompilation.zip output
+
+      - name: Upload decompilation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-legacy-decompilation
+          path: work/legacy-decompilation.zip
+          if-no-files-found: error
+          retention-days: 7
+; then
+            echo "DEX files remain in the resource-only APK" >&2
+            exit 1
+          fi
+          set +e
+          java -jar work/apktool.jar d --no-src -f work/input/resources-only.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
           echo "${PIPESTATUS[0]}" > work/output/apktool.exit-code
           set -e
 
