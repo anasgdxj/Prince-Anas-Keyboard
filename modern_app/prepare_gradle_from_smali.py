@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 APP_ID = "com.anasgdxj.princekeyboard"
 RESOURCE_TAGS = {
     "attr", "bool", "color", "dimen", "drawable", "fraction", "id", "integer",
