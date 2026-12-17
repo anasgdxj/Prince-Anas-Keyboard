@@ -72,8 +72,8 @@ def update_manifest(project: Path, report: list[str]) -> None:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
     text, icon_count = re.subn(
-        r'(<application\\b[^>]*android:icon=")[^"]+(")',
-        r'\\1@mipmap/ic_launcher\\2',
+        r'(<application\b[^>]*android:icon=")[^"]+(")',
+        r'\1@mipmap/ic_launcher\2',
         text,
         count=1,
     )
