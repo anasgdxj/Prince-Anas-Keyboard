@@ -7,24 +7,30 @@ on:
       - ".github/workflows/decompile-legacy-apk.yml"
 
 permissions:
-  actions: write
   contents: read
 
 jobs:
   decompile:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download the APK extraction bundle
+      - name: Install required utilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq curl unzip zip
+
+      - name: Download and reconstruct the original APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p work/input work/output
           curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v0.1.0" -o work/release.json
-          ASSET_URL="$(jq -r '.assets[] | select(.name == "keyboard_prince_fahoodi_extracted_bundle.zip") | .browser_download_url' work/release.json)"
+          ASSET_URL="$(jq -r '.assets[] | select(.name == "keyboard_prince_fahoodi_extracted_bundle.zip") | .browser_download_url' work/release.json | head -n 1)"
           test -n "$ASSET_URL" && test "$ASSET_URL" != "null"
           curl -fL "$ASSET_URL" -o work/input/extraction.zip
           unzip -q work/input/extraction.zip -d work/input/extracted
@@ -32,17 +38,16 @@ jobs:
           test -n "$APK_DIR"
           (cd "$APK_DIR" && zip -qr "$GITHUB_WORKSPACE/work/input/reconstructed-original.apk" .)
           test -s work/input/reconstructed-original.apk
+          echo "Reconstructed APK size: $(stat -c%s work/input/reconstructed-original.apk) bytes"
 
       - name: Install JADX and APKTool
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq jq curl unzip zip
-          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*\\.jar$"))][0].browser_download_url')"
-          JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$"))][0].browser_download_url')"
-          test -n "$APKTOOL_URL" && test "$APKTOOL_URL" != "null"
-          test -n "$JADX_URL" && test "$JADX_URL" != "null"
+          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*\\.jar$"))][0].browser_download_url // empty')"
+          JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$"))][0].browser_download_url // empty')"
+          test -n "$APKTOOL_URL"
+          test -n "$JADX_URL"
           curl -fL "$APKTOOL_URL" -o work/apktool.jar
           curl -fL "$JADX_URL" -o work/jadx.zip
           unzip -q work/jadx.zip -d work/jadx
@@ -51,52 +56,17 @@ jobs:
           java -jar work/apktool.jar --version
           work/jadx/bin/jadx --version
 
-      - name: Decode APK resources and manifest (DEX handled separately by JADX)
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp work/input/reconstructed-original.apk work/input/resources-only.apk
-          # Keep the original APK untouched for JADX; remove DEX only from this temporary copy.
-          zip -q -d work/input/resources-only.apk 'classes*.dex' || true
-          if unzip -Z1 work/input/resources-only.apk | grep -Eq '(^|/)classes([0-9]+)?\.dex
-
-      - name: Decompile DEX to Java
+      - name: Decode resources and manifest with APKTool
         shell: bash
         run: |
           set +e
-          work/jadx/bin/jadx --show-bad-code -d work/output/jadx work/input/reconstructed-original.apk 2>&1 | tee work/output/jadx.log
-          echo "${PIPESTATUS[0]}" > work/output/jadx.exit-code
+          cp work/input/reconstructed-original.apk work/input/resources-only.apk
+          zip -q -d work/input/resources-only.apk 'classes*.dex'
+          REMOVE_EXIT=$?
           set -e
-
-      - name: Summarize decompilation
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "# Legacy APK decompilation result"
-            echo
-            echo "- Source: GitHub Release v0.1.0 extraction bundle"
-            echo "- APKTool resource-only exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
-            echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
-            echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
-            echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
-            echo
-            echo "This artifact is a read-only reverse-engineering reference. Do not edit or replace original package/service identifiers."
-          } > work/output/RESULT.md
-          cat work/output/RESULT.md
-          cd work
-          zip -qr legacy-decompilation.zip output
-
-      - name: Upload decompilation artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: prince-anas-legacy-decompilation
-          path: work/legacy-decompilation.zip
-          if-no-files-found: error
-          retention-days: 7
-; then
-            echo "DEX files remain in the resource-only APK" >&2
+          echo "DEX removal exit code: $REMOVE_EXIT"
+          if unzip -Z1 work/input/resources-only.apk | grep -Eq '(^|/)classes([0-9]+)?\\.dex$'; then
+            echo "DEX files remain in the temporary resource-only APK" >&2
             exit 1
           fi
           set +e
@@ -104,7 +74,7 @@ jobs:
           echo "${PIPESTATUS[0]}" > work/output/apktool.exit-code
           set -e
 
-      - name: Decompile DEX to Java
+      - name: Decompile DEX with JADX
         shell: bash
         run: |
           set +e
@@ -116,6 +86,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          mkdir -p work/output
           {
             echo "# Legacy APK decompilation result"
             echo
@@ -125,7 +96,7 @@ jobs:
             echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
             echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo
-            echo "This artifact is a read-only reverse-engineering reference. Do not edit or replace original package/service identifiers."
+            echo "This artifact is a read-only reverse-engineering reference. The production rebuild will use a new application ID and a new signing key."
           } > work/output/RESULT.md
           cat work/output/RESULT.md
           cd work
