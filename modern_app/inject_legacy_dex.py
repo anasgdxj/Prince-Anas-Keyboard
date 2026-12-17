@@ -114,20 +114,29 @@ def main() -> None:
         next_index = max(dex_sort(name)[0] for name in legacy_dex) + 1
         added: list[tuple[str, bytes]] = []
         bridge_classes: set[str] = set()
+        skipped_gradle_dex: list[str] = []
+        marker = "Lcom/anasgdxj/princekeyboard/BuildMarker;"
         for source_name in gradle_dex:
             source_data = gradle_zip.read(source_name)
             defined = dex_defined_classes(source_data)
+            # AGP may emit Kotlin runtime, Android API stubs and R8 support DEX
+            # files even when they are not application code. Only inject the
+            # DEX that contains our marker, and require every class in it to be
+            # owned by this application package.
+            if marker not in defined:
+                skipped_gradle_dex.append(source_name)
+                continue
             unexpected = sorted(name for name in defined
                                 if not name.startswith("Lcom/anasgdxj/princekeyboard/"))
             if unexpected:
                 raise SystemExit(
-                    "Gradle bridge DEX contains non-project/runtime classes; "
+                    "Gradle marker DEX contains non-project/runtime classes; "
                     f"refusing unsafe injection: {unexpected[:20]}"
                 )
-            duplicates = sorted(defined & legacy_classes)
+            duplicates = sorted(defined & (legacy_classes | bridge_classes))
             if duplicates:
                 raise SystemExit(
-                    "Gradle bridge DEX duplicates legacy application classes: "
+                    "Gradle marker DEX duplicates existing classes: "
                     f"{duplicates[:20]}"
                 )
             bridge_classes.update(defined)
@@ -167,6 +176,7 @@ def main() -> None:
         raise SystemExit("Gradle bridge marker class is missing from generated DEX")
     print(f"Original legacy DEX files preserved={len(legacy_dex)}")
     print(f"Gradle DEX files appended={len(added)}")
+    print(f"Non-application Gradle DEX files skipped={len(skipped_gradle_dex)}")
     print(f"Gradle bridge classes validated={len(bridge_classes)}; no platform or duplicate classes found")
     print("Final DEX order: " + ", ".join(final_dex))
     print("Original manifest, resource table, assets, native libraries and unknown payload retained.")
