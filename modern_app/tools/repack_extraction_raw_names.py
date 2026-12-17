@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, struct, zipfile
 from pathlib import Path
 
-LOCAL=b"PK\\x03\\x04"; CENTRAL=b"PK\\x01\\x02"; EOCD=b"PK\\x05\\x06"; DESCRIPTOR=b"PK\\x07\\x08"
+LOCAL=b"PK\x03\x04"; CENTRAL=b"PK\x01\x02"; EOCD=b"PK\x05\x06"; DESCRIPTOR=b"PK\x07\x08"
 
 def strip_unicode_path(extra):
     out=bytearray(); pos=0
