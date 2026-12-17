@@ -7,7 +7,7 @@ import re
 import zipfile
 from pathlib import Path
 
-DEX_RE = re.compile(r"^classes(\\d*)\\.dex$")
+DEX_RE = re.compile(r"^classes(\d*)\.dex$")
 
 
 def dex_sort(name: str) -> tuple[int, str]:
@@ -85,7 +85,9 @@ def main() -> None:
             raise SystemExit(f"Duplicate ZIP entries found: {duplicates[:10]}")
         if len(final_dex) != len(legacy_dex) + len(added):
             raise SystemExit("Final APK DEX count does not match the injection report")
-        if final_zip.read("resources.arsc") != zipfile.ZipFile(args.legacy_apk).read("resources.arsc"):
+        with zipfile.ZipFile(args.legacy_apk, "r") as source_zip:
+            original_resources = source_zip.read("resources.arsc")
+        if final_zip.read("resources.arsc") != original_resources:
             raise SystemExit("Original resource table changed during DEX injection")
 
     print(f"Original legacy DEX files preserved={len(legacy_dex)}")
