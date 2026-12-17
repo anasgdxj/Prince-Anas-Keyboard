@@ -2,55 +2,55 @@
 
 ## 1. Project overview
 
-This repository is for rebuilding and maintaining the Android keyboard formerly branded **كيبورد البرنس فهودي**. The target display name is **كيبورد البرنس أنس**.
+Rebuild the former **كيبورد البرنس فهودي** as a maintainable Android keyboard named **كيبورد البرنس أنس**.
 
-Core function: an Android soft keyboard (IME) that lets users enter text through the system input-method interface. Preserve existing keyboard behavior while reconstructing a maintainable source project.
-
-Current state: only an APK extraction bundle is available. It contains binary Android resources and two DEX files; it is not a ready-to-build source project.
+The owner confirmed on 2026-12-17 that the old signing key and passwords are unavailable. The new app must therefore be a separate installation with a **new application ID and a newly generated signing key**. Do not attempt to update or overwrite the old installation.
 
 ## 2. Repository structure
 
-- `legacy_reference/`: immutable decoded/extracted reference from the original APK. Read-only. Never edit original files here.
-- `modern_app/`: clean, buildable Android application source. All future app implementation and requested UI/link changes belong here.
-- Root documentation: project requirements and build/test notes.
+- `legacy_reference/`: immutable APK/decompilation reference. Read only.
+- `modern_app/`: the new Android project. All production implementation belongs here.
+- `.github/workflows/`: repeatable analysis and build workflows.
 
-Do not invent a framework or package ID. Determine the original app technology, application ID, manifest declarations, and InputMethodService before making implementation decisions.
+The original package ID `com.prince_fahd08np` is historical reference only. Target application ID: `com.anasgdxj.princekeyboard`. Keep legacy Java class names where required for compatibility between reconstructed code, resources and manifest declarations; Android application ID and Java package names are separate concepts.
 
 ## 3. Requested branding and links
 
 - App display name: `كيبورد البرنس أنس`
-- Former display name/text to replace: `كيبورد البرنس فهودي` and `فهودي` when used as the developer/brand name.
 - Instagram: https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg==
 - YouTube: https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ
 - Telegram: https://t.me/Lightforever0
 
-Before changing UI structure, inspect the original settings/about/contact screens and determine how many social/contact actions already exist. Prefer updating existing controls. Add a control only when needed to expose one of the three requested links, matching the established layout.
+The original About page already has three social actions. Update those existing destinations; do not add duplicate buttons. Also audit other legacy entry points that open old channel URLs, but do not redirect unrelated tutorials/video links without verifying their purpose.
 
-## 4. Preservation constraints
+## 4. Functional requirements
 
-1. Do not change the Android application ID/package name unless separately requested.
-2. Do not change internal resource IDs, view IDs, component identifiers, or the InputMethodService declaration.
-3. Do not remove or alter keyboard functionality unrelated to the branding/link task.
-4. Do not modify files under `legacy_reference/`.
-5. Do not alter signing keys, keystores, passwords, API secrets, or other credentials.
-6. Never commit signing material, private tokens, personal data, or generated secrets.
-7. Do not claim the APK is updated or buildable until an actual build and installation test succeeds.
+Preserve/reconstruct the keyboard as an Android IME, not merely a launcher shell:
+- IME service registration, metadata and system enable/select flow.
+- Actual key rendering and text input through `InputConnection`.
+- Arabic and English layouts and language switching.
+- Suggestions, dictionary and user dictionary where source evidence supports them.
+- Existing themes/skins, settings, keyboard height/size and other established preferences.
+- Existing auxiliary screens/features and external links, subject to compatibility and current Android permission constraints.
 
-## 5. Implementation approach
+Do not claim a feature is preserved until its implementation is found and tested. Separate confirmed functionality, reconstructed functionality, and features that remain unverified.
 
-1. Decode the original manifest/resources and decompile both DEX files.
-2. Search all readable resource/source text for the old brand and existing social/contact URLs.
-3. Document the exact files and current UI locations before editing.
-4. Reconstruct the app cleanly under `modern_app/`; use the original project technology only if evidence supports it. Otherwise document the chosen reconstruction framework and why.
-5. Implement only the requested branding and link changes.
-6. Keep the original package/application ID and InputMethodService contract.
-7. Build a debug APK and test installation, keyboard enablement, keyboard selection, text entry, settings navigation, and all three external links.
+## 5. Reverse-engineering and implementation constraints
+
+1. Keep `legacy_reference/` unchanged.
+2. Use JADX output to understand Java behavior; do not assume decompiled Java is directly buildable.
+3. Decode resources and manifest separately with APKTool or another verified tool.
+4. Build the new app under `modern_app/` with the target application ID above.
+5. Generate new signing material only in a secure build/release process. Never commit keystores, passwords, tokens or private credentials.
+6. Preserve existing behavior where technically and legally possible; modernize obsolete APIs only when needed for a working Android build.
+7. Do not alter legal creator/publisher attribution without the owner's explicit confirmation.
+8. Do not publish a release APK until build, install, enable/select IME, Arabic/English typing, settings and social-link tests pass.
 
 ## 6. Completion report
 
-For every implementation change, report:
-- Files modified.
-- Old brand strings replaced.
-- Exact UI locations where Instagram, YouTube, and Telegram are exposed.
-- Confirmation that package ID, internal IDs, and InputMethodService were preserved.
-- Build result and manual tests still required.
+Report:
+- Files changed and why.
+- Features reconstructed versus still pending.
+- New application ID and signing approach (never disclose private signing secrets).
+- Build status and APK artifact location.
+- Tests actually run and their results.
