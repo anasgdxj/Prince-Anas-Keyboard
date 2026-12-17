@@ -30,6 +30,57 @@ def copy_tree(src: Path, dst: Path) -> int:
     shutil.copytree(src, dst, dirs_exist_ok=True)
     return sum(1 for p in dst.rglob("*") if p.is_file())
 
+def normalize_resource_identifiers(res_root: Path) -> dict[tuple[str, str], str]:
+    """Repair illegal legacy resource symbol names while preserving resource IDs."""
+    aliases: dict[tuple[str, str], str] = {}
+    for file in res_root.glob("values*/*.xml"):
+        try:
+            tree = ET.parse(file)
+        except ET.ParseError as exc:
+            raise SystemExit(f"Invalid values XML {file}: {exc}") from exc
+        changed = False
+        for element in tree.getroot().iter():
+            old_name = element.get("name")
+            if not old_name or "-" not in old_name:
+                continue
+            resource_type = element.get("type")
+            if not resource_type and element.tag == "public":
+                resource_type = element.get("type")
+            if resource_type:
+                aliases[(resource_type, old_name)] = old_name.replace("-", "_")
+                element.set("name", old_name.replace("-", "_"))
+                changed = True
+        if changed:
+            ET.indent(tree, space="    ")
+            tree.write(file, encoding="utf-8", xml_declaration=True)
+
+    # Rewrite references in XML and other resource text using the exact
+    # resource type + old name pair. The public resource IDs remain unchanged.
+    for file in res_root.rglob("*.xml"):
+        try:
+            text = file.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        original = text
+        for (resource_type, old_name), new_name in aliases.items():
+            text = text.replace(f"@{resource_type}/{old_name}", f"@{resource_type}/{new_name}")
+            text = text.replace(f"@+{resource_type}/{old_name}", f"@+{resource_type}/{new_name}")
+        if text != original:
+            file.write_text(text, encoding="utf-8")
+    return aliases
+
+def rewrite_java_resource_references(java_root: Path, aliases: dict[tuple[str, str], str]) -> int:
+    changed_files = 0
+    for file in java_root.rglob("*.java"):
+        text = file.read_text(encoding="utf-8", errors="replace")
+        original = text
+        for (resource_type, old_name), new_name in aliases.items():
+            text = text.replace(f"R.{resource_type}.{old_name}", f"R.{resource_type}.{new_name}")
+        if text != original:
+            file.write_text(text, encoding="utf-8")
+            changed_files += 1
+    return changed_files
+
 def prepare_sources(src: Path, dest: Path) -> dict[str, int]:
     if not src.is_dir():
         raise SystemExit(f"JADX source directory does not exist: {src}")
@@ -143,9 +194,14 @@ def main() -> None:
             shutil.rmtree(path)
         path.mkdir(parents=True, exist_ok=True)
 
-    source_stats = prepare_sources(args.jadx_sources, main_dir / "java")
     manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", main_dir / "AndroidManifest.xml")
     resource_count = copy_tree(apk / "res", main_dir / "res")
+    resource_aliases = normalize_resource_identifiers(main_dir / "res")
+    source_stats = prepare_sources(args.jadx_sources, main_dir / "java")
+    source_stats["java_files_with_rewritten_resource_names"] = rewrite_java_resource_references(
+        main_dir / "java", resource_aliases
+    )
+    source_stats["legacy_resource_names_normalized"] = len(resource_aliases)
     asset_count = copy_tree(apk / "assets", main_dir / "assets")
     native_count, skipped_abis = copy_supported_jni(apk / "lib", main_dir / "jniLibs")
     unknown_count = copy_tree(apk / "unknown", main_dir / "assets" / "_legacy_unknown")
