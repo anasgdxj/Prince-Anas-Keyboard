@@ -131,21 +131,23 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
     if not path.exists():
         raise RuntimeError("apktool.yml missing from decoded project")
     text = path.read_text(encoding="utf-8")
-    text = re.sub(r'^apkFileName:.*$', 'apkFileName: Prince-Anas-Keyboard.apk', text, flags=re.MULTILINE)
+    text = re.sub(r"^apkFileName:.*$", "apkFileName: Prince-Anas-Keyboard.apk", text, flags=re.MULTILINE)
     text = re.sub(
-        r'(?ms)^versionInfo:\\n(?:^[ \\t].*\\n?)+',
-        'versionInfo:\\n  versionCode: 1\\n  versionName: 1.0.0\\n',
+        r"(?ms)^versionInfo:\\n(?:^[ \\t].*\\n?)+",
+        "versionInfo:\\n  versionCode: 1\\n  versionName: 1.0.0\\n",
         text,
         count=1,
     )
-    if re.search(r'(?m)^  targetSdkVersion:', text):
-        text = re.sub(r'(?m)^  targetSdkVersion:.*$', '  targetSdkVersion: 28', text)
-    else:
-        text = text.rstrip() + "\\n  targetSdkVersion: 28\\n"
+    if not re.search(r"(?m)^sdkInfo:$", text):
+        raise RuntimeError("apktool.yml is missing sdkInfo")
+    for key, value in (("minSdkVersion", "24"), ("targetSdkVersion", "36")):
+        pattern = rf"(?m)^  {key}:.*$"
+        text, count = re.subn(pattern, f"  {key}: {value}", text, count=1)
+        if count == 0:
+            text = re.sub(r"(?m)^sdkInfo:$", f"sdkInfo:\\n  {key}: {value}", text, count=1)
     path.write_text(text, encoding="utf-8")
-    report.append("Set target SDK to 28 for modern Android installer compatibility")
+    report.append("Set min SDK to 24 and target SDK to 36 in Apktool metadata")
     report.append("Set new-app version metadata to 1 / 1.0.0")
-
 
 def update_resources(project: Path, report: list[str]) -> None:
     res = project / "res"
