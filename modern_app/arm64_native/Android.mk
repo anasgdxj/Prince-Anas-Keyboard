@@ -20,6 +20,7 @@ LOCAL_SRC_FILES := \
     latinime_src/native/src/unigram_dictionary.cpp
 
 LOCAL_CPPFLAGS += -std=c++14
+LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384
 LOCAL_LDLIBS += -llog
 
 include $(BUILD_SHARED_LIBRARY)
