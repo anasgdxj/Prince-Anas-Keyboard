@@ -19,6 +19,58 @@ def list_dex(names: list[str]) -> list[str]:
     return sorted((name for name in names if DEX_RE.match(name)), key=dex_sort)
 
 
+def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        if offset >= len(data) or shift > 28:
+            raise SystemExit("Malformed DEX ULEB128 value")
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7f) << shift
+        if byte < 0x80:
+            return value, offset
+        shift += 7
+
+
+def dex_defined_classes(data: bytes) -> set[str]:
+    """Read class descriptors from a DEX header without external tools."""
+    if len(data) < 112 or not data.startswith(b"dex\n"):
+        raise SystemExit("Input contains an invalid DEX file")
+    string_count, string_offset = struct.unpack_from("<II", data, 56)
+    type_count, type_offset = struct.unpack_from("<II", data, 64)
+    class_count, class_offset = struct.unpack_from("<II", data, 96)
+    if string_offset + string_count * 4 > len(data):
+        raise SystemExit("DEX string table is outside file bounds")
+    if type_offset + type_count * 4 > len(data):
+        raise SystemExit("DEX type table is outside file bounds")
+    if class_offset + class_count * 32 > len(data):
+        raise SystemExit("DEX class table is outside file bounds")
+    strings: list[str] = []
+    for index in range(string_count):
+        pos = struct.unpack_from("<I", data, string_offset + index * 4)[0]
+        _, pos = read_uleb128(data, pos)
+        end = data.find(b"\0", pos)
+        if end < 0:
+            raise SystemExit("DEX string is not null terminated")
+        strings.append(data[pos:end].decode("utf-8", errors="replace"))
+    types: list[str] = []
+    for index in range(type_count):
+        string_index = struct.unpack_from("<I", data, type_offset + index * 4)[0]
+        if string_index >= len(strings):
+            raise SystemExit("DEX type references invalid string index")
+        types.append(strings[string_index])
+    defined: set[str] = set()
+    for index in range(class_count):
+        type_index = struct.unpack_from("<I", data, class_offset + index * 32)[0]
+        if type_index >= len(types):
+            raise SystemExit("DEX class references invalid type index")
+        descriptor = types[type_index]
+        if descriptor in defined:
+            raise SystemExit(f"Duplicate class descriptor inside DEX: {descriptor}")
+        defined.add(descriptor)
+    return defined
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--gradle-apk", required=True, type=Path,
@@ -47,6 +99,9 @@ def main() -> None:
             raise SystemExit("Apktool APK is missing AndroidManifest.xml")
 
         existing = set(legacy_names)
+        legacy_classes: set[str] = set()
+        for name in legacy_dex:
+            legacy_classes.update(dex_defined_classes(legacy_zip.read(name)))
         entries = [(info, legacy_zip.read(info.filename)) for info in legacy_zip.infolist()
                    if not info.is_dir()]
 
@@ -57,12 +112,29 @@ def main() -> None:
 
         next_index = max(dex_sort(name)[0] for name in legacy_dex) + 1
         added: list[tuple[str, bytes]] = []
+        bridge_classes: set[str] = set()
         for source_name in gradle_dex:
+            source_data = gradle_zip.read(source_name)
+            defined = dex_defined_classes(source_data)
+            unexpected = sorted(name for name in defined
+                                if not name.startswith("Lcom/anasgdxj/princekeyboard/"))
+            if unexpected:
+                raise SystemExit(
+                    "Gradle bridge DEX contains non-project/runtime classes; "
+                    f"refusing unsafe injection: {unexpected[:20]}"
+                )
+            duplicates = sorted(defined & legacy_classes)
+            if duplicates:
+                raise SystemExit(
+                    "Gradle bridge DEX duplicates legacy application classes: "
+                    f"{duplicates[:20]}"
+                )
+            bridge_classes.update(defined)
             target_name = f"classes{next_index}.dex"
             while target_name in existing:
                 next_index += 1
                 target_name = f"classes{next_index}.dex"
-            added.append((target_name, gradle_zip.read(source_name)))
+            added.append((target_name, source_data))
             existing.add(target_name)
             next_index += 1
 
@@ -90,8 +162,11 @@ def main() -> None:
         if final_zip.read("resources.arsc") != original_resources:
             raise SystemExit("Original resource table changed during DEX injection")
 
+    if "Lcom/anasgdxj/princekeyboard/BuildMarker;" not in bridge_classes:
+        raise SystemExit("Gradle bridge marker class is missing from generated DEX")
     print(f"Original legacy DEX files preserved={len(legacy_dex)}")
     print(f"Gradle DEX files appended={len(added)}")
+    print(f"Gradle bridge classes validated={len(bridge_classes)}; no platform or duplicate classes found")
     print("Final DEX order: " + ", ".join(final_dex))
     print("Original manifest, resource table, assets, native libraries and unknown payload retained.")
     print(f"Output APK size: {args.output.stat().st_size} bytes")
