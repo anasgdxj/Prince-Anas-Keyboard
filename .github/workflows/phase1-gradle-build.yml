@@ -145,7 +145,7 @@ jobs:
             work/output/apktool-gradle \
             -o work/output/legacy-bytecode.apk 2>&1 | tee work/output/apktool-bytecode-build.log
           test -s work/output/legacy-bytecode.apk
-          unzip -Z1 work/output/legacy-bytecode.apk | grep -E '^classes[0-9]*[.]dex | sort -V \
+          unzip -Z1 work/output/legacy-bytecode.apk | grep -E '^classes[0-9]*[.]dex$' | sort -V \
             | tee work/output/legacy-dex-list.txt
           test -s work/output/legacy-dex-list.txt
           echo "Legacy DEX files: $(wc -l < work/output/legacy-dex-list.txt)"
