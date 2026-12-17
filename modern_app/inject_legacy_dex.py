@@ -150,9 +150,14 @@ def main() -> None:
 
     with zipfile.ZipFile(args.output, "w") as out:
         for info, data in entries:
+            # Android 11+ requires resources.arsc to be uncompressed and
+            # aligned on a 4-byte boundary. zipalign applies the alignment
+            # after this archive is assembled and before signing.
+            if info.filename == "resources.arsc":
+                info.compress_type = zipfile.ZIP_STORED
             # Native libraries must remain uncompressed so zipalign can place
             # their data at 16-KB boundaries in the final signed APK.
-            if info.filename.endswith('.so'):
+            elif info.filename.endswith(".so"):
                 info.compress_type = zipfile.ZIP_STORED
             out.writestr(info, data)
         out.writestr(
@@ -173,6 +178,9 @@ def main() -> None:
             raise SystemExit("Final APK DEX count does not match the injection report")
         with zipfile.ZipFile(args.legacy_apk, "r") as source_zip:
             original_resources = source_zip.read("resources.arsc")
+        resource_info = final_zip.getinfo("resources.arsc")
+        if resource_info.compress_type != zipfile.ZIP_STORED:
+            raise SystemExit("resources.arsc must be stored uncompressed for Android 11+")
         if final_zip.read("resources.arsc") != original_resources:
             raise SystemExit("Original resource table changed during DEX injection")
 
