@@ -33,7 +33,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK 37 platform and build tools
+      - name: Install Android SDK 36 platform and build tools
         shell: bash
         run: |
           set -euo pipefail
