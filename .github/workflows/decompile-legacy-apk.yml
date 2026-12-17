@@ -189,6 +189,84 @@ jobs:
           PY
           unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
           sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
+      - name: Install official Android SDK Build Tools
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install pinned Build Tools 35.0.0
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          zipalign -h >/dev/null 2>&1 || true
+          apksigner version
+
+      - name: Align APK for Android installation
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          zipalign -f -P 16 -v 4 work/output/Prince-Anas-Keyboard-unsigned.apk work/output/Prince-Anas-Keyboard-aligned-unsigned.apk
+          zipalign -c -P 16 -v 4 work/output/Prince-Anas-Keyboard-aligned-unsigned.apk
+          sha256sum work/output/Prince-Anas-Keyboard-aligned-unsigned.apk | tee work/output/aligned-unsigned-apk.sha256
+
+      - name: Sign APK with the persistent Prince Anas release key (when configured)
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
+        shell: bash
+        env:
+          PRINCE_KEYSTORE_B64: ${{ secrets.PRINCE_ANAS_KEYSTORE_BASE64 }}
+          PRINCE_KEYSTORE_PASSWORD: ${{ secrets.PRINCE_ANAS_KEYSTORE_PASSWORD }}
+          PRINCE_KEY_ALIAS: ${{ secrets.PRINCE_ANAS_KEY_ALIAS }}
+          PRINCE_KEY_PASSWORD: ${{ secrets.PRINCE_ANAS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRINCE_KEYSTORE_B64" ] || [ -z "$PRINCE_KEYSTORE_PASSWORD" ] || [ -z "$PRINCE_KEY_ALIAS" ] || [ -z "$PRINCE_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not configured; only the aligned unsigned APK will be published."
+            exit 0
+          fi
+          printf '%s' "$PRINCE_KEYSTORE_B64" | base64 --decode > work/prince-anas-release.jks
+          test -s work/prince-anas-release.jks
+          apksigner sign \
+            --ks work/prince-anas-release.jks \
+            --ks-key-alias "$PRINCE_KEY_ALIAS" \
+            --ks-pass env:PRINCE_KEYSTORE_PASSWORD \
+            --key-pass env:PRINCE_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out work/output/Prince-Anas-Keyboard-release.apk \
+            work/output/Prince-Anas-Keyboard-aligned-unsigned.apk
+          apksigner verify --verbose --print-certs work/output/Prince-Anas-Keyboard-release.apk | tee work/output/apk-signature-verification.txt
+          sha256sum work/output/Prince-Anas-Keyboard-release.apk | tee work/output/release-apk.sha256
+          rm -f work/prince-anas-release.jks
+
+      - name: Upload aligned unsigned APK for diagnostics
+        if: always() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-aligned-unsigned-apk
+          path: work/output/Prince-Anas-Keyboard-aligned-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload signed release APK
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-release.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-release-apk
+          path: |
+            work/output/Prince-Anas-Keyboard-release.apk
+            work/output/apk-signature-verification.txt
+            work/output/release-apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload unsigned APK
         if: always() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         uses: actions/upload-artifact@v4
