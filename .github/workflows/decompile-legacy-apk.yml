@@ -39,6 +39,8 @@ jobs:
           (cd "$APK_DIR" && zip -qr "$GITHUB_WORKSPACE/work/input/reconstructed-original.apk" .)
           test -s work/input/reconstructed-original.apk
           echo "Reconstructed APK size: $(stat -c%s work/input/reconstructed-original.apk) bytes"
+          python3 modern_app/tools/normalize_apk_zip.py work/input/reconstructed-original.apk work/input/reconstructed-normalized.apk
+          mv work/input/reconstructed-normalized.apk work/input/reconstructed-original.apk
 
       - name: Install pinned APKTool and JADX
         shell: bash
@@ -59,25 +61,38 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp work/input/reconstructed-original.apk work/input/resources-only.apk
-          zip -q -d work/input/resources-only.apk 'classes*.dex' || true
-          zip -T work/input/resources-only.apk
-          unzip -Z1 work/input/resources-only.apk > work/output/resource-apk-entry-list.txt
-          if grep -Ei '\\.dex$' work/output/resource-apk-entry-list.txt; then
-            echo "DEX files remain in resource-only APK" >&2
-            exit 1
+          unzip -Z1 work/input/reconstructed-original.apk > work/output/original-apk-entry-list.txt
+          if grep -Ei '\\.dex$' work/output/original-apk-entry-list.txt | head -n 5; then
+            echo "Original DEX files found; APKTool will run in no-source mode."
           fi
-          # Use the short -s switch for APKTool 2.x (skip DEX-to-smali decoding).
+          # First attempt: decode the normalized full APK while retaining its DEX payloads.
           set +e
-          java -jar work/apktool.jar d -s -f work/input/resources-only.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
+          java -jar work/apktool.jar d -s -f work/input/reconstructed-original.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
           APKTOOL_STATUS=${PIPESTATUS[0]}
           set -e
+          if [ "$APKTOOL_STATUS" -ne 0 ]; then
+            echo "Full no-source decode failed; retrying with a DEX-free copy."
+            rm -rf work/output/apktool
+            cp work/input/reconstructed-original.apk work/input/resources-only.apk
+            zip -q -d work/input/resources-only.apk 'classes*.dex' || true
+            python3 modern_app/tools/normalize_apk_zip.py work/input/resources-only.apk work/input/resources-only-normalized.apk
+            mv work/input/resources-only-normalized.apk work/input/resources-only.apk
+            unzip -Z1 work/input/resources-only.apk > work/output/resource-apk-entry-list.txt
+            if grep -Ei '\\.dex$' work/output/resource-apk-entry-list.txt; then
+              echo "DEX files remain in resource-only APK" >&2
+              exit 1
+            fi
+            set +e
+            java -jar work/apktool.jar d -s -f work/input/resources-only.apk -o work/output/apktool 2>&1 | tee work/output/apktool-fallback.log
+            APKTOOL_STATUS=${PIPESTATUS[0]}
+            set -e
+            echo "Fallback resource-only decode exit code: $APKTOOL_STATUS" > work/output/apktool-fallback.status
+            cp work/input/resources-only.apk work/output/resources-only-input.apk
+          fi
           echo "$APKTOOL_STATUS" > work/output/apktool.exit-code
           if [ "$APKTOOL_STATUS" -ne 0 ]; then
-            echo "Resource decode failed; preserving the exact resource-only APK for diagnosis."
-            cp work/input/resources-only.apk work/output/resources-only-input.apk
             set +e
-            java -jar work/apktool.jar d --only-manifest -f work/input/resources-only.apk -o work/output/manifest-only 2>&1 | tee work/output/manifest-only.log
+            java -jar work/apktool.jar d --only-manifest -f work/input/reconstructed-original.apk -o work/output/manifest-only 2>&1 | tee work/output/manifest-only.log
             echo "${PIPESTATUS[0]}" > work/output/manifest-only.exit-code
             set -e
           fi
@@ -100,7 +115,9 @@ jobs:
             echo
             echo "- Source: GitHub Release v0.1.0 extraction bundle"
             echo "- APKTool version: $(cat work/output/apktool.version.txt 2>/dev/null || echo unknown)"
-            echo "- APKTool resource decode exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- ZIP normalization: completed before Java/APKTool processing"
+            echo "- APKTool full/no-source or DEX-free fallback decode exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- APKTool fallback detail: $(cat work/output/apktool-fallback.status 2>/dev/null || echo not-needed)"
             echo "- APKTool manifest-only exit code: $(cat work/output/manifest-only.exit-code 2>/dev/null || echo not-run)"
             echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
