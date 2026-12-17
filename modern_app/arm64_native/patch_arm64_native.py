@@ -27,7 +27,9 @@ def patch_cpp(source_root: Path) -> None:
     common_cpp = native / "jni/jni_common.cpp"
 
     text = binary.read_text(encoding="utf-8")
-    text = replace_exact(text, "#include <stdio.h>\\n",\n                         "#include <stdio.h>\\n#include <unistd.h>\\n", 1,\n                         "mmap and file-descriptor declarations")
+    text = replace_exact(text, "#include <stdio.h>\n",
+                         "#include <stdio.h>\n#include <unistd.h>\n", 1,
+                         "mmap and file-descriptor declarations")
     text = replace_exact(text, "return (jint)dictionary;",
                          "return registerNativeHandle(dictionary);", 1,
                          "BinaryDictionary pointer return")
