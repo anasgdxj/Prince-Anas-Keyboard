@@ -45,7 +45,8 @@ def modernize_manifest(src: Path, dest: Path) -> dict[str, int]:
     ET.indent(tree, space="    ")
     tree.write(dest, encoding="utf-8", xml_declaration=True)
     # Apktool bytecode build must use the same modernized component contract.
-    shutil.copy2(dest, src)
+    if src.resolve() != dest.resolve():
+        shutil.copy2(dest, src)
     return counts
 
 def count_files(path: Path, suffix: str | None = None) -> int:
