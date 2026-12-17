@@ -155,6 +155,10 @@ jobs:
           grep -q "ARM" work/output/armeabi-v7a-elf-header.txt
           grep -q "X86-64" work/output/x86_64-elf-header.txt
           grep -q "Intel 80386" work/output/x86-elf-header.txt
+          "${LLVM_READelf}" -l "${LIB_ROOT}/arm64-v8a/libjni_latinime_pt2_new.so" > work/output/arm64-v8a-elf-program-headers.txt
+          "${LLVM_READelf}" -l "${LIB_ROOT}/x86_64/libjni_latinime_pt2_new.so" > work/output/x86_64-elf-program-headers.txt
+          grep -q "0x4000" work/output/arm64-v8a-elf-program-headers.txt
+          grep -q "0x4000" work/output/x86_64-elf-program-headers.txt
           strings "${LIB_ROOT}/arm64-v8a/libjni_latinime_pt2_new.so" | grep -Fq "com/android/inputmethod/latin/BinaryDictionary"
           strings "${LIB_ROOT}/arm64-v8a/libjni_latinime_pt2_new.so" | grep -Fq "com/android/inputmethod/latin/ProximityInfo"
           echo "Native libraries rebuilt and verified for ARMv7, ARM64, x86 and x86_64." | tee -a work/output/native-provenance.txt
@@ -257,7 +261,7 @@ jobs:
           test -n "$PRINCE_KEY_PASSWORD"
           printf '%s' "$PRINCE_KEYSTORE_B64" | base64 --decode > work/prince-anas-release.jks
           test -s work/prince-anas-release.jks
-          zipalign -f -p 4 \
+          zipalign -P 16 -f 4 \
             work/output/prince-anas-phase1-unsigned.apk \
             work/output/prince-anas-phase1-aligned.apk
           apksigner sign \
