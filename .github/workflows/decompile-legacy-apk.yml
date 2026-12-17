@@ -159,7 +159,8 @@ jobs:
           android = '{http://schemas.android.com/apk/res/android}'
           assert root.attrib.get('package') == 'com.anasgdxj.princekeyboard', root.attrib.get('package')
           yml = (root_dir / 'apktool.yml').read_text()
-          assert 'targetSdkVersion: 28' in yml, 'target SDK was not raised to 28'
+          assert 'minSdkVersion: 24' in yml, 'min SDK was not raised to 24'
+          assert 'targetSdkVersion: 36' in yml, 'target SDK was not raised to 36'
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
           app = root.find('application')
@@ -185,7 +186,7 @@ jobs:
           arabic = ET.parse(root_dir / 'res/values-ar/strings.xml').getroot()
           ar_values = {e.attrib.get('name'): (e.text or '') for e in arabic.findall('string')}
           assert ar_values.get('english_ime_name') == 'كيبورد البرنس أنس', ar_values.get('english_ime_name')
-          print('Verified package ID, target SDK, launcher icon/activity, labels, IME service, permission, action and metadata.')
+          print('Verified package ID, min/target SDK, launcher icon/activity, labels, IME service, permission, action and metadata.')
           PY
           unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
           sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
@@ -194,7 +195,7 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: |
-            build-tools;35.0.0
+            build-tools;36.1.0
 
       - name: Verify Android SDK Build Tools installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
