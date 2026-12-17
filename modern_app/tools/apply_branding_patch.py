@@ -77,7 +77,7 @@ def update_manifest(project: Path, report: list[str]) -> None:
     # This alias belongs to the AOSP LatinIME source package, not the new app.
     # Remove it so Android does not treat this separate app as a package rename.
     text, removed_original_package = re.subn(
-        r'\\s*<original-package\\b[^>]*/>',
+        r'<original-package[^>]*/>\s*',
         "",
         text,
         count=1,
