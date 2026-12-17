@@ -150,6 +150,10 @@ def main() -> None:
 
     with zipfile.ZipFile(args.output, "w") as out:
         for info, data in entries:
+            # Native libraries must remain uncompressed so zipalign can place
+            # their data at 16-KB boundaries in the final signed APK.
+            if info.filename.endswith('.so'):
+                info.compress_type = zipfile.ZIP_STORED
             out.writestr(info, data)
         out.writestr(
             "META-INF/gradle-dex-bridge.txt",
