@@ -74,6 +74,17 @@ def update_manifest(project: Path, report: list[str]) -> None:
     old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
     text = text.replace(old_authority, f'{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider')
 
+    # This alias belongs to the AOSP LatinIME source package, not the new app.
+    # Remove it so Android does not treat this separate app as a package rename.
+    text, removed_original_package = re.subn(
+        r'\\s*<original-package\\b[^>]*/>',
+        "",
+        text,
+        count=1,
+    )
+    if removed_original_package:
+        report.append("Removed obsolete AOSP original-package migration alias")
+
     encoded_package = base64.b64encode(NEW_PACKAGE.encode("utf-8")).decode("ascii")
     for meta_name, value in (
         ("com.applisto.appcloner.name", AR_NAME),
@@ -218,7 +229,10 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         except (UnicodeDecodeError, OSError):
             continue
         original = text
+        # Replace the supplied legacy Telegram and YouTube social accounts.
+        # Independent YouTube tutorial video URLs are not changed by these exact values.
         text = text.replace("https://t.me/Prince_fahd7", TELEGRAM)
+        text = text.replace("https://youtube.com/@pr_fh_2", YOUTUBE)
         if text != original:
             path.write_text(text, encoding="utf-8")
             changed += 1
@@ -232,6 +246,8 @@ def validate(project: Path, report: list[str]) -> None:
         raise RuntimeError("New application ID is missing after patch")
     if f'package="{OLD_PACKAGE}"' in manifest:
         raise RuntimeError("Old application ID still appears in manifest")
+    if "<original-package" in manifest:
+        raise RuntimeError("Obsolete AOSP original-package alias remains in the manifest")
 
     scan_roots = [project / "res", project / "smali", project / "smali_classes2", project / "unknown"]
     leftovers = []
@@ -262,7 +278,7 @@ def validate(project: Path, report: list[str]) -> None:
 
     report.append("Validated new package ID and confirmed the IME service/permission/action/metadata remain present")
     report.append("Validated that the three supplied legacy social destinations are absent from decoded XML/Smali")
-    report.append("Facebook, the website and the dedicated tutorial channel @pr_fh_2 were left unchanged because no replacement destinations were supplied")
+    report.append("Facebook and the legacy website were left unchanged because no replacement destinations were supplied; individual tutorial video URLs were preserved")
     report.append("Legal privacy/terms attribution and existing theme-storage directory paths were left unchanged")
 
 
