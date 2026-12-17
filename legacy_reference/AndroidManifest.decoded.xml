@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Decoded, read-only manifest reference generated from the supplied APK. -->
+<!-- Original package: com.prince_fahd08np. Original-package: com.android.inputmethod.latin. -->
+<!-- IME service: com.android.inputmethod.latin.DictionaryEditor, permission android.permission.BIND_INPUT_METHOD. -->
+<!-- A full local decoded copy is included in the downloadable analysis ZIP. -->
+<!-- AppCloner signing-certificate and device-specific metadata intentionally omitted from this repository summary. -->
+<manifest package="com.prince_fahd08np" android:versionCode="52" android:versionName="V8"
+    android:minSdkVersion="8" android:targetSdkVersion="14">
+    <original-package android:name="com.android.inputmethod.latin" />
+    <application android:label="@string/english_ime_name">
+        <service android:name="com.android.inputmethod.latin.DictionaryEditor"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+    </application>
+</manifest>
