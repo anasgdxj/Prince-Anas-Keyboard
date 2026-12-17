@@ -99,14 +99,9 @@ def main() -> None:
     asset_count = count_files(apk / "assets")
 
     native_count = count_files(apk / "lib", ".so")
-    skipped_abis: list[str] = []
-    supported = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64", "riscv64"}
-    lib_root = apk / "lib"
-    if lib_root.exists():
-        skipped_abis = sorted(
-            folder.name for folder in lib_root.iterdir()
-            if folder.is_dir() and folder.name not in supported
-        )
+    preserved_abis = sorted(
+        folder.name for folder in (apk / "lib").iterdir() if folder.is_dir()
+    ) if (apk / "lib").exists() else []
 
     # Keep the original AndroidX implementation in the legacy DEX for now.
     # Replacing it with Maven bytecode before merging its resource table would
@@ -123,20 +118,8 @@ def main() -> None:
     bootstrap.write_text(
         """package com.anasgdxj.princekeyboard;
 public final class BuildMarker {
+    public static final String PIPELINE = "gradle-dex-bridge";
     private BuildMarker() {}
-    public static Class<?>[] androidXRuntimeTypes() {
-        return new Class<?>[] {
-            androidx.appcompat.app.AppCompatActivity.class,
-            androidx.appcompat.widget.Toolbar.class,
-            androidx.core.content.ContextCompat.class,
-            androidx.activity.ComponentActivity.class,
-            androidx.fragment.app.Fragment.class,
-            androidx.exifinterface.media.ExifInterface.class,
-            androidx.loader.app.LoaderManager.class,
-            androidx.viewpager.widget.ViewPager.class,
-            androidx.tracing.Trace.class
-        };
-    }
 }
 """,
         encoding="utf-8",
@@ -152,7 +135,7 @@ public final class BuildMarker {
         "resource_symbol_names_normalized=0 (original Apktool resource table preserved)\n"
         f"asset_file_count={asset_count}\n"
         f"native_library_file_count={native_count}\n"
-        f"unsupported_abis_skipped={skipped_abis}\n"
+        f"native_abis_preserved_in_legacy_apk={preserved_abis}\n"
         f"legacy_smali_file_count={smali_count}\n"
         f"legacy_androidx_smali_preserved={preserved_androidx}\n"
         f"legacy_unknown_payload_file_count={unknown_count}\n"
