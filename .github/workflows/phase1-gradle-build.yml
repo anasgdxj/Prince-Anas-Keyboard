@@ -303,7 +303,7 @@ jobs:
                   for candidate in lines[i+1:i+4]:
                       m = re.search(r'"([^"]+\.xml)"', candidate)
                       if m:
-                          paths.append("res/layout/" + m.group(1))
+                          paths.append(m.group(1))
                           break
           Path("work/output/aapt2-layout-paths.txt").write_text("\n".join(paths) + ("\n" if paths else ""), encoding="utf-8")
           print(f"AAPT2_LAYOUT_CANDIDATE_PATHS={len(paths)}")
@@ -323,14 +323,25 @@ jobs:
           echo "RAW_NAME_XMLTREE_SUCCESS=$(grep -c 'XML tree' work/output/aapt2-rawname-layout-check.txt || true)"
           echo "RAW_NAME_XMLTREE_MISSING=$(grep -c 'failed to find file' work/output/aapt2-rawname-layout-check.txt || true)"
 
-          : > work/output/aapt2-layout-xmltree.txt
-          while IFS= read -r resource_path; do
-            [ -n "${resource_path}" ] || continue
+          : > work/output/aapt2-layout-xmltree-root.txt
+          while IFS= read -r resource_file; do
+            [ -n "${resource_file}" ] || continue
             {
-              echo "===== ${resource_path} ====="
-              "${AAPT2}" dump xmltree work/input/reconstructed-original.apk --file "${resource_path}" 2>&1 || true
-            } >> work/output/aapt2-layout-xmltree.txt
+              echo "===== archive-root/${resource_file} ====="
+              "${AAPT2}" dump xmltree work/input/reconstructed-original.apk --file "${resource_file}" 2>&1 || true
+            } >> work/output/aapt2-layout-xmltree-root.txt
           done < work/output/aapt2-layout-paths.txt
+          : > work/output/aapt2-layout-xmltree-res-layout.txt
+          while IFS= read -r resource_file; do
+            [ -n "${resource_file}" ] || continue
+            {
+              echo "===== res/layout/${resource_file} ====="
+              "${AAPT2}" dump xmltree work/input/reconstructed-original.apk --file "res/layout/${resource_file}" 2>&1 || true
+            } >> work/output/aapt2-layout-xmltree-res-layout.txt
+          done < work/output/aapt2-layout-paths.txt
+          echo "ROOT_LAYOUT_XMLTREE_MISSING=$(grep -c "failed to find file" work/output/aapt2-layout-xmltree-root.txt || true)"
+          echo "RES_LAYOUT_XMLTREE_MISSING=$(grep -c "failed to find file" work/output/aapt2-layout-xmltree-res-layout.txt || true)"
+          cp work/output/aapt2-layout-xmltree-root.txt work/output/aapt2-layout-xmltree.txt
           python3 - <<'PY'
           from pathlib import Path
           import collections
@@ -630,5 +641,6 @@ jobs:
             modern_app/gradle/app/build/reports/**
             modern_app/gradle/migration-input-report.txt
             work/output/**
+            work/input/extraction.zip
           if-no-files-found: warn
           retention-days: 14
