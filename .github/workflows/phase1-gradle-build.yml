@@ -145,8 +145,29 @@ jobs:
           AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
           "${AAPT2}" dump resources work/input/reconstructed-original.apk \
             > work/output/aapt2-resources-dump.txt 2> work/output/aapt2-resources-dump.err || true
-          grep -Eo 'res/layout[^ )]+' work/output/aapt2-resources-dump.txt \
-            | sort -u > work/output/aapt2-layout-paths.txt || true
+          # AAPT2 emits each obfuscated XML filename beside its resource entry.
+          # Build candidate paths from those records and ask AAPT2 to decode each XML.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          lines = Path("work/output/aapt2-resources-dump.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+          paths = []
+          active = False
+          for i, line in enumerate(lines):
+              if re.match(r"\\s*type layout id=", line):
+                  active = True
+                  continue
+              if active and re.match(r"\\s*type \\w+ id=", line):
+                  active = False
+              if active and " resource " in line and " layout/" in line:
+                  for candidate in lines[i+1:i+4]:
+                      m = re.search(r'"([^"]+\\.xml)"', candidate)
+                      if m:
+                          paths.append("res/layout/" + m.group(1))
+                          break
+          Path("work/output/aapt2-layout-paths.txt").write_text("\\n".join(paths) + ("\\n" if paths else ""), encoding="utf-8")
+          print(f"AAPT2_LAYOUT_CANDIDATE_PATHS={len(paths)}")
+          PY
           : > work/output/aapt2-layout-xmltree.txt
           while IFS= read -r resource_path; do
             [ -n "${resource_path}" ] || continue
