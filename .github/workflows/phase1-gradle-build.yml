@@ -12,6 +12,7 @@ on:
       - "modern_app/prepare_gradle_from_smali.py"
       - "modern_app/inject_legacy_dex.py"
       - "modern_app/tools/**"
+      - "modern_app/arm64_native/**"
 
 permissions:
   contents: read
