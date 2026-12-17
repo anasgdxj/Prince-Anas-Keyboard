@@ -78,7 +78,7 @@ def main() -> None:
 
     # The original Apktool APK is the authoritative container for resources,
     # assets, native libraries and the patched manifest. Gradle is used only to
-    # compile the maintained AndroidX runtime and the bridge class into DEX.
+    # compile only a small bridge marker into DEX.
     # Feeding Apktool's synthetic values/* resource symbol maps to AAPT is unsafe:
     # they contain path-literal metadata rather than valid Android values.
     manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", apk / "AndroidManifest.xml")
@@ -140,7 +140,7 @@ public final class BuildMarker {
         f"legacy_androidx_smali_preserved={preserved_androidx}\n"
         f"legacy_unknown_payload_file_count={unknown_count}\n"
         "Legacy application classes remain in the original Apktool DEX files.\n"
-        "Existing AndroidX implementation is preserved in legacy DEX; Maven AndroidX artifacts are compile-only until resource IDs can be migrated safely.\n"
+        "Existing AndroidX implementation is preserved in legacy DEX; Maven AndroidX replacement is deferred until resource IDs can be migrated safely.\n"
         "No missing 64-bit native library is fabricated.\n"
         "This is a controlled Gradle/DEX bridge; source-level Java modernization remains separate work.\n"
     )
