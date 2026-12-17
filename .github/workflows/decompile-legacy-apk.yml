@@ -123,7 +123,7 @@ jobs:
           set -euo pipefail
           test -f work/output/apktool-full/AndroidManifest.xml
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full | tee work/output/branding-patch.log
-          python3 modern_app/tools/create_launcher_icon.py | tee work/output/launcher-icon.log
+          python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
           if grep -q '<original-package' work/output/apktool-full/AndroidManifest.xml; then
