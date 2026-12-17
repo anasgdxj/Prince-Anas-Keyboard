@@ -130,6 +130,39 @@ jobs:
             echo "Unsigned APK build failed with exit code $BUILD_STATUS; see apktool-build.log"
           fi
 
+      - name: Verify rebuilt APK package and IME registration
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -jar work/apktool.jar d -s -f work/output/Prince-Anas-Keyboard-unsigned.apk -o work/output/verify-apk 2>&1 | tee work/output/verify-apk.log
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root_dir = Path('work/output/verify-apk')
+          manifest_path = root_dir / 'AndroidManifest.xml'
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          android = '{http://schemas.android.com/apk/res/android}'
+          assert root.attrib.get('package') == 'com.anasgdxj.princekeyboard', root.attrib.get('package')
+          assert root.find('original-package') is None, 'obsolete original-package alias remains'
+          service = root.find('.//service[@' + android + 'name="com.android.inputmethod.latin.DictionaryEditor"]')
+          assert service is not None, 'IME service missing'
+          assert service.attrib.get(android + 'permission') == 'android.permission.BIND_INPUT_METHOD'
+          actions = [a.attrib.get(android + 'name') for a in service.findall('.//action')]
+          assert 'android.view.InputMethod' in actions, actions
+          metadata = service.find('meta-data')
+          assert metadata is not None and metadata.attrib.get(android + 'name') == 'android.view.im'
+          strings = ET.parse(root_dir / 'res/values/strings.xml').getroot()
+          values = {e.attrib.get('name'): (e.text or '') for e in strings.findall('string')}
+          assert values.get('english_ime_name') == 'Prince Anas Keyboard', values.get('english_ime_name')
+          arabic = ET.parse(root_dir / 'res/values-ar/strings.xml').getroot()
+          ar_values = {e.attrib.get('name'): (e.text or '') for e in arabic.findall('string')}
+          assert ar_values.get('english_ime_name') == 'كيبورد البرنس أنس', ar_values.get('english_ime_name')
+          print('Verified package ID, new labels, IME service, permission, action and metadata.')
+          PY
+          unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
+          sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
       - name: Upload unsigned APK
         if: always() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         uses: actions/upload-artifact@v4
