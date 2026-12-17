@@ -277,6 +277,45 @@ jobs:
             work/output/prince-anas-phase1-aligned.apk
           apksigner verify --verbose --print-certs work/output/Prince-Anas-Keyboard-phase1-release.apk \
             | tee work/output/apk-signature-verification.txt
+          # Validate the final signed APK, not only the unsigned intermediate.
+          zipalign -c -P 16 -v 4 work/output/Prince-Anas-Keyboard-phase1-release.apk \
+            | tee work/output/final-zipalign-verification.txt
+          python3 - work/output/Prince-Anas-Keyboard-phase1-release.apk <<'PY'
+          import struct, sys, zipfile
+          from pathlib import Path
+
+          apk = Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as z:
+              bad = []
+              native = [i for i in z.infolist() if i.filename.endswith(".so")]
+              if not native:
+                  raise SystemExit("FAILED: APK contains no native libraries")
+              for info in native:
+                  if info.compress_type != zipfile.ZIP_STORED:
+                      bad.append(f"{info.filename}: compressed")
+                  with apk.open("rb") as f:
+                      f.seek(info.header_offset)
+                      header = f.read(30)
+                      if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+                          bad.append(f"{info.filename}: invalid local ZIP header")
+                          continue
+                      name_len, extra_len = struct.unpack_from("<HH", header, 26)
+                      data_offset = info.header_offset + 30 + name_len + extra_len
+                      if data_offset % 16384:
+                          bad.append(f"{info.filename}: data offset {data_offset} is not 16-KB aligned")
+              if bad:
+                  raise SystemExit("FAILED native APK alignment checks:\\n" + "\\n".join(bad))
+              names = set(z.namelist())
+              dex = sorted(n for n in names if n.startswith("classes") and n.endswith(".dex"))
+              if not dex or "resources.arsc" not in names:
+                  raise SystemExit("FAILED: DEX or resources.arsc missing from final APK")
+              print(f"PASSED: {len(native)} uncompressed native libraries have 16-KB-aligned ZIP data offsets")
+              print(f"PASSED: final APK contains {len(dex)} DEX file(s) and resources.arsc")
+          PY
+          apksigner verify --verbose work/output/Prince-Anas-Keyboard-phase1-release.apk \
+            | tee work/output/final-signature-schemes.txt
+          grep -q "Verified using v2 scheme: true" work/output/final-signature-schemes.txt
+          grep -q "Verified using v3 scheme: true" work/output/final-signature-schemes.txt
           aapt dump badging work/output/Prince-Anas-Keyboard-phase1-release.apk \
             | head -n 6 | tee work/output/apk-badging.txt
           sha256sum work/output/Prince-Anas-Keyboard-phase1-release.apk \
