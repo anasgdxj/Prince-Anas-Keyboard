@@ -170,6 +170,22 @@ jobs:
                               utf8_name = ""
                               utf8_valid = False
                           cp437_name = raw_name.decode("cp437")
+                          unicode_path_name = ""
+                          extra = info.extra
+                          pos = 0
+                          while pos + 4 <= len(extra):
+                              field_id, field_size = struct.unpack_from("<HH", extra, pos)
+                              field_data = extra[pos + 4:pos + 4 + field_size]
+                              if len(field_data) != field_size:
+                                  break
+                              if field_id == 0x7075 and field_size >= 5 and field_data[0] == 1:
+                                  expected_crc = struct.unpack_from("<I", field_data, 1)[0]
+                                  if expected_crc == __import__("zlib").crc32(raw_name) & 0xffffffff:
+                                      try:
+                                          unicode_path_name = field_data[5:].decode("utf-8")
+                                      except UnicodeDecodeError:
+                                          unicode_path_name = ""
+                              pos += 4 + field_size
                           try:
                               cp1256_name = raw_name.decode("cp1256")
                           except UnicodeDecodeError:
@@ -182,6 +198,7 @@ jobs:
                               "zip_name": info.filename.replace("\\", "/"),
                               "utf8_name": utf8_name.replace("\\", "/") if utf8_valid else "",
                               "cp437_name": cp437_name.replace("\\", "/"),
+                              "unicode_path_name": unicode_path_name.replace("\\", "/"),
                               "cp1256_name": cp1256_name.replace("\\", "/"),
                               "latin1_name": latin1_name.replace("\\", "/"),
                               "raw_name_hex": raw_name.hex(),
@@ -224,7 +241,7 @@ jobs:
               return names
 
           extraction_maps = {field: matched_entries(extraction_names, field)
-                             for field in ("zip_name", "utf8_name", "cp437_name", "cp1256_name", "latin1_name")}
+                             for field in ("zip_name", "utf8_name", "unicode_path_name", "cp437_name", "cp1256_name", "latin1_name")}
           apk_maps = {field: matched_entries(apk_names, field)
                       for field in ("zip_name", "utf8_name", "cp437_name", "cp1256_name", "latin1_name")}
 
@@ -249,6 +266,7 @@ jobs:
               f"RESOURCE_FILE_REFERENCES={len(references)}",
               f"EXTRACTION_MATCH_BASENAME_DEFAULT={matched_count(extraction_maps['zip_name'])}",
               f"EXTRACTION_MATCH_BASENAME_UTF8={matched_count(extraction_maps['utf8_name'])}",
+              f"EXTRACTION_MATCH_BASENAME_UNICODE_EXTRA={matched_count(extraction_maps['unicode_path_name'])}",
               f"EXTRACTION_MATCH_BASENAME_CP437={matched_count(extraction_maps['cp437_name'])}",
               f"EXTRACTION_MATCH_BASENAME_CP1256={matched_count(extraction_maps['cp1256_name'])}",
               f"EXTRACTION_MATCH_BASENAME_LATIN1={matched_count(extraction_maps['latin1_name'])}",
@@ -260,7 +278,7 @@ jobs:
           for e in extraction_names:
               name = e["zip_name"]
               if any(ord(c) > 127 for c in name):
-                  report.append(f"decoded={name!r} | raw_utf8={e['utf8_name']!r} | raw_cp437={e['cp437_name']!r} | raw_cp1256={e['cp1256_name']!r} | raw_hex={e['raw_name_hex']} | flag={e['utf8_flag']}")
+                  report.append(f"decoded={name!r} | unicode_extra={e['unicode_path_name']!r} | raw_utf8={e['utf8_name']!r} | raw_cp437={e['cp437_name']!r} | raw_cp1256={e['cp1256_name']!r} | raw_hex={e['raw_name_hex']} | flag={e['utf8_flag']}")
                   if len(report) >= 35:
                       break
           Path("work/output/extraction-zip-name-audit.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
