@@ -124,7 +124,11 @@ def main() -> None:
 
     manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", main_dir / "AndroidManifest.xml")
     aliases = normalize_resources(apk / "res")
-    # Ensure both package paths see identical normalized resource XML.
+    # Ensure the Apktool Smali build and Gradle resource build use identical
+    # package names, exported flags, resource symbols and public resource IDs.
+    shutil.copy2(apk / "AndroidManifest.xml", bytecode / "AndroidManifest.xml")
+    shutil.rmtree(bytecode / "res")
+    shutil.copytree(apk / "res", bytecode / "res")
     resource_count = copy_tree(apk / "res", main_dir / "res")
     asset_count = copy_tree(apk / "assets", main_dir / "assets")
 
