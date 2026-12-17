@@ -20,7 +20,7 @@ android {
 
     // The legacy source still uses the platform Apache HTTP compatibility API.
     // This declaration is temporary and will be removed in the networking phase.
-    useLibrary("org.apache.http.legacy")
+    
 
     sourceSets {
         getByName("main") {
@@ -38,7 +38,7 @@ android {
     }
 
     buildFeatures {
-        buildConfig = true
+        buildConfig = false
     }
 
     androidResources {
@@ -65,19 +65,3 @@ android {
     }
 }
 
-dependencies {
-    // Compile against maintained AndroidX APIs without packaging them yet.
-    // The legacy resources.arsc owns runtime R IDs; replacing legacy AndroidX
-    // DEX before migrating that table would break resource lookups.
-    compileOnly("androidx.appcompat:appcompat:1.8.0")
-    compileOnly("androidx.core:core:1.18.0")
-    compileOnly("androidx.activity:activity:1.13.0")
-    compileOnly("androidx.fragment:fragment:1.9.2")
-    compileOnly("androidx.exifinterface:exifinterface:1.4.2")
-    compileOnly("androidx.loader:loader:1.2.0")
-    compileOnly("androidx.viewpager:viewpager:1.1.0")
-    compileOnly("androidx.tracing:tracing:2.0.5")
-
-    // The legacy OkHttp source imports javax.annotation.Nullable.
-    compileOnly("com.google.code.findbugs:jsr305:3.0.2")
-}
