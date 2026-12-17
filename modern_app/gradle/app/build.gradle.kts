@@ -4,11 +4,7 @@ plugins {
 
 android {
     namespace = "com.anasgdxj.princekeyboard"
-    compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.anasgdxj.princekeyboard"
