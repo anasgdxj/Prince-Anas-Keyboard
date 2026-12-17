@@ -296,7 +296,7 @@ jobs:
                   with apk.open("rb") as f:
                       f.seek(info.header_offset)
                       header = f.read(30)
-                      if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+                      if len(header) != 30 or header[:4] != b"PK\x03\x04":
                           bad.append(f"{info.filename}: invalid local ZIP header")
                           continue
                       name_len, extra_len = struct.unpack_from("<HH", header, 26)
