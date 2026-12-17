@@ -27,6 +27,7 @@ def patch_cpp(source_root: Path) -> None:
     common_cpp = native / "jni/jni_common.cpp"
 
     text = binary.read_text(encoding="utf-8")
+    text = replace_exact(text, "#include <stdio.h>\\n",\n                         "#include <stdio.h>\\n#include <unistd.h>\\n", 1,\n                         "mmap and file-descriptor declarations")
     text = replace_exact(text, "return (jint)dictionary;",
                          "return registerNativeHandle(dictionary);", 1,
                          "BinaryDictionary pointer return")
@@ -144,7 +145,7 @@ def strip_appcloner_manifest_entries(manifest_path: Path) -> int:
     tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
     verify_app = ET.parse(manifest_path).getroot().find("application")
-    for child in list(verify_app or []):
+    for child in (list(verify_app) if verify_app is not None else []):
         name = child.attrib.get(ANDROID_NAME, "")
         if name.startswith("com.applisto.appcloner."):
             raise RuntimeError(f"AppCloner manifest component remains: {name}")
