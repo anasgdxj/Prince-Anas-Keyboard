@@ -131,11 +131,12 @@ def main() -> None:
 
     manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", main_dir / "AndroidManifest.xml")
     aliases = normalize_resources(apk / "res")
-    # Ensure the Apktool Smali build and Gradle resource build use identical
-    # package names, exported flags, resource symbols and public resource IDs.
+    # Keep the untouched Apktool resource tree in the bytecode project.
+    # Apktool's xmls.xml symbol table is required when rebuilding the legacy APK.
+    # The Gradle/AAPT resource tree is normalized separately below; in particular,
+    # its synthetic xmls.xml is excluded because Gradle AAPT cannot compile its
+    # path-literal entries. Do not copy that normalized tree back over bytecode.
     shutil.copy2(apk / "AndroidManifest.xml", bytecode / "AndroidManifest.xml")
-    shutil.rmtree(bytecode / "res")
-    shutil.copytree(apk / "res", bytecode / "res")
     resource_count = copy_tree(apk / "res", main_dir / "res")
     asset_count = copy_tree(apk / "assets", main_dir / "assets")
 
