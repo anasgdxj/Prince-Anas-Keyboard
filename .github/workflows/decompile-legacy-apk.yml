@@ -51,11 +51,11 @@ jobs:
           java -jar work/apktool.jar --version
           work/jadx/bin/jadx --version
 
-      - name: Decode APK resources and manifest
+      - name: Decode APK resources and manifest (DEX handled separately by JADX)
         shell: bash
         run: |
           set +e
-          java -jar work/apktool.jar d -f work/input/reconstructed-original.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
+          java -jar work/apktool.jar d --no-src -f work/input/reconstructed-original.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
           echo "${PIPESTATUS[0]}" > work/output/apktool.exit-code
           set -e
 
@@ -75,7 +75,7 @@ jobs:
             echo "# Legacy APK decompilation result"
             echo
             echo "- Source: GitHub Release v0.1.0 extraction bundle"
-            echo "- APKTool exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- APKTool resource-only exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
             echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
             echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
