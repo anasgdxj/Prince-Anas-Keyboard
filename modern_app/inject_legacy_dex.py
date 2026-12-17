@@ -7,7 +7,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-DEX_RE = re.compile(r"^classes(\\d*)\\.dex$")
+DEX_RE = re.compile(r"^classes(\d*)\.dex$")
 
 def dex_sort(name: str) -> tuple[int, str]:
     match = DEX_RE.match(name)
