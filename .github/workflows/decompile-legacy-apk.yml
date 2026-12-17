@@ -110,6 +110,34 @@ jobs:
           echo "${PIPESTATUS[0]}" > work/output/jadx.exit-code
           set -e
 
+      - name: Apply Prince Anas identity and rebuild unsigned APK
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f work/output/apktool-full/AndroidManifest.xml
+          python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full | tee work/output/branding-patch.log
+          set +e
+          java -jar work/apktool.jar b work/output/apktool-full -o work/output/Prince-Anas-Keyboard-unsigned.apk 2>&1 | tee work/output/apktool-build.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+          set -e
+          echo "$BUILD_STATUS" > work/output/apktool-build.exit-code
+          if [ "$BUILD_STATUS" -eq 0 ]; then
+            test -s work/output/Prince-Anas-Keyboard-unsigned.apk
+            unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
+            echo "Unsigned APK build succeeded: $(stat -c%s work/output/Prince-Anas-Keyboard-unsigned.apk) bytes"
+          else
+            echo "Unsigned APK build failed with exit code $BUILD_STATUS; see apktool-build.log"
+          fi
+
+      - name: Upload unsigned APK
+        if: always() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-unsigned-apk
+          path: work/output/Prince-Anas-Keyboard-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Summarize decompilation
         if: always()
         shell: bash
@@ -130,6 +158,9 @@ jobs:
             echo "- DEX-free decoded XML files: $(find work/output/apktool-resources-only -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo "- Manifest-only fallback exit code: $(cat work/output/manifest-only.exit-code 2>/dev/null || echo not-run)"
 
+            echo "- Branding patch report: $(test -s work/output/apktool-full/PRINCE_ANAS_PATCH_REPORT.txt && echo present || echo not-run)"
+            echo "- APKTool unsigned build exit code: $(cat work/output/apktool-build.exit-code 2>/dev/null || echo not-run)"
+            echo "- Unsigned APK present: $(test -s work/output/Prince-Anas-Keyboard-unsigned.apk && echo yes || echo no)"
             echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
             echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
