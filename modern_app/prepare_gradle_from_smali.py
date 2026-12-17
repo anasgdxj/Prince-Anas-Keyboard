@@ -157,8 +157,8 @@ public final class BuildMarker {
         f"legacy_smali_file_count={smali_count}\n"
         f"legacy_androidx_smali_removed={removed_androidx}\n"
         f"legacy_unknown_payload_file_count={unknown_count}\n"
-        "Legacy application classes are assembled from the original Smali into secondary DEX files.\n"
-        "AndroidX is supplied by maintained Gradle Maven dependencies.\n"
+        "Legacy application classes remain in the original Apktool DEX files.\n"
+        "AndroidX is compiled from maintained Gradle Maven dependencies and appended as additional DEX files.\n"
         "No missing 64-bit native library is fabricated.\n"
         "This is a controlled Gradle/DEX bridge; source-level Java modernization remains separate work.\n"
     )
