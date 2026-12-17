@@ -40,39 +40,47 @@ jobs:
           test -s work/input/reconstructed-original.apk
           echo "Reconstructed APK size: $(stat -c%s work/input/reconstructed-original.apk) bytes"
 
-      - name: Install JADX and APKTool
+      - name: Install pinned APKTool and JADX
         shell: bash
         run: |
           set -euo pipefail
-          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*\\.jar$"))][0].browser_download_url // empty')"
+          APKTOOL_URL="https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar"
           JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$"))][0].browser_download_url // empty')"
-          test -n "$APKTOOL_URL"
           test -n "$JADX_URL"
           curl -fL "$APKTOOL_URL" -o work/apktool.jar
           curl -fL "$JADX_URL" -o work/jadx.zip
           unzip -q work/jadx.zip -d work/jadx
           chmod +x work/jadx/bin/jadx
           java -version
-          java -jar work/apktool.jar --version
-          work/jadx/bin/jadx --version
+          java -jar work/apktool.jar --version | tee work/output/apktool.version.txt
+          work/jadx/bin/jadx --version | tee work/output/jadx.version.txt
 
       - name: Decode resources and manifest with APKTool
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           cp work/input/reconstructed-original.apk work/input/resources-only.apk
-          zip -q -d work/input/resources-only.apk 'classes*.dex'
-          REMOVE_EXIT=$?
-          set -e
-          echo "DEX removal exit code: $REMOVE_EXIT"
-          if unzip -Z1 work/input/resources-only.apk | grep -Eq '(^|/)classes([0-9]+)?\\.dex$'; then
-            echo "DEX files remain in the temporary resource-only APK" >&2
+          zip -q -d work/input/resources-only.apk 'classes*.dex' || true
+          zip -T work/input/resources-only.apk
+          unzip -Z1 work/input/resources-only.apk > work/output/resource-apk-entry-list.txt
+          if grep -Ei '\\.dex$' work/output/resource-apk-entry-list.txt; then
+            echo "DEX files remain in resource-only APK" >&2
             exit 1
           fi
+          # Use the short -s switch for APKTool 2.x (skip DEX-to-smali decoding).
           set +e
-          java -jar work/apktool.jar d --no-src -f work/input/resources-only.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
-          echo "${PIPESTATUS[0]}" > work/output/apktool.exit-code
+          java -jar work/apktool.jar d -s -f work/input/resources-only.apk -o work/output/apktool 2>&1 | tee work/output/apktool.log
+          APKTOOL_STATUS=${PIPESTATUS[0]}
           set -e
+          echo "$APKTOOL_STATUS" > work/output/apktool.exit-code
+          if [ "$APKTOOL_STATUS" -ne 0 ]; then
+            echo "Resource decode failed; preserving the exact resource-only APK for diagnosis."
+            cp work/input/resources-only.apk work/output/resources-only-input.apk
+            set +e
+            java -jar work/apktool.jar d --only-manifest -f work/input/resources-only.apk -o work/output/manifest-only 2>&1 | tee work/output/manifest-only.log
+            echo "${PIPESTATUS[0]}" > work/output/manifest-only.exit-code
+            set -e
+          fi
 
       - name: Decompile DEX with JADX
         shell: bash
@@ -91,12 +99,15 @@ jobs:
             echo "# Legacy APK decompilation result"
             echo
             echo "- Source: GitHub Release v0.1.0 extraction bundle"
-            echo "- APKTool resource-only exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- APKTool version: $(cat work/output/apktool.version.txt 2>/dev/null || echo unknown)"
+            echo "- APKTool resource decode exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
+            echo "- APKTool manifest-only exit code: $(cat work/output/manifest-only.exit-code 2>/dev/null || echo not-run)"
+            echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
             echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
             echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo
-            echo "This artifact is a read-only reverse-engineering reference. The production rebuild will use a new application ID and a new signing key."
+            echo "This artifact is a read-only reverse-engineering reference. The production rebuild uses a new application ID and a new signing key."
           } > work/output/RESULT.md
           cat work/output/RESULT.md
           cd work
