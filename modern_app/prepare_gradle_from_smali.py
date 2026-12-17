@@ -89,7 +89,7 @@ def main() -> None:
     gradle_manifest = main_dir / "AndroidManifest.xml"
     gradle_manifest.write_text(
         f'''<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{APP_ID}">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="Prince Anas Keyboard" />
 </manifest>
 ''',
