@@ -88,11 +88,11 @@ def main() -> None:
     # Its APK is only a DEX source; final packaging starts from legacy-bytecode.apk.
     gradle_manifest = main_dir / "AndroidManifest.xml"
     gradle_manifest.write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\\n'
-        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-        f'package="{APP_ID}">\\n'
-        '    <application android:label="Prince Anas Keyboard" />\\n'
-        '</manifest>\\n',
+        f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{APP_ID}">
+    <application android:label="Prince Anas Keyboard" />
+</manifest>
+''',
         encoding="utf-8",
     )
     resource_count = count_files(apk / "res")
@@ -150,7 +150,7 @@ public final class BuildMarker {
         f"applicationId={APP_ID}\n"
         f"manifest_component_counts={manifest_stats}\n"
         f"resource_file_count={resource_count}\n"
-        f"resource_symbol_names_normalized={len(aliases)}\n"
+        "resource_symbol_names_normalized=0 (original Apktool resource table preserved)\n"
         f"asset_file_count={asset_count}\n"
         f"native_library_file_count={native_count}\n"
         f"unsupported_abis_skipped={skipped_abis}\n"
