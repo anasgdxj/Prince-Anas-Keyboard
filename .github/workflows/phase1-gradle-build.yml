@@ -154,10 +154,10 @@ jobs:
           paths = []
           active = False
           for i, line in enumerate(lines):
-              if re.match(r"\\s*type layout id=", line):
+              if re.match(r"\s*type layout id=", line):
                   active = True
                   continue
-              if active and re.match(r"\\s*type \\w+ id=", line):
+              if active and re.match(r"\s*type \w+ id=", line):
                   active = False
               if active and " resource " in line and " layout/" in line:
                   for candidate in lines[i+1:i+4]:
@@ -165,7 +165,7 @@ jobs:
                       if m:
                           paths.append("res/layout/" + m.group(1))
                           break
-          Path("work/output/aapt2-layout-paths.txt").write_text("\\n".join(paths) + ("\\n" if paths else ""), encoding="utf-8")
+          Path("work/output/aapt2-layout-paths.txt").write_text("\n".join(paths) + ("\n" if paths else ""), encoding="utf-8")
           print(f"AAPT2_LAYOUT_CANDIDATE_PATHS={len(paths)}")
           PY
           : > work/output/aapt2-layout-xmltree.txt
@@ -193,8 +193,8 @@ jobs:
                           pass
           report = Path("work/output/unknown-binary-xml-inventory.txt")
           report.write_text(
-              f"binary_xml_count={len(binary_xml)}\\n" +
-              "\\n".join(f"{size}\\t{name}" for name, size in binary_xml),
+              f"binary_xml_count={len(binary_xml)}\n" +
+              "\n".join(f"{size}\t{name}" for name, size in binary_xml),
               encoding="utf-8",
           )
           print(f"UNKNOWN_BINARY_XML_COUNT={len(binary_xml)}")
