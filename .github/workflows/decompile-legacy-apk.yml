@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APKTOOL_URL="https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar"
+          APKTOOL_URL="https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar"
           JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$"))][0].browser_download_url // empty')"
           test -n "$JADX_URL"
           curl -fL "$APKTOOL_URL" -o work/apktool.jar
@@ -115,6 +115,9 @@ jobs:
             echo
             echo "- Source: GitHub Release v0.1.0 extraction bundle"
             echo "- APKTool version: $(cat work/output/apktool.version.txt 2>/dev/null || echo unknown)"
+            echo "- Manifest-only decode exit code: $(cat work/output/manifest-only.exit-code 2>/dev/null || echo not-run)"
+            echo "- Manifest-only smali files: $(find work/output/manifest-only -type f -name '*.smali' 2>/dev/null | wc -l)"
+            echo "- Manifest-only XML files: $(find work/output/manifest-only -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo "- ZIP normalization: completed before Java/APKTool processing"
             echo "- APKTool full/no-source or DEX-free fallback decode exit code: $(cat work/output/apktool.exit-code 2>/dev/null || echo not-run)"
             echo "- APKTool fallback detail: $(cat work/output/apktool-fallback.status 2>/dev/null || echo not-needed)"
