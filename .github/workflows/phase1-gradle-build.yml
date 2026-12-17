@@ -43,10 +43,12 @@ jobs:
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "${SDKMANAGER}"
           yes | "${SDKMANAGER}" --licenses >/dev/null || true
-          "${SDKMANAGER}" --install "platforms;android-36.1" "build-tools;36.1.0"
+          NDK_VERSION="26.3.11579264"
+          "${SDKMANAGER}" --install "platforms;android-36.1" "build-tools;36.1.0" "ndk;${NDK_VERSION}"
           echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
           echo "${ANDROID_HOME}/build-tools/36.1.0" >> "${GITHUB_PATH}"
           echo "${ANDROID_HOME}/platform-tools" >> "${GITHUB_PATH}"
+          echo "${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_PATH}"
 
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v4
@@ -107,30 +109,83 @@ jobs:
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Gate native ABI compatibility for 64-bit-only target devices
+      - name: Build matching LatinIME native library for device ABIs and remove obsolete clone hooks
         shell: bash
         run: |
           set -euo pipefail
-          python3 - work/output/apktool-full/lib <<'PY'
+          LATINIME_COMMIT="ea575f0e110d829f479805b8aa4b117dc4e349e2"
+          mkdir -p work/latinime-source modern_app/arm64_native/latinime_src work/output
+          curl -fL "https://codeload.github.com/phuang/LatinIME/zip/${LATINIME_COMMIT}" -o work/latinime-source.zip
+          unzip -q work/latinime-source.zip -d work/latinime-source
+          SOURCE_DIR="$(find work/latinime-source -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "${SOURCE_DIR}"
+          cp -a "${SOURCE_DIR}/." modern_app/arm64_native/latinime_src/
+          python3 modern_app/arm64_native/patch_arm64_native.py \
+            --source modern_app/arm64_native/latinime_src \
+            --manifest work/output/apktool-full/AndroidManifest.xml
+
+          NDK_VERSION="26.3.11579264"
+          "${ANDROID_HOME}/ndk/${NDK_VERSION}/ndk-build" \
+            NDK_PROJECT_PATH="${GITHUB_WORKSPACE}/modern_app/arm64_native" \
+            APP_BUILD_SCRIPT="${GITHUB_WORKSPACE}/modern_app/arm64_native/Android.mk" \
+            NDK_APPLICATION_MK="${GITHUB_WORKSPACE}/modern_app/arm64_native/Application.mk" \
+            NDK_OUT="${GITHUB_WORKSPACE}/work/arm64-obj" \
+            NDK_LIBS_OUT="${GITHUB_WORKSPACE}/work/arm64-libs" \
+            V=1 2>&1 | tee work/output/arm64-native-build.log
+
+          NATIVE_OUT="work/arm64-libs"
+          for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
+            test -s "${NATIVE_OUT}/${ABI}/libjni_latinime_pt2_new.so"
+          done
+
+          LIB_ROOT="work/output/apktool-full/lib"
+          rm -rf "${LIB_ROOT}"
+          mkdir -p "${LIB_ROOT}"
+          cp -a "${NATIVE_OUT}/." "${LIB_ROOT}/"
+
+          echo "Using pinned AOSP LatinIME source commit ${LATINIME_COMMIT}." | tee work/output/native-provenance.txt
+          find "${LIB_ROOT}" -type f -name '*.so' -print | sort | tee work/output/native-abi-inventory.txt
+          test "$(find "${LIB_ROOT}" -type f -name '*.so' | wc -l)" -eq 4
+
+          LLVM_READelf="${ANDROID_HOME}/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
+            "${LLVM_READelf}" -h "${LIB_ROOT}/${ABI}/libjni_latinime_pt2_new.so" > "work/output/${ABI}-elf-header.txt"
+          done
+          grep -q "AArch64" work/output/arm64-v8a-elf-header.txt
+          grep -q "ARM" work/output/armeabi-v7a-elf-header.txt
+          grep -q "X86-64" work/output/x86_64-elf-header.txt
+          grep -q "Intel 80386" work/output/x86-elf-header.txt
+          strings "${LIB_ROOT}/arm64-v8a/libjni_latinime_pt2_new.so" | grep -Fq "com/android/inputmethod/latin/BinaryDictionary"
+          strings "${LIB_ROOT}/arm64-v8a/libjni_latinime_pt2_new.so" | grep -Fq "com/android/inputmethod/latin/ProximityInfo"
+          echo "Native libraries rebuilt and verified for ARMv7, ARM64, x86 and x86_64." | tee -a work/output/native-provenance.txt
+
+      - name: Gate native ABI and legacy hook cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - work/output/apktool-full/lib work/output/apktool-full/AndroidManifest.xml <<'PY'
           import sys
+          import xml.etree.ElementTree as ET
           from pathlib import Path
 
           lib_root = Path(sys.argv[1])
-          native = sorted(lib_root.glob("*/*.so")) if lib_root.is_dir() else []
-          if not native:
-              print("No native .so libraries found; ABI gate skipped.")
-              raise SystemExit(0)
-
-          abis = sorted({p.parent.name for p in native})
-          arm64 = sorted((lib_root / "arm64-v8a").glob("*.so"))
-          print("Native ABIs in original APK:", ", ".join(abis))
-          print("Native libraries:", len(native))
-          if not arm64:
-              print("BLOCKED: the APK contains native libraries but no arm64-v8a variants.")
-              print("Do not publish this APK for 64-bit-only devices. Obtain genuine ARM64 builds")
-              print("from the native-library source projects; renaming 32-bit .so files is invalid.")
-              raise SystemExit(1)
-          print("ARM64 native ABI directory found.")
+          manifest = Path(sys.argv[2])
+          expected = {
+              "armeabi-v7a/libjni_latinime_pt2_new.so",
+              "arm64-v8a/libjni_latinime_pt2_new.so",
+              "x86/libjni_latinime_pt2_new.so",
+              "x86_64/libjni_latinime_pt2_new.so",
+          }
+          actual = {p.relative_to(lib_root).as_posix() for p in lib_root.glob("*/*.so")}
+          assert actual == expected, f"Unexpected native payload: {sorted(actual)}"
+          root = ET.parse(manifest).getroot()
+          app = root.find("application")
+          assert app is not None
+          bad = [e.attrib.get("{http://schemas.android.com/apk/res/android}name", "")
+                 for e in app
+                 if e.attrib.get("{http://schemas.android.com/apk/res/android}name", "").startswith("com.applisto.appcloner.")]
+          assert not bad, f"Obsolete clone startup components remain: {bad}"
+          print("Native payload verified for ARMv7/ARM64/x86/x86_64; AppCloner startup components removed.")
           PY
 
       - name: Prepare Gradle app and legacy bytecode project
