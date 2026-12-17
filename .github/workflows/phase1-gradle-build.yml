@@ -170,10 +170,21 @@ jobs:
                               utf8_name = ""
                               utf8_valid = False
                           cp437_name = raw_name.decode("cp437")
+                          try:
+                              cp1256_name = raw_name.decode("cp1256")
+                          except UnicodeDecodeError:
+                              cp1256_name = ""
+                          try:
+                              latin1_name = raw_name.decode("latin-1")
+                          except UnicodeDecodeError:
+                              latin1_name = ""
                           result.append({
                               "zip_name": info.filename.replace("\\", "/"),
                               "utf8_name": utf8_name.replace("\\", "/") if utf8_valid else "",
                               "cp437_name": cp437_name.replace("\\", "/"),
+                              "cp1256_name": cp1256_name.replace("\\", "/"),
+                              "latin1_name": latin1_name.replace("\\", "/"),
+                              "raw_name_hex": raw_name.hex(),
                               "utf8_valid": utf8_valid,
                               "utf8_flag": bool(info.flag_bits & 0x800),
                           })
@@ -203,11 +214,32 @@ jobs:
                       references.append((current_type, rm.group(1), fm.group(1)))
                       break
 
-          def matched_count(entries, field):
-              paths = {strip_root(e[field]) for e in entries if e[field]}
-              return sum(1 for typ, key, filename in references
-                         if f"res/{typ}/{filename}" in paths or
-                         any(p.endswith("/" + f"res/{typ}/{filename}") for p in paths))
+          def matched_entries(entries, field):
+              names = {}
+              for e in entries:
+                  value = e.get(field, "")
+                  if value:
+                      base = strip_root(value).rsplit("/", 1)[-1]
+                      names.setdefault(base, []).append(e)
+              return names
+
+          extraction_maps = {field: matched_entries(extraction_names, field)
+                             for field in ("zip_name", "utf8_name", "cp437_name", "cp1256_name", "latin1_name")}
+          apk_maps = {field: matched_entries(apk_names, field)
+                      for field in ("zip_name", "utf8_name", "cp437_name", "cp1256_name", "latin1_name")}
+
+          def matched_count(mapping):
+              return sum(1 for typ, key, filename in references if filename.rsplit("/", 1)[-1] in mapping)
+
+          def matched_samples(mapping):
+              result = []
+              for typ, key, filename in references:
+                  base = filename.rsplit("/", 1)[-1]
+                  if base in mapping:
+                      result.append(f"{typ}/{key} -> {base} -> {mapping[base][0]['zip_name']}")
+                  if len(result) >= 30:
+                      break
+              return result
 
           report = [
               f"EXTRACTION_ZIP_ENTRIES={len(extraction_names)}",
@@ -215,16 +247,20 @@ jobs:
               f"EXTRACTION_UTF8_FLAG_SET={sum(1 for e in extraction_names if e['utf8_flag'])}",
               f"RECONSTRUCTED_APK_ENTRIES={len(apk_names)}",
               f"RESOURCE_FILE_REFERENCES={len(references)}",
-              f"EXTRACTION_MATCH_DEFAULT_DECODE={matched_count(extraction_names, 'zip_name')}",
-              f"EXTRACTION_MATCH_RAW_UTF8={matched_count(extraction_names, 'utf8_name')}",
-              f"EXTRACTION_MATCH_CP437={matched_count(extraction_names, 'cp437_name')}",
-              f"RECONSTRUCTED_APK_MATCHES={matched_count(apk_names, 'zip_name')}",
+              f"EXTRACTION_MATCH_BASENAME_DEFAULT={matched_count(extraction_maps['zip_name'])}",
+              f"EXTRACTION_MATCH_BASENAME_UTF8={matched_count(extraction_maps['utf8_name'])}",
+              f"EXTRACTION_MATCH_BASENAME_CP437={matched_count(extraction_maps['cp437_name'])}",
+              f"EXTRACTION_MATCH_BASENAME_CP1256={matched_count(extraction_maps['cp1256_name'])}",
+              f"EXTRACTION_MATCH_BASENAME_LATIN1={matched_count(extraction_maps['latin1_name'])}",
+              f"RECONSTRUCTED_APK_MATCH_BASENAME={matched_count(apk_maps['zip_name'])}",
+              "--- MATCHED RESOURCE EXAMPLES (CP437) ---",
+              *matched_samples(extraction_maps["cp437_name"]),
               "--- SAMPLE NON-ASCII EXTRACTION NAMES ---",
           ]
           for e in extraction_names:
               name = e["zip_name"]
               if any(ord(c) > 127 for c in name):
-                  report.append(f"decoded={name!r} | raw_utf8={e['utf8_name']!r} | raw_cp437={e['cp437_name']!r} | flag={e['utf8_flag']}")
+                  report.append(f"decoded={name!r} | raw_utf8={e['utf8_name']!r} | raw_cp437={e['cp437_name']!r} | raw_cp1256={e['cp1256_name']!r} | raw_hex={e['raw_name_hex']} | flag={e['utf8_flag']}")
                   if len(report) >= 35:
                       break
           Path("work/output/extraction-zip-name-audit.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
