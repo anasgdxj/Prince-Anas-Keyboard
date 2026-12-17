@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "com.anasgdxj.princekeyboard"
-    compileSdk = 36
+    compileSdk {
+        version = release(36) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.anasgdxj.princekeyboard"
@@ -65,7 +69,7 @@ dependencies {
     // Replace the decompiled Android Support/AndroidX implementation copies with
     // maintained AndroidX artifacts. Versions are pinned to stable releases.
     implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.core:core:1.20.0")
+    implementation("androidx.core:core:1.19.1")
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
