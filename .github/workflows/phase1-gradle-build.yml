@@ -315,7 +315,7 @@ jobs:
               with apk.open("rb") as f:
                   f.seek(resource.header_offset)
                   header = f.read(30)
-                  if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+                  if len(header) != 30 or header[:4] != b"PK\x03\x04":
                       raise SystemExit("FAILED: resources.arsc has an invalid local ZIP header")
                   name_len, extra_len = struct.unpack_from("<HH", header, 26)
                   resource_offset = resource.header_offset + 30 + name_len + extra_len
