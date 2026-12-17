@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generate deterministic Prince Anas launcher icons without external packages."""
 from pathlib import Path
+import argparse
 import struct
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
 def chunk(kind, data):
@@ -41,8 +42,16 @@ def png(n):
       +chunk(b"IDAT",zlib.compress(b"".join(rows),9))
       +chunk(b"IEND",b""))
 
-for density,size in SIZES.items():
-    path=ROOT/f"res/mipmap-{density}/ic_launcher.png"
-    path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_bytes(png(size))
-    print(path.relative_to(ROOT),size)
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("project", nargs="?", type=Path, default=DEFAULT_ROOT,
+                        help="APKTool decoded project (defaults to modern_app)")
+    root = parser.parse_args().project.resolve()
+    for density,size in SIZES.items():
+        path=root/f"res/mipmap-{density}/ic_launcher.png"
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(png(size))
+        print(path.relative_to(root),size)
+
+if __name__ == "__main__":
+    main()
