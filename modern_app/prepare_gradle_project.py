@@ -131,12 +131,12 @@ def repair_jadx_output(java_root: Path) -> dict[str, int]:
         candidates = list(java_root.rglob(filename))
         for file in candidates:
             text = file.read_text(encoding="utf-8", errors="replace")
-            pattern = r"public\\s+RequestCoordinator\\s+getRoot\\(\\)\\s*\\{.*?\\n\\s*\\}"
+            pattern = r"public\s+RequestCoordinator\s+getRoot\(\)\s*\{.*?\n\s*\}"
             replacement = (
-                "public RequestCoordinator getRoot() {\\n"
-                "        synchronized (this.requestLock) {\\n"
-                "            return this.parent == null ? this : this.parent.getRoot();\\n"
-                "        }\\n"
+                "public RequestCoordinator getRoot() {\n"
+                "        synchronized (this.requestLock) {\n"
+                "            return this.parent == null ? this : this.parent.getRoot();\n"
+                "        }\n"
                 "    }"
             )
             updated, count = re.subn(pattern, replacement, text, count=1, flags=re.S)
@@ -148,7 +148,7 @@ def repair_jadx_output(java_root: Path) -> dict[str, int]:
     for file in dictionary_files:
         text = file.read_text(encoding="utf-8", errors="replace")
         updated, count = re.subn(
-            r"\\?\\?\\s+r1\\s*=\\s*\\(ImageView\\)",
+            r"\?\?\s+r1\s*=\s*\(ImageView\)",
             "final ImageView r1 = (ImageView)",
             text,
         )
