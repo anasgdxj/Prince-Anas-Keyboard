@@ -49,15 +49,13 @@ jobs:
         run: |
           set -euo pipefail
           APKTOOL_URL="https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar"
-          JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$"))][0].browser_download_url // empty')"
-          test -n "$JADX_URL"
           curl -fL "$APKTOOL_URL" -o work/apktool.jar
-          curl -fL "$JADX_URL" -o work/jadx.zip
-          unzip -q work/jadx.zip -d work/jadx
-          chmod +x work/jadx/bin/jadx
           java -version
           java -jar work/apktool.jar --version | tee work/output/apktool.version.txt
-          work/jadx/bin/jadx --version | tee work/output/jadx.version.txt
+          # JADX is optional: it is not needed to rebuild or validate the APK.
+          # Avoid making the APK pipeline fail when GitHub release assets return 403.
+          mkdir -p work/jadx/bin
+          echo "JADX optional decompiler intentionally skipped in APK build pipeline" | tee work/output/jadx.version.txt
 
       - name: Decode resources, manifest and DEX with APKTool
         shell: bash
@@ -107,10 +105,15 @@ jobs:
       - name: Decompile DEX with JADX
         shell: bash
         run: |
-          set +e
-          work/jadx/bin/jadx --show-bad-code -d work/output/jadx work/input/reconstructed-original.apk 2>&1 | tee work/output/jadx.log
-          echo "${PIPESTATUS[0]}" > work/output/jadx.exit-code
-          set -e
+          if [ -x work/jadx/bin/jadx ]; then
+            set +e
+            work/jadx/bin/jadx --show-bad-code -d work/output/jadx work/input/reconstructed-original.apk 2>&1 | tee work/output/jadx.log
+            echo "${PIPESTATUS[0]}" > work/output/jadx.exit-code
+            set -e
+          else
+            echo "JADX skipped; APKTool decode/rebuild does not depend on it." | tee work/output/jadx.log
+            echo "127" > work/output/jadx.exit-code
+          fi
 
       - name: Apply Prince Anas identity and rebuild unsigned APK
         if: success()
