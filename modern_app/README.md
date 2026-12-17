@@ -30,3 +30,26 @@ This is a verified repack/reconstruction milestone, not proof that all legacy ke
 ## Security
 
 Never commit the new keystore or its password. The owner must keep both safe; future signed updates need the same key. The current test APK uses a JAR/v1 signature and is not yet a Play-ready release. For store distribution, sign with Android apksigner (v2/v3) and run device compatibility tests.
+
+## Rebuilt native runtime — build 53
+
+The install blocker caused by missing ARM64 native code has been addressed in the build pipeline.
+
+- The keyboard JNI implementation is rebuilt from pinned LatinIME source commit `ea575f0e110d829f479805b8aa4b117dc4e349e2`.
+- The JNI registration path is adapted to this application's `com.android.inputmethod.latin.ProximityInfo` class.
+- Legacy Java fields store native handles as 32-bit integers. The rebuilt native library uses a synchronized opaque-handle registry instead of truncating 64-bit pointers.
+- The JNI library is built for `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`.
+- All LOAD segments in the four generated libraries use 16 KB alignment.
+- Obsolete AppCloner startup metadata/components were removed from the manifest. The keyboard service and LatinIME JNI remain registered.
+
+### Signed candidate artifact
+
+- GitHub Actions run: [53](https://github.com/anasgdxj/Prince-Anas-Keyboard/actions/runs/50131534683)
+- Package ID: `com.anasgdxj.princekeyboard`
+- Version: `1.0.0` (`versionCode=1`)
+- minSdk: 24; targetSdk: 36
+- APK SHA-256: `6769a07149630eaeb15ae563aa6fd1d6415b7ed6c6b0d16c2b4d68c43d82cb31`
+- Signing certificate SHA-256: `0453ac30154e74c66bcdcf6afa2ec255722091f5e7dc5028560f5e0841911877`
+- APK ZIP integrity and APK Signature Scheme v2/v3 verification passed.
+
+This is a signed install candidate, not a claim of complete physical-device acceptance. No handset was connected to CI, so installation, enabling the IME, real Arabic/English typing, dictionary suggestions, themes, sound and vibration still require a device test. The full AndroidX Maven migration also remains deferred; the legacy runtime is preserved.
