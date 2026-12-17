@@ -119,6 +119,9 @@ jobs:
           set -euo pipefail
           test -f work/output/apktool-full/AndroidManifest.xml
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full | tee work/output/branding-patch.log
+          python3 modern_app/tools/create_launcher_icon.py | tee work/output/launcher-icon.log
+          test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
+          test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
           if grep -q '<original-package' work/output/apktool-full/AndroidManifest.xml; then
             echo "Legacy original-package alias remains after patch" >&2
             exit 1
@@ -151,6 +154,19 @@ jobs:
           root = tree.getroot()
           android = '{http://schemas.android.com/apk/res/android}'
           assert root.attrib.get('package') == 'com.anasgdxj.princekeyboard', root.attrib.get('package')
+          yml = (root_dir / 'apktool.yml').read_text()
+          assert 'targetSdkVersion: 28' in yml, 'target SDK was not raised to 28'
+          assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
+          assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
+          app = root.find('application')
+          assert app is not None and app.attrib.get(android + 'icon') == '@mipmap/ic_launcher', app.attrib.get(android + 'icon') if app is not None else 'no application'
+          launcher = []
+          for activity in root.findall('.//activity'):
+              actions = [x.attrib.get(android + 'name') for x in activity.findall('.//action')]
+              categories = [x.attrib.get(android + 'name') for x in activity.findall('.//category')]
+              if 'android.intent.action.MAIN' in actions and 'android.intent.category.LAUNCHER' in categories:
+                  launcher.append(activity.attrib.get(android + 'name'))
+          assert launcher, 'no launcher activity found'
           assert root.find('original-package') is None, 'obsolete original-package alias remains'
           service = root.find('.//service[@' + android + 'name="com.android.inputmethod.latin.DictionaryEditor"]')
           assert service is not None, 'IME service missing'
@@ -165,7 +181,7 @@ jobs:
           arabic = ET.parse(root_dir / 'res/values-ar/strings.xml').getroot()
           ar_values = {e.attrib.get('name'): (e.text or '') for e in arabic.findall('string')}
           assert ar_values.get('english_ime_name') == 'كيبورد البرنس أنس', ar_values.get('english_ime_name')
-          print('Verified package ID, new labels, IME service, permission, action and metadata.')
+          print('Verified package ID, target SDK, launcher icon/activity, labels, IME service, permission, action and metadata.')
           PY
           unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
           sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
