@@ -145,6 +145,92 @@ jobs:
           AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
           "${AAPT2}" dump resources work/input/reconstructed-original.apk \
             > work/output/aapt2-resources-dump.txt 2> work/output/aapt2-resources-dump.err || true
+          # Audit the original extraction ZIP's raw filename bytes against resource paths.
+          # This determines whether unzip's legacy filename decoding changed the obfuscated names.
+          python3 - <<'PY'
+          import re, struct, zipfile
+          from pathlib import Path
+          
+          def archive_names(path):
+              result = []
+              with zipfile.ZipFile(path) as z:
+                  with Path(path).open('rb') as raw:
+                      for info in z.infolist():
+                          raw.seek(info.header_offset)
+                          header = raw.read(30)
+                          if len(header) != 30 or header[:4] != b'PK\\x03\\x04':
+                              continue
+                          name_len, extra_len = struct.unpack_from('<HH', header, 26)
+                          raw_name = raw.read(name_len)
+                          raw.seek(info.header_offset + 30 + name_len + extra_len)
+                          try:
+                              utf8_name = raw_name.decode('utf-8')
+                              utf8_valid = True
+                          except UnicodeDecodeError:
+                              utf8_name = ''
+                              utf8_valid = False
+                          cp437_name = raw_name.decode('cp437')
+                          result.append({
+                              'zip_name': info.filename.replace('\\\\', '/'),
+                              'utf8_name': utf8_name.replace('\\\\', '/') if utf8_valid else '',
+                              'cp437_name': cp437_name.replace('\\\\', '/'),
+                              'utf8_valid': utf8_valid,
+                              'utf8_flag': bool(info.flag_bits & 0x800),
+                          })
+              return result
+          
+          def strip_root(name):
+              name = name.replace('\\\\', '/')
+              if 'apk_extracted/' in name:
+                  name = name.split('apk_extracted/', 1)[1]
+              return name.lstrip('./')
+          
+          extraction_names = archive_names('work/input/extraction.zip')
+          apk_names = archive_names('work/input/reconstructed-original.apk')
+          dump = Path('work/output/aapt2-resources-dump.txt').read_text(encoding='utf-8', errors='replace').splitlines()
+          references = []
+          current_type = ''
+          for i, line in enumerate(dump):
+              tm = re.match(r'\\s*type\\s+(\\S+)\\s+id=', line)
+              if tm:
+                  current_type = tm.group(1)
+              rm = re.search(r'\\bresource 0x[0-9a-fA-F]+\\s+([^ ]+)', line)
+              if not rm or '/' not in rm.group(1):
+                  continue
+              for candidate in dump[i+1:i+5]:
+                  fm = re.search(r'\"([^\"]+\\.(?:xml|png|jpg|webp|ttf|otf|mp3|bin))\"', candidate, re.I)
+                  if fm:
+                      references.append((current_type, rm.group(1), fm.group(1)))
+                      break
+          
+          def matched_count(entries, field):
+              paths = {strip_root(e[field]) for e in entries if e[field]}
+              return sum(1 for typ, key, filename in references
+                         if f'res/{typ}/{filename}' in paths or
+                         any(p.endswith('/' + f'res/{typ}/{filename}') for p in paths))
+          
+          report = [
+              f'EXTRACTION_ZIP_ENTRIES={len(extraction_names)}',
+              f'EXTRACTION_UTF8_VALID={sum(1 for e in extraction_names if e["utf8_valid"])}',
+              f'EXTRACTION_UTF8_FLAG_SET={sum(1 for e in extraction_names if e["utf8_flag"])}',
+              f'RECONSTRUCTED_APK_ENTRIES={len(apk_names)}',
+              f'RESOURCE_FILE_REFERENCES={len(references)}',
+              f'EXTRACTION_MATCH_DEFAULT_DECODE={matched_count(extraction_names, "zip_name")}',
+              f'EXTRACTION_MATCH_RAW_UTF8={matched_count(extraction_names, "utf8_name")}',
+              f'EXTRACTION_MATCH_CP437={matched_count(extraction_names, "cp437_name")}',
+              f'RECONSTRUCTED_APK_MATCHES={matched_count(apk_names, "zip_name")}',
+              '--- SAMPLE NON-ASCII EXTRACTION NAMES ---'
+          ]
+          for e in extraction_names:
+              name = e['zip_name']
+              if any(ord(c) > 127 for c in name):
+                  report.append(f"decoded={name!r} | raw_utf8={e['utf8_name']!r} | raw_cp437={e['cp437_name']!r} | flag={e['utf8_flag']}")
+                  if len(report) >= 35:
+                      break
+          Path('work/output/extraction-zip-name-audit.txt').write_text('\\n'.join(report) + '\\n', encoding='utf-8')
+          print('\\n'.join(report[:10]))
+          PY
+          
           # AAPT2 emits each obfuscated XML filename beside its resource entry.
           # Build candidate paths from those records and ask AAPT2 to decode each XML.
           python3 - <<'PY'
