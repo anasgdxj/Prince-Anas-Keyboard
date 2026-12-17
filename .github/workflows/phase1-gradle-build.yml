@@ -1,0 +1,206 @@
+name: Phase 1 - Native Gradle migration
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "phase1/gradle-modernization"
+    paths:
+      - ".github/workflows/phase1-gradle-build.yml"
+      - "modern_app/gradle/**"
+      - "modern_app/prepare_gradle_project.py"
+      - "modern_app/tools/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase1-gradle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Reconstruct sources and assemble with AGP
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK 37
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-37
+            build-tools;37.0.0
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Install reconstruction utilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq curl unzip zip python3
+          java -version
+          gradle --version
+
+      - name: Download the original extraction bundle from the repository release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/input work/output
+          curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v0.1.0" \
+            -o work/release.json
+          ASSET_ID="$(jq -r '.assets[] | select(.name == "keyboard_prince_fahoodi_extracted_bundle.zip") | .id' work/release.json | head -n 1)"
+          test -n "${ASSET_ID}" && test "${ASSET_ID}" != "null"
+          curl -fL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" \
+            -o work/input/extraction.zip
+          unzip -q work/input/extraction.zip -d work/input/extracted
+          APK_DIR="$(find work/input/extracted -type d -name apk_extracted -print -quit)"
+          test -n "${APK_DIR}"
+          (cd "${APK_DIR}" && zip -qr "${GITHUB_WORKSPACE}/work/input/reconstructed-original.apk" .)
+          test -s work/input/reconstructed-original.apk
+          python3 modern_app/tools/normalize_apk_zip.py \
+            work/input/reconstructed-original.apk \
+            work/input/reconstructed-normalized.apk
+          mv work/input/reconstructed-normalized.apk work/input/reconstructed-original.apk
+          echo "Original reconstructed APK: $(stat -c%s work/input/reconstructed-original.apk) bytes"
+
+      - name: Decode Android resources and manifest with APKTool
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" \
+            -o work/apktool.jar
+          java -jar work/apktool.jar d -f \
+            work/input/reconstructed-original.apk \
+            -o work/output/apktool-full 2>&1 | tee work/output/apktool-decode.log
+          test -s work/output/apktool-full/AndroidManifest.xml
+          python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full
+          python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full
+          test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
+          test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Decompile DEX to Java with JADX 1.5.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL \
+            "https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip" \
+            -o work/jadx.zip
+          mkdir -p work/jadx-bin
+          unzip -q work/jadx.zip -d work/jadx-bin
+          JADX_BIN="$(find work/jadx-bin -type f -path '*/bin/jadx' -print -quit)"
+          test -x "${JADX_BIN}"
+          set +e
+          "${JADX_BIN}" --show-bad-code \
+            -d work/output/jadx work/input/reconstructed-original.apk \
+            2>&1 | tee work/output/jadx.log
+          JADX_STATUS="${PIPESTATUS[0]}"
+          set -e
+          echo "${JADX_STATUS}" > work/output/jadx.exit-code
+          test -d work/output/jadx/sources
+          SOURCE_COUNT="$(find work/output/jadx/sources -name '*.java' | wc -l)"
+          echo "JADX exit code: ${JADX_STATUS}; generated Java files: ${SOURCE_COUNT}"
+          test "${SOURCE_COUNT}" -gt 100
+
+      - name: Prepare the Gradle app source set and modern manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 modern_app/prepare_gradle_project.py \
+            --jadx-sources work/output/jadx/sources \
+            --apktool-project work/output/apktool-full \
+            --project-root modern_app/gradle
+          test -s modern_app/gradle/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          p = Path("modern_app/gradle/app/src/main/AndroidManifest.xml")
+          root = ET.parse(p).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          app = root.find("application")
+          assert root.attrib.get("package") == "com.anasgdxj.princekeyboard"
+          assert app is not None
+          components = []
+          for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+              for item in app.findall(tag):
+                  components.append((tag, item.attrib.get(android + "name"), item.attrib.get(android + "exported")))
+          missing = [x for x in components if x[2] not in ("true", "false")]
+          assert not missing, f"components missing android:exported: {missing}"
+          names = {name: exported for _, name, exported in components}
+          assert names.get("com.android.inputmethod.latin.DictionaryEditor") == "true"
+          assert names.get("com.android.inputmethod.latin.spellcheck.AndroidSpellCheckerService") == "true"
+          print(f"Manifest validated: {len(components)} components all declare android:exported.")
+          PY
+
+      - name: Assemble debug APK using Android Gradle Plugin
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace \
+            --project-dir modern_app/gradle \
+            :app:assembleDebug 2>&1 | tee work/output/gradle-build.log
+          test -s modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
+            | tee work/output/debug-apk.sha256
+
+      - name: Publish phase 1 build report
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Phase 1 - Native Gradle migration"
+            echo ""
+            echo "- Gradle: 9.6.0"
+            echo "- Android Gradle Plugin: 9.5.3"
+            echo "- compileSdk / targetSdk: 37 / 37"
+            echo "- minSdk: 24"
+            echo "- AndroidX: legacy source copies are excluded and stable Maven dependencies are declared"
+            echo "- Original DEX Java source and decoded resources are reconstructed during CI"
+            echo ""
+            if [ -f work/output/gradle-build.log ]; then
+              if grep -q "BUILD SUCCESSFUL" work/output/gradle-build.log; then
+                echo "**Gradle build: SUCCESS**"
+              else
+                echo "**Gradle build: FAILED**"
+              fi
+            else
+              echo "**Gradle build: NOT REACHED**"
+            fi
+            if [ -f modern_app/gradle/migration-input-report.txt ]; then
+              echo "Migration input report:"
+              cat modern_app/gradle/migration-input-report.txt
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload generated debug APK and build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-phase1-gradle-build
+          path: |
+            modern_app/gradle/app/build/outputs/apk/debug/*.apk
+            modern_app/gradle/app/build/reports/**
+            modern_app/gradle/migration-input-report.txt
+            work/output/**
+          if-no-files-found: warn
+          retention-days: 14
