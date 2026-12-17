@@ -108,14 +108,13 @@ def main() -> None:
             if folder.is_dir() and folder.name not in supported
         )
 
-    # Remove the old embedded AndroidX bytecode so the Gradle AndroidX dependencies
-    # provide one coherent maintained implementation at runtime.
-    removed_androidx = 0
-    for smali_root in bytecode.glob("smali*"):
-        androidx = smali_root / "androidx"
-        if androidx.exists():
-            removed_androidx += count_files(androidx, ".smali")
-            shutil.rmtree(androidx)
+    # Keep the original AndroidX implementation in the legacy DEX for now.
+    # Replacing it with Maven bytecode before merging its resource table would
+    # change generated R IDs and can break the existing application at runtime.
+    preserved_androidx = sum(
+        count_files(smali_root / "androidx", ".smali")
+        for smali_root in bytecode.glob("smali*")
+    )
 
     # The legacy classes remain compiled DEX/Smali. This tiny marker gives Gradle
     # its own base DEX and retains references to the AndroidX libraries in D8.
@@ -155,10 +154,10 @@ public final class BuildMarker {
         f"native_library_file_count={native_count}\n"
         f"unsupported_abis_skipped={skipped_abis}\n"
         f"legacy_smali_file_count={smali_count}\n"
-        f"legacy_androidx_smali_removed={removed_androidx}\n"
+        f"legacy_androidx_smali_preserved={preserved_androidx}\n"
         f"legacy_unknown_payload_file_count={unknown_count}\n"
         "Legacy application classes remain in the original Apktool DEX files.\n"
-        "AndroidX is compiled from maintained Gradle Maven dependencies and appended as additional DEX files.\n"
+        "Existing AndroidX implementation is preserved in legacy DEX; Maven AndroidX artifacts are compile-only until resource IDs can be migrated safely.\n"
         "No missing 64-bit native library is fabricated.\n"
         "This is a controlled Gradle/DEX bridge; source-level Java modernization remains separate work.\n"
     )
