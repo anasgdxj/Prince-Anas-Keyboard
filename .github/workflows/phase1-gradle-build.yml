@@ -161,7 +161,7 @@ jobs:
                   active = False
               if active and " resource " in line and " layout/" in line:
                   for candidate in lines[i+1:i+4]:
-                      m = re.search(r'"([^"]+\\.xml)"', candidate)
+                      m = re.search(r'"([^"]+\.xml)"', candidate)
                       if m:
                           paths.append("res/layout/" + m.group(1))
                           break
