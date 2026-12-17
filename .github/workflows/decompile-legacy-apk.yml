@@ -26,13 +26,15 @@ jobs:
 
       - name: Download and reconstruct the original APK
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p work/input work/output
-          curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v0.1.0" -o work/release.json
-          ASSET_URL="$(jq -r '.assets[] | select(.name == "keyboard_prince_fahoodi_extracted_bundle.zip") | .browser_download_url' work/release.json | head -n 1)"
-          test -n "$ASSET_URL" && test "$ASSET_URL" != "null"
-          curl -fL "$ASSET_URL" -o work/input/extraction.zip
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v0.1.0" -o work/release.json
+          ASSET_ID="$(jq -r '.assets[] | select(.name == "keyboard_prince_fahoodi_extracted_bundle.zip") | .id' work/release.json | head -n 1)"
+          test -n "$ASSET_ID" && test "$ASSET_ID" != "null"
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/$ASSET_ID" -o work/input/extraction.zip
           unzip -q work/input/extraction.zip -d work/input/extracted
           APK_DIR="$(find work/input/extracted -type d -name apk_extracted -print -quit)"
           test -n "$APK_DIR"
