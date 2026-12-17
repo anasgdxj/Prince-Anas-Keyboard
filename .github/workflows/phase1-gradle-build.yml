@@ -309,7 +309,20 @@ jobs:
               dex = sorted(n for n in names if n.startswith("classes") and n.endswith(".dex"))
               if not dex or "resources.arsc" not in names:
                   raise SystemExit("FAILED: DEX or resources.arsc missing from final APK")
+              resource = z.getinfo("resources.arsc")
+              if resource.compress_type != zipfile.ZIP_STORED:
+                  raise SystemExit("FAILED: resources.arsc must be stored uncompressed for Android 11+")
+              with apk.open("rb") as f:
+                  f.seek(resource.header_offset)
+                  header = f.read(30)
+                  if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+                      raise SystemExit("FAILED: resources.arsc has an invalid local ZIP header")
+                  name_len, extra_len = struct.unpack_from("<HH", header, 26)
+                  resource_offset = resource.header_offset + 30 + name_len + extra_len
+              if resource_offset % 4:
+                  raise SystemExit(f"FAILED: resources.arsc data offset {resource_offset} is not 4-byte aligned")
               print(f"PASSED: {len(native)} uncompressed native libraries have 16-KB-aligned ZIP data offsets")
+              print(f"PASSED: resources.arsc is uncompressed and 4-byte aligned at offset {resource_offset}")
               print(f"PASSED: final APK contains {len(dex)} DEX file(s) and resources.arsc")
           PY
           apksigner verify --verbose work/output/Prince-Anas-Keyboard-phase1-release.apk \
