@@ -78,7 +78,7 @@ def main() -> None:
 
     # The original Apktool APK is the authoritative container for resources,
     # assets, native libraries and the patched manifest. Gradle is used only to
-    # compile only a small bridge marker into DEX.
+    # compile a small bridge marker into DEX.
     # Feeding Apktool's synthetic values/* resource symbol maps to AAPT is unsafe:
     # they contain path-literal metadata rather than valid Android values.
     manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", apk / "AndroidManifest.xml")
@@ -112,7 +112,7 @@ def main() -> None:
     )
 
     # The legacy classes remain compiled DEX/Smali. This tiny marker gives Gradle
-    # its own base DEX and retains references to the AndroidX libraries in D8.
+    # its own small base DEX without bundling runtime libraries or platform stubs.
     bootstrap = main_dir / "java" / "com" / "anasgdxj" / "princekeyboard" / "BuildMarker.java"
     bootstrap.parent.mkdir(parents=True, exist_ok=True)
     bootstrap.write_text(
