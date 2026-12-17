@@ -119,7 +119,7 @@ jobs:
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
-          p = Path("modern_app/gradle/app/src/main/AndroidManifest.xml")
+          p = Path("work/output/apktool-full/AndroidManifest.xml")
           root = ET.parse(p).getroot()
           android = "{http://schemas.android.com/apk/res/android}"
           app = root.find("application")
@@ -162,7 +162,6 @@ jobs:
           python3 modern_app/inject_legacy_dex.py \
             --gradle-apk modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
             --legacy-apk work/output/legacy-bytecode.apk \
-            --apktool-project work/output/apktool-gradle \
             --output work/output/prince-anas-phase1-unsigned.apk \
             2>&1 | tee work/output/dex-injection.log
 
@@ -199,8 +198,9 @@ jobs:
             echo "- Android Gradle Plugin: 9.5.3"
             echo "- compileSdk / targetSdk: 36.1 / 36"
             echo "- minSdk: 24"
-            echo "- AndroidX: maintained Maven dependencies are packaged in the Gradle base DEX; duplicate legacy AndroidX Smali is excluded"
-            echo "- Original Smali bytecode is rebuilt into secondary DEX files and injected after Gradle packaging"
+            echo "- AndroidX: maintained Maven dependencies are compiled by Gradle into DEX; duplicate legacy AndroidX Smali is excluded"
+            echo "- Final APK starts from the Apktool-rebuilt original, preserving its manifest, resources.arsc, assets, native libraries and unknown payload"
+            echo "- Gradle-generated DEX files are appended after the original DEX files; Gradle resource packaging is not used for the final APK"
             echo ""
             if [ -s work/output/Prince-Anas-Keyboard-phase1-debug.apk ] && [ -s work/output/apk-signature-verification.txt ]; then
               echo "**Gradle build, legacy DEX injection and APK signature verification: SUCCESS**"
