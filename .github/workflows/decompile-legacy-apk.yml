@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - ".github/workflows/decompile-legacy-apk.yml"\n      - "modern_app/tools/**"
+      - ".github/workflows/decompile-legacy-apk.yml"
+      - "modern_app/tools/**"
 
 permissions:
   contents: read
