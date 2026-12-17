@@ -107,6 +107,32 @@ jobs:
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
 
+      - name: Gate native ABI compatibility for 64-bit-only target devices
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - work/output/apktool-full/lib <<'PY'
+          import sys
+          from pathlib import Path
+
+          lib_root = Path(sys.argv[1])
+          native = sorted(lib_root.glob("*/*.so")) if lib_root.is_dir() else []
+          if not native:
+              print("No native .so libraries found; ABI gate skipped.")
+              raise SystemExit(0)
+
+          abis = sorted({p.parent.name for p in native})
+          arm64 = sorted((lib_root / "arm64-v8a").glob("*.so"))
+          print("Native ABIs in original APK:", ", ".join(abis))
+          print("Native libraries:", len(native))
+          if not arm64:
+              print("BLOCKED: the APK contains native libraries but no arm64-v8a variants.")
+              print("Do not publish this APK for 64-bit-only devices. Obtain genuine ARM64 builds")
+              print("from the native-library source projects; renaming 32-bit .so files is invalid.")
+              raise SystemExit(1)
+          print("ARM64 native ABI directory found.")
+          PY
+
       - name: Prepare Gradle app and legacy bytecode project
         shell: bash
         run: |
