@@ -198,9 +198,9 @@ jobs:
             echo "- Android Gradle Plugin: 9.5.3"
             echo "- compileSdk / targetSdk: 36.1 / 36"
             echo "- minSdk: 24"
-            echo "- AndroidX: maintained Maven dependencies are compiled by Gradle into DEX; duplicate legacy AndroidX Smali is excluded"
+            echo "- AndroidX: maintained Maven APIs are compile-only; original AndroidX runtime DEX is preserved until resource-table migration is completed"
             echo "- Final APK starts from the Apktool-rebuilt original, preserving its manifest, resources.arsc, assets, native libraries and unknown payload"
-            echo "- Gradle-generated DEX files are appended after the original DEX files; Gradle resource packaging is not used for the final APK"
+            echo "- A small Gradle bridge DEX is appended after original DEX files; Gradle resource packaging is not used for the final APK"
             echo ""
             if [ -s work/output/Prince-Anas-Keyboard-phase1-debug.apk ] && [ -s work/output/apk-signature-verification.txt ]; then
               echo "**Gradle build, legacy DEX injection and APK signature verification: SUCCESS**"
