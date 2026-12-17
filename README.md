@@ -1,47 +1,38 @@
 # Prince Anas Keyboard — كيبورد البرنس أنس
 
-This repository is the development home for **Prince Anas Keyboard**.
+This repository is rebuilding the former **كيبورد البرنس فهودي V8** as a separate Android application.
 
-## Confirmed APK facts
-
-- Original APK received: Keyboard Prince Fahoodi V8.
-- Android application ID: `com.prince_fahd08np` — preserve it.
-- IME service: `com.android.inputmethod.latin.DictionaryEditor`.
-- The service extends `android.inputmethodservice.InputMethodService` and uses `android.permission.BIND_INPUT_METHOD`.
-- The About activity already has three distinct social click handlers for Instagram, Telegram and YouTube.
-- The exact current-to-new URL mapping and additional old-brand references are documented in [legacy_reference/SOCIAL_AND_BRAND_AUDIT.md](legacy_reference/SOCIAL_AND_BRAND_AUDIT.md).
-
-## Requested brand and links
+## New app identity
 
 - Display name: **كيبورد البرنس أنس**
+- Target Android application ID: `com.anasgdxj.princekeyboard`
+- Signing: a new signing key will be generated for the new app. The old key is not available, so the new APK will not be an in-place update of the legacy installation.
+- Legacy application ID found in the old APK: `com.prince_fahd08np` (historical reference only).
+
+## Requested social links
+
 - Instagram: https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg==
 - YouTube: https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ
 - Telegram: https://t.me/Lightforever0
 
+The legacy About page already contains three social actions. Reuse them rather than adding duplicate controls.
+
 ## Repository structure
 
-- `legacy_reference/`: read-only APK analysis notes and verified manifest/source findings.
-- `modern_app/`: target location for the reconstructed, buildable Android app. It is not yet a complete app source project.
-- `.github/workflows/decompile-legacy-apk.yml`: reproducible JADX/APKTool analysis workflow.
+- `legacy_reference/`: read-only APK analysis and decompilation evidence.
+- `modern_app/`: target for the new Android application source.
+- `.github/workflows/decompile-legacy-apk.yml`: prepares a repeatable analysis artifact from the archived APK extraction bundle.
 
-## Decompilation status (2026-12-17)
+## Reverse-engineering status
 
-GitHub Actions run `50075928444` completed successfully. Its artifact was downloaded and inspected:
-- JADX emitted 1,687 Java source files; the relevant About, launcher, settings, and IME classes were readable.
-- JADX returned exit code 3 with 19 errors, so the source output is incomplete.
-- APKTool returned exit code 1 while attempting DEX parsing, and produced no decoded resource tree.
-- JADX did extract a readable manifest and resource strings. Findings are documented in `legacy_reference/SOCIAL_AND_BRAND_AUDIT.md`.
+- JADX produced 1,687 Java source files from the previous artifact, but exited with code 3 and reported 19 decompilation errors. The output is useful as a behavioral reference, not yet a ready-to-build source tree.
+- APKTool failed to decode the original resource package in the previous run. The prior run's resource-only decoding result was exit code 1 and no APKTool XML files were produced.
+- The workflow file was found malformed on 2026-12-17: part of the DEX-removal step had been appended after the artifact-upload step. It has now been rewritten as a complete workflow. The new run must be checked before treating resource decoding as successful.
 
-The APKTool step has now been changed to use `--no-src`, because JADX handles DEX decompilation separately. This updated workflow has **not yet been rerun**, so its resource-decoding result is not confirmed.
+## Implementation status
 
-## Current implementation status
+The project is not yet a complete Android Studio app, and no release APK has been built or tested. The next milestone is to obtain a valid manifest/resource decode, inspect the JADX output and reconstruct the IME and its supporting screens under `modern_app/`.
 
-No application source code or APK has been modified yet. The repository still does not contain a complete buildable Android source project. Do not claim a successful build or release until the resources are decoded, the source project is reconstructed, and installation/IME tests pass.
+## Safety of release material
 
-## Preservation rules
-
-- Keep the current Android application ID/package name unchanged.
-- Preserve internal resource IDs and the InputMethodService declaration/metadata.
-- Do not modify the original APK reference.
-- Do not commit signing keys, passwords, service-account files, API secrets, or personal data.
-- Keep legal creator/publisher attribution unchanged until the rights-holder wording is confirmed.
+Do not commit the new keystore, signing passwords, API secrets, tokens or user data. Keep legal creator/publisher attribution unchanged unless confirmed by the owner.
