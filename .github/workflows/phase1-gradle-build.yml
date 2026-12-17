@@ -9,6 +9,8 @@ on:
       - ".github/workflows/phase1-gradle-build.yml"
       - "modern_app/gradle/**"
       - "modern_app/prepare_gradle_project.py"
+      - "modern_app/prepare_gradle_from_smali.py"
+      - "modern_app/inject_legacy_dex.py"
       - "modern_app/tools/**"
 
 permissions:
@@ -200,14 +202,14 @@ jobs:
             echo "- AndroidX: maintained Maven dependencies are packaged in the Gradle base DEX; duplicate legacy AndroidX Smali is excluded"
             echo "- Original Smali bytecode is rebuilt into secondary DEX files and injected after Gradle packaging"
             echo ""
-            if [ -f work/output/gradle-build.log ]; then
-              if grep -q "BUILD SUCCESSFUL" work/output/gradle-build.log; then
-                echo "**Gradle build: SUCCESS**"
-              else
-                echo "**Gradle build: FAILED**"
-              fi
+            if [ -s work/output/Prince-Anas-Keyboard-phase1-debug.apk ] && [ -s work/output/apk-signature-verification.txt ]; then
+              echo "**Gradle build, legacy DEX injection and APK signature verification: SUCCESS**"
+            elif [ -f work/output/gradle-build.log ] && grep -q "BUILD SUCCESSFUL" work/output/gradle-build.log; then
+              echo "**Gradle assembly: SUCCESS; final DEX packaging/signing: FAILED or incomplete**"
+            elif [ -f work/output/apktool-bytecode-build.log ]; then
+              echo "**Legacy Smali build / Gradle build: FAILED or incomplete**"
             else
-              echo "**Gradle build: NOT REACHED**"
+              echo "**Build: NOT REACHED**"
             fi
             if [ -f modern_app/gradle/migration-input-report.txt ]; then
               echo "Migration input report:"
