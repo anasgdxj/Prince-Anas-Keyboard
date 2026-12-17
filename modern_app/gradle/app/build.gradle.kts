@@ -14,8 +14,8 @@ android {
         applicationId = "com.anasgdxj.princekeyboard"
         minSdk = 24
         targetSdk = 36
-        versionCode = 52
-        versionName = "2.45"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     // The legacy source still uses the platform Apache HTTP compatibility API.
