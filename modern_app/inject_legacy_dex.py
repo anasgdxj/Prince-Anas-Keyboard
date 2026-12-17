@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append Gradle-compiled AndroidX DEX files to the Apktool-rebuilt legacy APK."""
+"""Append only the validated Gradle application marker DEX to the Apktool-rebuilt legacy APK."""
 from __future__ import annotations
 
 import argparse
