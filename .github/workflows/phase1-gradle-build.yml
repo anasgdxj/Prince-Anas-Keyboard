@@ -35,7 +35,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK 36 platform and build tools
+      - name: Install Android SDK 37 platform and build tools
         shell: bash
         run: |
           set -euo pipefail
@@ -43,7 +43,7 @@ jobs:
           SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "${SDKMANAGER}"
           yes | "${SDKMANAGER}" --licenses >/dev/null || true
-          "${SDKMANAGER}" --install "platforms;android-36.1" "build-tools;36.1.0"
+          "${SDKMANAGER}" --install "platforms;android-37" "build-tools;36.1.0"
           echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
           echo "${ANDROID_HOME}/build-tools/36.1.0" >> "${GITHUB_PATH}"
           echo "${ANDROID_HOME}/platform-tools" >> "${GITHUB_PATH}"
@@ -197,7 +197,7 @@ jobs:
             echo ""
             echo "- Gradle: 9.6.0"
             echo "- Android Gradle Plugin: 9.5.3"
-            echo "- compileSdk / targetSdk: 36.1 / 36"
+            echo "- compileSdk / targetSdk: 37 / 36"
             echo "- minSdk: 24"
             echo "- AndroidX: maintained Maven dependencies are packaged in the Gradle base DEX; duplicate legacy AndroidX Smali is excluded"
             echo "- Original Smali bytecode is rebuilt into secondary DEX files and injected after Gradle packaging"
