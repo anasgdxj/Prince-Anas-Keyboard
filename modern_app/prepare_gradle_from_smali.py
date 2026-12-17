@@ -9,60 +9,6 @@ from pathlib import Path
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 APP_ID = "com.anasgdxj.princekeyboard"
-RESOURCE_TAGS = {
-    "attr", "bool", "color", "dimen", "drawable", "fraction", "id", "integer",
-    "layout", "menu", "mipmap", "navigation", "plurals", "raw", "string",
-    "style", "transition", "xml", "array", "anim", "animator", "interpolator",
-}
-
-def copy_tree(src: Path, dst: Path) -> int:
-    if not src.exists():
-        return 0
-    shutil.copytree(src, dst, dirs_exist_ok=True)
-    return sum(1 for path in dst.rglob("*") if path.is_file())
-
-def normalize_resources(res_root: Path) -> dict[tuple[str, str], str]:
-    """Normalize illegal resource symbols, preserving explicit public resource IDs."""
-    aliases: dict[tuple[str, str], str] = {}
-    for file in res_root.glob("values*/*.xml"):
-        # Apktool emits synthetic xmls.xml symbol tables with file-path literals;
-        # AAPT requires XML-typed values to be resource references. The actual
-        # XML files under res/xml*/ are copied separately and recreate these IDs.
-        if file.name == "xmls.xml":
-            file.unlink()
-            continue
-        tree = ET.parse(file)
-        changed = False
-        for element in tree.getroot().iter():
-            old_name = element.get("name")
-            if not old_name or "-" not in old_name:
-                continue
-            resource_type = element.get("type") or (
-                element.tag if element.tag in RESOURCE_TAGS else None
-            )
-            if not resource_type:
-                continue
-            new_name = old_name.replace("-", "_")
-            aliases[(resource_type, old_name)] = new_name
-            element.set("name", new_name)
-            changed = True
-        if changed:
-            ET.indent(tree, space="    ")
-            tree.write(file, encoding="utf-8", xml_declaration=True)
-
-    for file in res_root.rglob("*.xml"):
-        try:
-            text = file.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-        original = text
-        for (resource_type, old_name), new_name in aliases.items():
-            text = text.replace(f"@{resource_type}/{old_name}", f"@{resource_type}/{new_name}")
-            text = text.replace(f"@+{resource_type}/{old_name}", f"@+{resource_type}/{new_name}")
-        if text != original:
-            file.write_text(text, encoding="utf-8")
-    return aliases
-
 def modernize_manifest(src: Path, dest: Path) -> dict[str, int]:
     tree = ET.parse(src)
     root = tree.getroot()
@@ -129,31 +75,37 @@ def main() -> None:
             shutil.rmtree(target)
         target.mkdir(parents=True, exist_ok=True)
 
-    manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", main_dir / "AndroidManifest.xml")
-    aliases = normalize_resources(apk / "res")
-    # Keep the untouched Apktool resource tree in the bytecode project.
-    # Apktool's xmls.xml symbol table is required when rebuilding the legacy APK.
-    # The Gradle/AAPT resource tree is normalized separately below; in particular,
-    # its synthetic xmls.xml is excluded because Gradle AAPT cannot compile its
-    # path-literal entries. Do not copy that normalized tree back over bytecode.
+    # The original Apktool APK is the authoritative container for resources,
+    # assets, native libraries and the patched manifest. Gradle is used only to
+    # compile the maintained AndroidX runtime and the bridge class into DEX.
+    # Feeding Apktool's synthetic values/* resource symbol maps to AAPT is unsafe:
+    # they contain path-literal metadata rather than valid Android values.
+    manifest_stats = modernize_manifest(apk / "AndroidManifest.xml", apk / "AndroidManifest.xml")
     shutil.copy2(apk / "AndroidManifest.xml", bytecode / "AndroidManifest.xml")
-    resource_count = copy_tree(apk / "res", main_dir / "res")
-    asset_count = copy_tree(apk / "assets", main_dir / "assets")
 
-    native_count = 0
+    # Gradle gets a minimal manifest and empty resource/asset/native folders.
+    # Its APK is only a DEX source; final packaging starts from legacy-bytecode.apk.
+    gradle_manifest = main_dir / "AndroidManifest.xml"
+    gradle_manifest.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\\n'
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+        f'package="{APP_ID}">\\n'
+        '    <application android:label="Prince Anas Keyboard" />\\n'
+        '</manifest>\\n',
+        encoding="utf-8",
+    )
+    resource_count = count_files(apk / "res")
+    asset_count = count_files(apk / "assets")
+
+    native_count = count_files(apk / "lib", ".so")
     skipped_abis: list[str] = []
     supported = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64", "riscv64"}
     lib_root = apk / "lib"
     if lib_root.exists():
-        for abi_dir in lib_root.iterdir():
-            if not abi_dir.is_dir():
-                continue
-            if abi_dir.name not in supported:
-                skipped_abis.append(abi_dir.name)
-                continue
-            destination = main_dir / "jniLibs" / abi_dir.name
-            shutil.copytree(abi_dir, destination, dirs_exist_ok=True)
-            native_count += count_files(destination, ".so")
+        skipped_abis = sorted(
+            folder.name for folder in lib_root.iterdir()
+            if folder.is_dir() and folder.name not in supported
+        )
 
     # Remove the old embedded AndroidX bytecode so the Gradle AndroidX dependencies
     # provide one coherent maintained implementation at runtime.
