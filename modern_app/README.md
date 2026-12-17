@@ -1,20 +1,32 @@
-# modern_app — Prince Anas Keyboard
+# Prince Anas Keyboard — reconstruction workspace
 
-This directory is the target for the new, separately installable Android application.
+## Target identity
 
-## Application identity
+- Arabic name: كيبورد البرنس أنس
+- English name: Prince Anas Keyboard
+- Application ID: com.anasgdxj.princekeyboard
+- New signing alias: princeanas (keystore/password are not stored in Git).
 
-- Display name: `كيبورد البرنس أنس`
-- Target application ID: `com.anasgdxj.princekeyboard`
-- Signing: new signing key; never reuse or claim to recover the unavailable legacy key.
-- The old ID `com.prince_fahd08np` is reference-only.
+The legacy APK application ID com.prince_fahd08np is reference-only. This is a separately installed app, not an update over the old one.
 
-## Current status
+## Verified first rebuild
 
-This is not yet a complete buildable app source project. The previous JADX artifact contains 1,687 Java files but has 19 decompilation errors; JADX output must be reviewed and repaired before inclusion in a build. APKTool resource decoding did not succeed in that run. A corrected analysis workflow is now committed and must be verified.
+GitHub Actions run 14 completed successfully on 2026-12-17.
+- APKTool 3.0.3 decoded resources/manifest and Smali.
+- 3,370 Smali files and 1,016 XML resources were available.
+- Branding patch applied, including the new application ID and the three requested social links.
+- APKTool rebuilt an unsigned APK around 39 MB.
+- Re-decoding the output confirmed the new application ID, Arabic/English labels, IME service class, permission, intent action and metadata.
+- A signed test APK has since been created outside the repository with a new owner-delivered JKS key.
 
-## Required implementation
+This is a verified repack/reconstruction milestone, not proof that all legacy keyboard behavior works on a physical device. Device installation, enabling/selecting the keyboard, Arabic/English typing, suggestions, themes, sound/vibration and social link taps remain to be tested.
 
-Reconstruct a functional Android IME, including service declaration, key rendering/input, Arabic and English layouts, language switching, suggestions/dictionary, themes/skins, settings and the existing auxiliary screens where evidence supports them. Keep a feature checklist distinguishing implemented and unverified behavior.
+## Tooling
 
-The old app must remain untouched. Do not claim that the new app builds or preserves all legacy features until build and device-level IME tests pass. Keep all signing material out of source control.
+- tools/normalize_apk_zip.py: reserializes the source ZIP with valid UTF-8 entry names and clean ZIP extras.
+- tools/apply_branding_patch.py: updates package/branding/social links in the decoded APKTool tree.
+- ../.github/workflows/decompile-legacy-apk.yml: reproducible workflow.
+
+## Security
+
+Never commit the new keystore or its password. The owner must keep both safe; future signed updates need the same key. The current test APK uses a JAR/v1 signature and is not yet a Play-ready release. For store distribution, sign with Android apksigner (v2/v3) and run device compatibility tests.
