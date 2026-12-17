@@ -2,39 +2,38 @@
 
 This repository is the development home for **Prince Anas Keyboard**.
 
-## Current status
+## Confirmed APK facts
 
 - Original APK received: Keyboard Prince Fahoodi V8.
-- Initial inventory and extraction bundle reviewed.
-- The uploaded bundle contains APK entries, binary Android resources, and two DEX files. It is **not** an editable Android Studio source project.
-- The repository currently contains project documentation and the APK extraction ZIP as a GitHub Release asset; the decoded source tree has not yet been added.
-- No application code, manifest, service declaration, package ID, or signing configuration has been changed.
+- Android application ID: `com.prince_fahd08np` — preserve it.
+- IME service: `com.android.inputmethod.latin.DictionaryEditor`.
+- The service extends `android.inputmethodservice.InputMethodService` and uses `android.permission.BIND_INPUT_METHOD`.
+- The About activity already has three distinct social click handlers for Instagram, Telegram and YouTube.
+- The exact current-to-new URL mapping is documented in [legacy_reference/SOCIAL_AND_BRAND_AUDIT.md](legacy_reference/SOCIAL_AND_BRAND_AUDIT.md).
 
-## Requested app identity and social links
+## Requested brand and links
 
 - Display name: **كيبورد البرنس أنس**
-- English name: **Prince Anas Keyboard**
 - Instagram: https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg==
 - YouTube: https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ
 - Telegram: https://t.me/Lightforever0
 
-These are implementation requirements only; they have not yet been inserted into the APK or a buildable app.
+## Repository structure
+
+- `legacy_reference/`: read-only APK analysis notes and decoded manifest summary. The original APK extraction bundle remains attached to Release `v0.1.0`.
+- `modern_app/`: target location for the reconstructed, buildable Android app. It is not yet a complete app source project.
+- `.github/workflows/decompile-legacy-apk.yml`: workflow that downloads the Release extraction bundle and runs JADX + APKTool, then publishes the result as a temporary GitHub Actions artifact.
+
+## Current status
+
+The APK manifest and DEX references were inspected locally. The three existing About handlers have been identified. No app code or APK has been modified yet: the current container lacks JADX, APKTool, Android SDK and Gradle. The decompilation workflow has been committed, but because repository API commits do not automatically launch GitHub Actions, it must be started once from **Actions → Decompile legacy keyboard APK → Run workflow**.
+
+Do not claim a new APK or a successful build until the full decompilation, source reconstruction, build and device tests have completed.
 
 ## Preservation rules
 
-- Keep the existing Android application ID/package name unchanged unless a separate explicit request authorizes changing it.
-- Preserve all existing internal IDs and the InputMethodService declaration.
-- Do not modify the original extracted reference.
+- Keep the current Android application ID/package name unchanged.
+- Preserve internal resource IDs and the InputMethodService declaration/metadata.
+- Do not modify the original APK reference.
 - Do not commit signing keys, passwords, service-account files, API secrets, or personal data.
-- Treat decompiled output as a reconstruction reference; it may not reproduce the original source or build configuration exactly.
-
-## Next engineering stage
-
-1. Decode the manifest and resources with APKTool.
-2. Decompile both DEX files with JADX.
-3. Locate the exact existing name strings and any current social/contact entries.
-4. Reconstruct a clean, buildable Android project under `modern_app/`.
-5. Apply the display-name and social-link changes only after confirming the original settings screen and app navigation.
-6. Build and test the keyboard, including enabling it in Android settings and checking that its InputMethodService still works.
-
-See [GEMINI.md](GEMINI.md) for the project-specific working rules.
+- Keep legal creator/publisher attribution unchanged until the rights-holder wording is confirmed.
