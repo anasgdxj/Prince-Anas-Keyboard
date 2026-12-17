@@ -10,6 +10,7 @@ on:
       - "modern_app/gradle/**"
       - "modern_app/prepare_gradle_project.py"
       - "modern_app/prepare_gradle_from_smali.py"
+      - "modern_app/add_crash_diagnostics.py"
       - "modern_app/inject_legacy_dex.py"
       - "modern_app/tools/**"
       - "modern_app/arm64_native/**"
@@ -201,6 +202,8 @@ jobs:
             --apktool-project work/output/apktool-full \
             --bytecode-project work/output/apktool-gradle \
             --project-root modern_app/gradle
+          python3 modern_app/add_crash_diagnostics.py work/output/apktool-full work/output/apktool-gradle
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/CrashCaptureApplication.java
           test -s modern_app/gradle/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -211,6 +214,7 @@ jobs:
           app = root.find("application")
           assert root.attrib.get("package") == "com.anasgdxj.princekeyboard"
           assert app is not None
+          assert app.get(android + "name") == "com.anasgdxj.princekeyboard.CrashCaptureApplication", "Crash capture Application class missing from manifest"
           components = []
           for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
               for item in app.findall(tag):
