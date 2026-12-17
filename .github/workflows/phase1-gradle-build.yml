@@ -308,6 +308,21 @@ jobs:
           Path("work/output/aapt2-layout-paths.txt").write_text("\n".join(paths) + ("\n" if paths else ""), encoding="utf-8")
           print(f"AAPT2_LAYOUT_CANDIDATE_PATHS={len(paths)}")
           PY
+
+          # Diagnostic: rebuild directly from raw ZIP records, avoiding unzip/zip filename conversion.
+          python3 modern_app/tools/repack_extraction_raw_names.py \
+            work/input/extraction.zip work/input/reconstructed-rawnames.apk
+          : > work/output/aapt2-rawname-layout-check.txt
+          head -n 12 work/output/aapt2-layout-paths.txt | while IFS= read -r resource_path; do
+            [ -n "${resource_path}" ] || continue
+            {
+              echo "===== ${resource_path} ====="
+              "${AAPT2}" dump xmltree work/input/reconstructed-rawnames.apk --file "${resource_path}" 2>&1 || true
+            } >> work/output/aapt2-rawname-layout-check.txt
+          done
+          echo "RAW_NAME_XMLTREE_SUCCESS=$(grep -c 'XML tree' work/output/aapt2-rawname-layout-check.txt || true)"
+          echo "RAW_NAME_XMLTREE_MISSING=$(grep -c 'failed to find file' work/output/aapt2-rawname-layout-check.txt || true)"
+
           : > work/output/aapt2-layout-xmltree.txt
           while IFS= read -r resource_path; do
             [ -n "${resource_path}" ] || continue
