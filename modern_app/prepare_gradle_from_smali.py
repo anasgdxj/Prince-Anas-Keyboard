@@ -25,6 +25,12 @@ def normalize_resources(res_root: Path) -> dict[tuple[str, str], str]:
     """Normalize illegal resource symbols, preserving explicit public resource IDs."""
     aliases: dict[tuple[str, str], str] = {}
     for file in res_root.glob("values*/*.xml"):
+        # Apktool emits synthetic xmls.xml symbol tables with file-path literals;
+        # AAPT requires XML-typed values to be resource references. The actual
+        # XML files under res/xml*/ are copied separately and recreate these IDs.
+        if file.name == "xmls.xml":
+            file.unlink()
+            continue
         tree = ET.parse(file)
         changed = False
         for element in tree.getroot().iter():
