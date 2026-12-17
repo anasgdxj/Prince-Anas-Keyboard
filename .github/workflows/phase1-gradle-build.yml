@@ -106,6 +106,40 @@ jobs:
             work/input/reconstructed-original.apk \
             -o work/output/apktool-full 2>&1 | tee work/output/apktool-decode.log
           test -s work/output/apktool-full/AndroidManifest.xml
+
+          # Compare an independent Apktool decoder because Apktool 3.0.3
+          # reports unsupported invalid01 resource bags in this legacy APK.
+          curl -fL \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar" \
+            -o work/apktool-2.9.3.jar
+          java -jar work/apktool-2.9.3.jar d -f \
+            work/input/reconstructed-original.apk \
+            -o work/output/apktool-legacy-check 2>&1 | tee work/output/apktool-2.9.3-decode.log || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("work/output/apktool-legacy-check")
+          res = root / "res"
+          files = [p for p in res.rglob("*") if p.is_file()] if res.exists() else []
+          layouts = []
+          for values in res.glob("values*/layouts.xml") if res.exists() else []:
+              try:
+                  doc = ET.parse(values).getroot()
+                  for item in doc.findall("item"):
+                      if item.get("type") == "layout":
+                          name = item.get("name", "")
+                          filename = (item.text or "").strip()
+                          candidates = list(res.glob(f"layout*/{filename}")) + list(res.glob(f"layout*/{name}.xml"))
+                          layouts.append((name, filename, bool(candidates)))
+              except ET.ParseError:
+                  pass
+          print(f"APKTOOL_2_9_3_RES_FILES={len(files)}")
+          print(f"APKTOOL_2_9_3_LAYOUT_ENTRIES={len(layouts)}")
+          print(f"APKTOOL_2_9_3_LAYOUT_FILES_FOUND={sum(1 for x in layouts if x[2])}")
+          missing = [x for x in layouts if not x[2]]
+          for item in missing[:25]:
+              print("MISSING_LAYOUT", *item)
+          PY
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
