@@ -194,6 +194,10 @@ jobs:
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
           app = root.find('application')
+          for provider in root.findall('.//provider'):
+              authority = provider.attrib.get(android + 'authorities', '')
+              for part in authority.split(';'):
+                  assert part.startswith('com.anasgdxj.princekeyboard'), f'provider authority not namespaced (conflicts with other apps): {part}'
           assert app is not None and app.attrib.get(android + 'icon') == '@mipmap/ic_launcher', app.attrib.get(android + 'icon') if app is not None else 'no application'
           launcher = []
           for activity in root.findall('.//activity'):

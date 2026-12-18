@@ -105,6 +105,14 @@ def update_manifest(project: Path, report: list[str]) -> None:
     report.append("Replaced legacy icon reference with the new Prince Anas launcher icon")
     old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
     text = text.replace(old_authority, f'{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider')
+    # Fixed (package-independent) provider authorities collide with the original app if it is
+    # still installed (INSTALL_FAILED_CONFLICTING_PROVIDER -> "App not installed"). Namespace them.
+    text, font_authorities = re.subn(
+        r'android:authorities="(com\.applisto\.appcloner\.classes\.[^"]+)"',
+        lambda m: f'android:authorities="{NEW_PACKAGE}.{m.group(1)}"',
+        text,
+    )
+    report.append(f"Namespaced {font_authorities} unprefixed provider authorities under {NEW_PACKAGE}")
 
     # This alias belongs to the AOSP LatinIME source package, not the new app.
     # Remove it so Android does not treat this separate app as a package rename.
