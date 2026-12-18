@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import re
+import struct
 from pathlib import Path
 
 NEW_PACKAGE = "com.anasgdxj.princekeyboard"
@@ -178,10 +180,12 @@ def update_resources(project: Path, report: list[str]) -> None:
             if count:
                 report.append(f"Updated legacy channel wording in {strings.relative_to(project)}:{key}")
 
-        for key in ("sm6", "sm7", "sm8", "sm9"):
+        for key in ("sm6", "sm7", "sm8", "sm9", "sm42"):
             def transform(value: str) -> str:
                 value = value.replace("كيبورد البرنس فهودي V8", "كيبورد البرنس أنس")
                 value = value.replace("#البرنس_فهودي", "#البرنس_أنس")
+                value = value.replace("فـهـهـودي", "أنس")
+                value = value.replace("فهودي", "أنس")
                 for old, new in OLD_LINKS.items():
                     value = value.replace(old, new)
                 return value
@@ -397,6 +401,49 @@ def rewrite_compiled_xml_strings(data: bytes, transform) -> tuple[bytes | None, 
     return bytes(output), changed
 
 
+ANAS_LOGO_SHA256 = "1b63c44172d96347330f66ac8b2bc768b4c642522c1ca324ebebd7cb866cdcad"
+LEGACY_LOGO_SHA256 = "0d13821d2e1c2bc820aaf52502b2f756638c7a71ddfb42eb8c587890d1160dda"
+ANAS_LOGO_PNG_B64 = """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"""
+
+
+def replace_legacy_logo(project: Path, report: list[str]) -> None:
+    unknown = project / "unknown"
+    if not unknown.is_dir():
+        raise RuntimeError("Unknown resource directory missing; cannot patch legacy keyboard logo")
+    replacement = base64.b64decode(ANAS_LOGO_PNG_B64, validate=True)
+    if hashlib.sha256(replacement).hexdigest() != ANAS_LOGO_SHA256:
+        raise RuntimeError("Embedded Prince Anas logo checksum mismatch")
+    if replacement[:8] != b"\x89PNG\r\n\x1a\n":
+        raise RuntimeError("Embedded Prince Anas logo is not a PNG")
+    width, height = struct.unpack(">II", replacement[16:24])
+    if (width, height) != (160, 160):
+        raise RuntimeError(f"Unexpected logo dimensions: {width}x{height}")
+
+    old_matches = []
+    new_matches = []
+    for path in unknown.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.stat().st_size not in (3480, 2500):
+            continue
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest == LEGACY_LOGO_SHA256:
+            old_matches.append(path)
+        elif digest == ANAS_LOGO_SHA256:
+            new_matches.append(path)
+    if len(old_matches) == 1:
+        old_matches[0].write_bytes(replacement)
+        report.append(f"Replaced original Fahd keyboard logo with Prince Anas logo: {old_matches[0].relative_to(project)}")
+    elif len(old_matches) == 0 and len(new_matches) == 1:
+        report.append(f"Prince Anas keyboard logo already present: {new_matches[0].relative_to(project)}")
+    else:
+        raise RuntimeError(
+            f"Expected exactly one original keyboard logo or one replacement logo; "
+            f"found old={len(old_matches)}, new={len(new_matches)}"
+        )
+
+
 def update_unknown_text(project: Path, report: list[str]) -> None:
     unknown = project / "unknown"
     if not unknown.is_dir():
@@ -406,7 +453,16 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         if not path.is_file():
             continue
         try:
-            text = path.read_text(encoding="utf-8")
+            data = path.read_bytes()
+        except OSError:
+            continue
+        # Avoid decoding or rewriting binary Android XML and raster assets.
+        if data[:4] == bytes.fromhex("03000800") or data.startswith(
+            (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8", b"RIFF")
+        ):
+            continue
+        try:
+            text = data.decode("utf-8")
         except (UnicodeDecodeError, OSError):
             continue
         original = text
@@ -458,10 +514,15 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         try:
             rewritten, count = rewrite_compiled_xml_strings(data, transform)
         except (ValueError, UnicodeDecodeError, IndexError, OverflowError):
-            # Two known malformed keyboard XML blobs have an oversized final
-            # string entry. Only perform exact, byte-length-preserving edits
-            # in those two files; never alter offsets or unrelated resources.
-            if path.name in {"۟ۤۥۨ.xml", "۟ۤۦ۠.xml"}:
+            # APKTool changes these obfuscated Unicode resource names when
+            # materializing them. Match only the two exact original blobs by
+            # SHA-256, then perform length-preserving token edits.
+            known_malformed_hashes = {
+                "e0adbad7a17c18c5a96226f919cded7b99bcb4abcb56a9dc68656933e2df57f7",
+                "a7a71796d89a4659544ccb2d3593528b573d378e6c99a477ceb0aa7dad180a0c",
+            }
+            digest = hashlib.sha256(data).hexdigest()
+            if digest in known_malformed_hashes:
                 replacements = (
                     ("فهودي".encode("utf-8"), "أنس    ".encode("utf-8")),
                     ("فـهـهـودي".encode("utf-8"), "أنس            ".encode("utf-8")),
@@ -473,15 +534,16 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
                         raise RuntimeError("Fallback brand replacement must preserve byte length")
                     local_changes += patched.count(old_token)
                     patched = patched.replace(old_token, new_token)
-                if local_changes:
-                    path.write_bytes(patched)
-                    changed_files += 1
-                    changed_strings += local_changes
-                    report.append(
-                        f"Applied length-preserving brand fallback to {path.relative_to(project)} "
-                        f"({local_changes} exact tokens)"
-                    )
-                    continue
+                if local_changes == 0:
+                    raise RuntimeError(f"Known malformed XML has no expected old brand token: {path}")
+                path.write_bytes(patched)
+                changed_files += 1
+                changed_strings += local_changes
+                report.append(
+                    f"Applied length-preserving brand fallback to {path.relative_to(project)} "
+                    f"({local_changes} exact tokens)"
+                )
+                continue
             skipped += 1
             continue
         if rewritten is not None:
@@ -523,6 +585,34 @@ def validate(project: Path, report: list[str]) -> None:
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
 
+    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"))
+    unknown = project / "unknown"
+    residual_brand_files = []
+    for path in unknown.rglob("*") if unknown.exists() else []:
+        if not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if any(token in data for token in old_brand_tokens):
+            residual_brand_files.append(str(path.relative_to(project)))
+    if residual_brand_files:
+        raise RuntimeError("Legacy Arabic brand remains in unknown resources: " + ", ".join(residual_brand_files[:20]))
+
+    values_root = project / "res"
+    for strings_file in values_root.glob("values*/strings.xml"):
+        value_text = strings_file.read_text(encoding="utf-8")
+        if any(token.decode("utf-8") in value_text for token in old_brand_tokens):
+            raise RuntimeError(f"Legacy Arabic brand remains in {strings_file.relative_to(project)}")
+
+    image_hashes = set()
+    for path in unknown.rglob("*") if unknown.exists() else []:
+        if path.is_file() and path.stat().st_size in (3480, 2500):
+            image_hashes.add(hashlib.sha256(path.read_bytes()).hexdigest())
+    if LEGACY_LOGO_SHA256 in image_hashes or ANAS_LOGO_SHA256 not in image_hashes:
+        raise RuntimeError("Legacy logo removal or Prince Anas logo installation validation failed")
+
     for required in (
         "android.permission.BIND_INPUT_METHOD",
         "android.view.InputMethod",
@@ -551,6 +641,7 @@ def main() -> int:
     update_apktool_yml(project, report)
     update_resources(project, report)
     update_smali(project, report)
+    replace_legacy_logo(project, report)
     update_unknown_text(project, report)
     update_unknown_binary_xml(project, report)
     validate(project, report)
