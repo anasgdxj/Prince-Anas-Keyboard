@@ -23,6 +23,7 @@ OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1nji9utqlm4nn": INSTAGRAM,
     "https://youtube.com/@pr_fh_2": YOUTUBE,
     "https://t.me/Prince_fahd7": TELEGRAM,
+    "t.me/Prince_fahd7": "t.me/Lightforever0",
     "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL": "",
     "https://www.princefahd.com/2022/12/blog-post.html?m=1": "",
     "https://www.princefahd.com/?m=1": "",
@@ -556,6 +557,10 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
         value = value.replace("@Prince_fahd7", "")
         value = value.replace("@pr_fh_1", "")
+        value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
+        value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
+        value = value.replace("pr_fh_1", "anasgdxj")
+        value = value.replace("@Prince_fahd7", "@Lightforever0")
         value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
         value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
         return value
@@ -607,6 +612,11 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
                     "https://youtu.be/zmF2huAM5dE",
                     "@Prince_fahd7",
                     "@pr_fh_1",
+                    "t.me/Prince_fahd7",
+                    "Prince_fahd7",
+                    "pr_fh_1",
+                    "com.prince_fahd08",
+                    "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥",
                 )
                 for token in legacy_tokens:
                     old_token = token.encode("utf-8")
@@ -665,7 +675,7 @@ def validate(project: Path, report: list[str]) -> None:
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
+    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"), "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥".encode("utf-8"))
     legacy_link_tokens = tuple(token.encode("utf-8") for token in (
         "https://www.princefahd.com/2022/12/blog-post.html?m=1",
         "https://www.princefahd.com/?m=1",
@@ -677,6 +687,11 @@ def validate(project: Path, report: list[str]) -> None:
         "https://youtu.be/zmF2huAM5dE",
         "@Prince_fahd7",
         "@pr_fh_1",
+        "t.me/Prince_fahd7",
+        "Prince_fahd7",
+        "pr_fh_1",
+        "com.prince_fahd08",
+        "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥",
     ))
     unknown = project / "unknown"
     residual_brand_files = []
