@@ -31,7 +31,7 @@ EXPECTED_POINTER_METHODS = {
 
 
 def elf_info(data: bytes) -> str:
-    if len(data) < 20 or data[:4] != b"\\x7fELF":
+    if len(data) < 20 or data[:4] != bytes((0x7F, 0x45, 0x4C, 0x46)):
         return "not an ELF shared library"
     elf_class = {1: "ELF32", 2: "ELF64"}.get(data[4], f"class={data[4]}")
     endian = "<" if data[5] == 1 else ">" if data[5] == 2 else None
