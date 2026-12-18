@@ -75,13 +75,14 @@ def update_manifest(project: Path, report: list[str]) -> None:
     if f'package="{OLD_PACKAGE}"' not in text:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
+    # Replace every launcher-facing icon reference, including roundIcon/logo,
+    # so OEM launchers cannot keep displaying legacy artwork.
     text, icon_count = re.subn(
-        r'(<application\b[^>]*android:icon=")[^"]+(")',
+        r'(android:(?:icon|roundIcon|logo)=")[^"]+(")',
         r'\1@mipmap/ic_launcher\2',
         text,
-        count=1,
     )
-    if icon_count != 1:
+    if icon_count < 1:
         raise RuntimeError("Could not replace the application launcher icon reference")
     report.append("Replaced legacy icon reference with the new Prince Anas launcher icon")
     old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
