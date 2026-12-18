@@ -223,7 +223,7 @@ jobs:
           packages: |
             build-tools;36.1.0
             ndk;27.2.12479018
-            cmake;3.31.0
+            cmake;3.22.1
 
       - name: Verify Android SDK Build Tools installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
