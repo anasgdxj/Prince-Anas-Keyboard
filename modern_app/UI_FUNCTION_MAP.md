@@ -13,6 +13,7 @@ This map records the existing navigation and ownership points before visual repl
 | About / social actions | `com.BenFadelWa.aboutapp.MainActivity` | Existing About layout and three social handlers | Keep the three existing buttons and their new destinations |
 | Keyboard runtime | `com.android.inputmethod.latin.DictionaryEditor` | Input view + candidate view | InputMethodService lifecycle, key input, candidates, composing, dictionaries and suggestions |
 | Keyboard settings | `com.android.inputmethod.latin.DomainEditor` | Existing Preference screen | Preference IDs, keys, defaults and click behavior |
+| Theme landing/gallery | `com.Prince.Fahd.ThemesHomeActivity` | Existing theme screen and adapter | Theme previews, selection callbacks and persistence |
 | Skin/theme chooser | `com.android.inputmethod.latin.SkinSelector` | Existing list screen | Selection, persistence and keyboard skin loading |
 
 ## Navigation and persistence dependencies
@@ -37,3 +38,10 @@ Static repository/build checks can confirm that the manifest contract, DEX class
 ## Additional internal legacy identifiers found in the final APK
 
 The final DEX scan also found generated resource-class descriptors under `com/prince_fahd08` and the old private storage suffix `.fahd`. These are not display strings or external destinations. They are kept untouched because resource references and saved-theme/file paths may depend on them. A future namespace migration must trace all class, field, manifest and stored-data references before renaming them.
+
+
+## Generated UI source reference
+
+Each successful CI build now exports a read-only prince-anas-ui-reference artifact containing all 205 decoded layout XML files, relevant values/preferences, referenced graphics and launcher icon variants, plus selected Smali for launcher, setup, home, theme, settings, About and IME components. The JSON index records view IDs, click listeners, included layouts, resource IDs and conservative layout references.
+
+The reference export is diagnostic only and is not packaged into the APK. It is the basis for the next screen-by-screen redesign while preserving existing IDs and callbacks.

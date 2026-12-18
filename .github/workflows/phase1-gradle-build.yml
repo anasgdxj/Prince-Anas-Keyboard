@@ -413,6 +413,16 @@ jobs:
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
 
+      - name: Export UI and behavior reference (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 modern_app/tools/export_ui_reference.py \
+            --project work/output/apktool-full \
+            --output work/output/ui-reference
+          test -s work/output/ui-reference/INDEX.md
+          test -s work/output/ui-reference/ui_reference.json
+
       - name: Build matching LatinIME native library for device ABIs and remove obsolete clone hooks
         shell: bash
         run: |
@@ -796,6 +806,15 @@ jobs:
               cat modern_app/gradle/migration-input-report.txt
             fi
           } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload UI and behavior reference
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-ui-reference
+          path: work/output/ui-reference/**
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload release-signed phase 1 APK and build diagnostics
         if: always()
