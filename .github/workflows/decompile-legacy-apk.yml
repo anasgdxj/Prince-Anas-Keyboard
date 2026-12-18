@@ -222,6 +222,8 @@ jobs:
         with:
           packages: |
             build-tools;36.1.0
+            ndk;27.2.12479018
+            cmake;3.31.0
 
       - name: Verify Android SDK Build Tools installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
@@ -235,6 +237,34 @@ jobs:
           echo "$TOOLS_DIR" >> "$GITHUB_PATH"
           "$TOOLS_DIR/zipalign" -h >/dev/null 2>&1 || true
           "$TOOLS_DIR/apksigner" version
+
+      - name: Test safe legacy handle registry
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S modern_app/native/latinime_legacy -B work/registry-test -DCMAKE_BUILD_TYPE=Release
+          cmake --build work/registry-test --parallel 2
+          ctest --test-dir work/registry-test --output-on-failure
+
+      - name: Build ARM64 legacy LatinIME engine
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_DIR="$ANDROID_HOME/ndk/27.2.12479018"
+          test -f "$NDK_DIR/build/cmake/android.toolchain.cmake"
+          cmake -S modern_app/native/latinime_legacy -B work/native-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build work/native-arm64 --parallel 2 --verbose
+          test -s work/native-arm64/libjni_latinime_pt2_new.so
+          mkdir -p work/native-inject/lib/arm64-v8a
+          cp work/native-arm64/libjni_latinime_pt2_new.so work/native-inject/lib/arm64-v8a/
+          (cd work/native-inject && zip -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/arm64-v8a/libjni_latinime_pt2_new.so)
+          unzip -l work/output/Prince-Anas-Keyboard-unsigned.apk | grep 'lib/arm64-v8a/libjni_latinime_pt2_new.so'
 
       - name: Align APK for Android installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
@@ -253,7 +283,7 @@ jobs:
           python3 modern_app/tools/audit_native_abi.py \
             work/output/Prince-Anas-Keyboard-unsigned.apk \
             --smali-root work/output/apktool-full/smali \
-            --bridge-source-root modern_app/native/latinime_legacy \\
+            --bridge-source-root modern_app/native/latinime_legacy  \
             --report work/output/native-abi-audit.txt
 
       - name: Sign APK with the persistent Prince Anas release key (when configured)
