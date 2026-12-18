@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/decompile-legacy-apk.yml"
       - "modern_app/tools/**"
+      - "modern_app/native/**"
 
 permissions:
   contents: read
