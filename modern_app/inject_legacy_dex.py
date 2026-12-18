@@ -79,6 +79,8 @@ def main() -> None:
     parser.add_argument("--legacy-apk", required=True, type=Path,
                         help="Apktool-rebuilt APK that owns the final manifest/resources/assets/libs")
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--required-class", action="append", default=[],
+                        help="Require this exact DEX class descriptor in the final APK; repeat as needed")
     args = parser.parse_args()
 
     for apk in (args.gradle_apk, args.legacy_apk):
@@ -116,27 +118,23 @@ def main() -> None:
         bridge_classes: set[str] = set()
         skipped_gradle_dex: list[str] = []
         marker = "Lcom/anasgdxj/princekeyboard/BuildMarker;"
+        required_classes = set(args.required_class)
         for source_name in gradle_dex:
             source_data = gradle_zip.read(source_name)
             defined = dex_defined_classes(source_data)
             # AGP may emit Kotlin runtime, Android API stubs and R8 support DEX
-            # files even when they are not application code. Only inject the
-            # DEX that contains our marker, and require every class in it to be
-            # owned by this application package.
-            if marker not in defined:
+            # files. Inject every DEX made exclusively of app-owned classes,
+            # not only the one that happens to contain BuildMarker. This matters
+            # when D8 splits a project class into a separate DEX.
+            if not defined or not all(
+                name.startswith("Lcom/anasgdxj/princekeyboard/") for name in defined
+            ):
                 skipped_gradle_dex.append(source_name)
                 continue
-            unexpected = sorted(name for name in defined
-                                if not name.startswith("Lcom/anasgdxj/princekeyboard/"))
-            if unexpected:
-                raise SystemExit(
-                    "Gradle marker DEX contains non-project/runtime classes; "
-                    f"refusing unsafe injection: {unexpected[:20]}"
-                )
             duplicates = sorted(defined & (legacy_classes | bridge_classes))
             if duplicates:
                 raise SystemExit(
-                    "Gradle marker DEX duplicates existing classes: "
+                    "Gradle app DEX duplicates existing classes: "
                     f"{duplicates[:20]}"
                 )
             bridge_classes.update(defined)
@@ -191,10 +189,17 @@ def main() -> None:
 
     if "Lcom/anasgdxj/princekeyboard/BuildMarker;" not in bridge_classes:
         raise SystemExit("Gradle bridge marker class is missing from generated DEX")
+    missing_required = sorted(required_classes - bridge_classes)
+    if missing_required:
+        raise SystemExit(
+            "Required Gradle app classes were not injected: " + ", ".join(missing_required)
+        )
     print(f"Original legacy DEX files preserved={len(legacy_dex)}")
     print(f"Gradle DEX files appended={len(added)}")
     print(f"Non-application Gradle DEX files skipped={len(skipped_gradle_dex)}")
+    print(f"Gradle app-owned DEX files appended={len(added)}")
     print(f"Gradle bridge classes validated={len(bridge_classes)}; no platform or duplicate classes found")
+    print("Required classes validated: " + ", ".join(sorted(required_classes)))
     print("Final DEX order: " + ", ".join(final_dex))
     print("Original manifest, resource table, assets, native libraries and unknown payload retained.")
     print(f"Output APK size: {args.output.stat().st_size} bytes")
