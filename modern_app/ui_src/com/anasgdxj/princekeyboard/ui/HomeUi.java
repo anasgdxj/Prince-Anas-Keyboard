@@ -118,7 +118,8 @@ public final class HomeUi {
         heroParams.setMargins(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 12));
         body.addView(hero, heroParams);
 
-        ImageView setup = image(activity, ID_IMAGE1, 0x7f0204ac, "إعداد لوحة المفاتيح");
+        ImageView setup = image(activity, ID_IMAGE1, 0, "إعداد لوحة المفاتيح");
+        setup.setImageBitmap(BrandMark.create());
         hero.addView(setup, new LinearLayout.LayoutParams(dp(activity, 76), dp(activity, 76)));
 
         TextView setupTitle = text(activity, View.NO_ID,
