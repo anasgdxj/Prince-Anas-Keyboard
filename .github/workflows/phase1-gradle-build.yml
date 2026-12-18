@@ -687,6 +687,37 @@ jobs:
             echo "OK ${resource_file}" >> work/output/final-signed-layout-xmltree-check.txt
           done < <(python3 -c 'import json; print("\n".join(json.load(open("work/output/resource-tree-restore-report.json"))["layout_paths"]))')
           echo "FINAL_SIGNED_AAPT2_LAYOUTS_OK=$(grep -c '^OK ' work/output/final-signed-layout-xmltree-check.txt)"
+      - name: Capture runtime startup layout diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
+          FINAL_APK="work/output/Prince-Anas-Keyboard-phase1-release.apk"
+          python3 - <<'PY'
+          import json
+          report=json.load(open("work/output/resource-tree-restore-report.json",encoding="utf-8"))
+          wanted={"main","switch_lang","home","main_luncher"}
+          for item in report["resources"]:
+              if item["type"]=="layout" and item["name"] in wanted:
+                  print(item["name"]+"|"+item["path"])
+          PY
+          : > work/output/startup-layout-xmltree.txt
+          while IFS='|' read -r resource_name resource_path; do
+            [ -n "${resource_path}" ] || continue
+            {
+              echo "===== ${resource_name}: ${resource_path} ====="
+              "${AAPT2}" dump xmltree "${FINAL_APK}" --file "${resource_path}"
+            } >> work/output/startup-layout-xmltree.txt 2>&1
+          done < <(python3 - <<'PY'
+          import json
+          report=json.load(open("work/output/resource-tree-restore-report.json",encoding="utf-8"))
+          wanted={"main","switch_lang","home","main_luncher"}
+          for item in report["resources"]:
+              if item["type"]=="layout" and item["name"] in wanted:
+                  print(item["name"]+"|"+item["path"])
+          PY
+          )
+          cat work/output/startup-layout-xmltree.txt
       - name: Publish phase 1 build report
         if: always()
         shell: bash
