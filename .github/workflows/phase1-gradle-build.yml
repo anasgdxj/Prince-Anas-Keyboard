@@ -791,7 +791,7 @@ jobs:
             hierarchy = hierarchy_path.read_text(encoding="utf-8", errors="replace") if hierarchy_path.exists() else ""
             ime_path = pathlib.Path("work/output/installed-input-methods.txt")
             ime_list = ime_path.read_text(encoding="utf-8", errors="replace")
-            bad = re.search(r"FATAL EXCEPTION|Resources\\$NotFoundException|ActivityNotFoundException|FileNotFoundException", logs)
+            bad = any(marker in logs for marker in ("FATAL EXCEPTION", "Resources$NotFoundException", "ActivityNotFoundException", "FileNotFoundException"))
             expected_activity = any("com.Prince.Fahd.SwitchLangActivity" in line for line in resumed)
             expected_ui = all(label in hierarchy for label in ("إعداد الكيبورد للعمل", "تفعيل الكيبورد", "إختيار الكيبورد"))
             ime_registered = pkg + "/" in ime_list
@@ -804,8 +804,8 @@ jobs:
             print("UI_HIERARCHY_CAPTURED=" + ("YES" if hierarchy else "NO"))
             print("SCREENSHOT_CAPTURED=" + str(pathlib.Path("work/output/runtime-screen.png").stat().st_size > 0))
             if bad:
-                print("\\n".join(line for line in logs.splitlines()
-                                  if re.search(r"FATAL EXCEPTION|Resources\\$NotFoundException|ActivityNotFoundException|FileNotFoundException", line)))
+                print("\n".join(line for line in logs.splitlines()
+                                  if any(marker in line for marker in ("FATAL EXCEPTION", "Resources$NotFoundException", "ActivityNotFoundException", "FileNotFoundException"))))
             ok = bool(pids) and not bad and expected_activity and expected_ui and ime_registered
             print("ANDROID_SETUP_AND_IME_SMOKE_TEST=" + ("PASS" if ok else "FAIL"))
             sys.exit(0 if ok else 1)
