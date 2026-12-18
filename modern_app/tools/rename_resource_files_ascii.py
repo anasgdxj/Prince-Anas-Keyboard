@@ -86,8 +86,22 @@ def main():
         for item in resources:
             if item["type"] == "layout" and item["path"].rsplit("/",1)[-1] not in eligible:
                 raise SystemExit(f"Layout path not represented in resource table: {item['path']}")
+        resource_paths = {}
+        for item in resources:
+            original_path = item["path"]
+            original_name = original_path.rsplit("/", 1)[-1]
+            previous = resource_paths.setdefault(original_name, original_path)
+            if previous != original_path:
+                raise SystemExit(f"Resource filename maps to multiple APK paths: {original_name}")
+
         mapping = {n: f"r{i:06d}{Path(n).suffix}" for i,n in enumerate(eligible,1)}
-        arsc = rewrite_pool(src.read("resources.arsc"), pool, mapping)
+        # Android's AssetManager requires the full ZIP path in resources.arsc.
+        # Keep the resource table value and the ZIP entry path identical.
+        table_mapping = {
+            old_name: resource_paths[old_name].rsplit("/", 1)[0] + "/" + new_name
+            for old_name, new_name in mapping.items()
+        }
+        arsc = rewrite_pool(src.read("resources.arsc"), pool, table_mapping)
         expected = {x["path"] for x in resources}
         absent = sorted(expected - set(src.namelist()))
         if absent: raise SystemExit(f"Missing source resources: {absent[:10]}")
@@ -117,6 +131,11 @@ def main():
                 }
                 if new_expected - names: raise SystemExit("Renamed resource paths missing from APK")
                 if check.read("resources.arsc") != arsc: raise SystemExit("Resource table write mismatch")
+                rewritten_pool = parse_pool(check.read("resources.arsc"))
+                rewritten_values = {value for value, _ in rewritten_pool["strings"]}
+                missing_table_paths = sorted(set(table_mapping.values()) - rewritten_values)
+                if missing_table_paths:
+                    raise SystemExit(f"Resource table is missing {len(missing_table_paths)} full APK paths: {missing_table_paths[:10]}")
             os.replace(tmp, args.apk)
         finally:
             if os.path.exists(tmp): os.unlink(tmp)
@@ -127,6 +146,7 @@ def main():
             item["path"] = folder + "/" + mapping[base]
     report["layout_paths"] = [x["path"] for x in resources if x["type"] == "layout"]
     report["ascii_resource_filenames"] = len(mapping)
+    report["resource_table_full_paths"] = len(table_mapping)
     report["unmapped_resource_filenames"] = missing
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     map_path = args.map or args.report.with_name("resource-filename-map.json")
@@ -134,6 +154,7 @@ def main():
     print(f"RESOURCE_FILENAMES_RENAMED={len(mapping)}")
     print(f"RESOURCE_FILENAMES_LEFT_UNCHANGED={len(missing)}")
     print(f"UPDATED_LAYOUT_PATHS={len(report['layout_paths'])}")
+    print(f"RESOURCE_TABLE_FULL_PATHS={len(table_mapping)}")
 
 if __name__ == "__main__":
     main()
