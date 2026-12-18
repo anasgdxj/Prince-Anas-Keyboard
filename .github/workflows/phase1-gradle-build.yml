@@ -561,6 +561,13 @@ jobs:
             --output work/output/prince-anas-phase1-unsigned.apk \
             2>&1 | tee work/output/dex-injection.log
 
+          # Remove obfuscated Unicode ZIP names and update the matching global
+          # resources.arsc string-pool entries atomically; resource IDs stay intact.
+          python3 modern_app/tools/rename_resource_files_ascii.py \
+            --apk work/output/prince-anas-phase1-unsigned.apk \
+            --report work/output/resource-tree-restore-report.json \
+            --map work/output/resource-filename-map.json
+
           test -n "$PRINCE_KEYSTORE_B64"
           test -n "$PRINCE_KEYSTORE_PASSWORD"
           test -n "$PRINCE_KEY_ALIAS"
@@ -743,6 +750,32 @@ jobs:
           PY
           )
           cat work/output/startup-layout-xmltree.txt
+      - name: Runtime smoke test on Android 36 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            mkdir -p work/output
+            adb install -r work/output/Prince-Anas-Keyboard-phase1-release.apk
+            adb logcat -c
+            adb shell monkey -p com.anasgdxj.princekeyboard 1
+            sleep 10
+            adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
+            if grep -E "FATAL EXCEPTION|Resources\\$NotFoundException|FileNotFoundException" work/output/emulator-startup-logcat.txt; then
+              echo "Runtime startup smoke test found a fatal/resource exception" >&2
+              exit 1
+            fi
+            if ! adb shell pidof com.anasgdxj.princekeyboard >/dev/null; then
+              echo "Application process did not remain alive after launch" >&2
+              tail -n 160 work/output/emulator-startup-logcat.txt
+              exit 1
+            fi
+            echo "ANDROID_EMULATOR_STARTUP=PASS"
+
       - name: Publish phase 1 build report
         if: always()
         shell: bash
