@@ -65,3 +65,6 @@ The CI workflow exports a prince-anas-ui-reference artifact from the decoded and
 ## Reference exporter implementation
 
 The 205 layouts are exported as compiled binary XML, with readable tree dumps produced by AAPT2 against the final signed APK. Preference resource XML and associated screen/service Smali are included for source review. The export is diagnostic only.
+
+ 
+The detailed source cross-check and screen-to-code contract are documented in `UI_FUNCTION_MAP.md`. It records concrete view IDs, click/long-click routes, preference file names, Intent extras, theme storage conventions and preference-activity XML mappings. These are the compatibility constraints for each screen redesign.

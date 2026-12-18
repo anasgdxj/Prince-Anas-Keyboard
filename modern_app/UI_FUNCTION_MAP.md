@@ -50,3 +50,105 @@ The reference export is diagnostic only and is not packaged into the APK. It is 
 ## Source export correction
 
 The original APK stores its 205 layouts as compiled binary XML under APKTool's unknown resource tree, not as decoded XML under res/layout. The reference exporter now reads the resource restoration manifest, retains compiled layout payloads, and generates readable AAPT2 XML-tree dumps from the final signed APK's normalized resource paths.
+
+
+## Detailed screen-to-code contract (JADX source cross-check)
+
+The following behavior was checked against the decompiled Java reference for the existing APK. JADX reported decompilation errors elsewhere, so this section records only the readable methods listed here. The legacy DEX remains the executable source of truth.
+
+### Launcher and first-run setup
+
+**Launcher:** \`com.android.inputmethod.latin.BackupPro\`, layout \`main_luncher\`.
+- \`enable_keyboard\`: opens the system input-method settings entry.
+- \`switch_to_keyboard\`: calls \`InputMethodManager.showInputMethodPicker()\`.
+- \`share_keyboard\`: opens the existing channel action; its destination is supplied by the branding patch.
+- The launcher immediately starts \`com.Prince.Fahd.MainActivity\` in its current implementation.
+
+**Splash:** \`com.Prince.Fahd.MainActivity\`, layout \`main\`.
+- Reads the shared-preference file \`color\` and keys \`colour\`, \`colourBackgrund\`, \`colourText\`.
+- Transitions to \`SwitchLangActivity\` after the existing timer.
+- The three color-key spellings are compatibility keys; do not correct their spelling during visual work.
+
+**Setup:** \`com.Prince.Fahd.SwitchLangActivity\`, layout \`switch_lang\`.
+- \`button1\`: opens Android input-method settings.
+- \`button2\`: opens the IME picker.
+- \`imageview3\`: continues to \`HomeActivity\`.
+- \`imageview1\`: exits the current app task via \`finishAffinity()\`.
+- \`button3\`: opens an obfuscated/decrypted external URL; preserve its existing handler rather than replacing it with an unverified URL.
+- Checkbox \`checkbox1\` stores first-run state in preference file \`click\`, keys \`click\` and \`Checkbox1\`.
+- The activity reads the \`view\` and \`color\` preference files. It checks \`click == "1"\` to skip setup.
+
+### Main home screen
+
+**Owner:** \`com.Prince.Fahd.HomeActivity\`, layout \`home\`.
+- Reads preference files \`color\`, \`click1\`, \`click\`, and \`view\`.
+- Main view IDs wired in \`initialize()\`: \`linear1\`, \`linear6\`, \`vscroll1\`, \`textview1\`, \`imageview3\`, \`linear8\`, \`linear13\`, \`imageview1\`, \`linear9\`, \`textview3\`, \`linear14\`, \`button1\`, \`linear15\`, \`linear18\`, \`button2\`, \`linear16\`, \`linear17\`, \`imageview4\`, \`textview4\`, \`imageview5\`, \`textview5\`, \`linear19\`, \`linear20\`, \`imageview6\`, \`textview6\`, \`imageview7\`, \`textview7\`.
+- \`imageview3\` long-press starts a multi-image content picker; keep the long-press behavior separate from its tap action.
+- Tapping \`imageview3\` opens an action dialog (\`dilaog\`) with nine existing actions wired to:
+  1. \`_intent_themesMainChang()\`
+  2. \`_themes()\`
+  3. \`_coom()\`
+  4. \`_dataHome()\`
+  5. \`_in()\`
+  6. \`_Refrsh()\`
+  7. \`_anopinion()\`
+  8. \`_siast()\`
+  9. \`_itfaqia()\`
+- \`imageview1\` returns to setup by setting \`click/click="2"\` and launching \`SwitchLangActivity\`.
+- \`linear16\` opens \`AutoTextEditor\`.
+- \`linear17\` opens the chooser for keyboard themes and dialog themes.
+- \`linear19\` opens the detailed keyboard settings hub.
+- \`linear20\` opens \`PerfectInputLanguageSelection\`.
+- \`button1\` opens dialog layout \`dialog1\` with edit fields \`t1\`, \`t2\` and action \`b1\`.
+- \`button2\` opens dialog layout \`call\`; keep all its inner IDs and listener behavior.
+- The home reset action clears the \`color\`, \`click\`, \`click1\`, and \`view\` preference files. Do not reuse this action as an ordinary theme reset.
+
+### Themes
+
+**Theme catalogue:** \`com.Prince.Fahd.ThemesHomeActivity\`, layout \`themes_home\`.
+- Bound IDs: \`linear4\`, \`linear2\`, \`linear3\`, \`linear5\`, \`linear1\`, \`imageview1\`, \`edittext1\`, \`textview1\`, \`imageview2\`, \`imageview3\`, \`webview1\`, \`listview1\`, \`progressbar1\`.
+- Reads Intent extras \`st\`, \`url\`, and \`name\`. Preserve the exact extra names and the distinction between \`st="t"\` (dialog/app appearance theme files) and \`st="ty"\` (keyboard skin APKs).
+- Uses \`DownloadManager\`, list adapter actions, preview navigation to \`ViewimageActivity\`, and the existing install handler for downloaded keyboard skin APKs.
+- Current storage directories include \`/Prince Fahd/Themes Main/\` and \`/Prince Fahd/Themes K.Y/\`; the \`.fahd\` file suffix is an existing data format. These are internal backward-compatible paths and must not be renamed as a cosmetic brand cleanup.
+
+**Keyboard skin chooser:** \`com.android.inputmethod.latin.SkinSelector\`.
+- Internal skin selection writes \`Calibration.PREF_KEYBOARD_LAYOUT\`.
+- External skin selection writes \`external_skin\`.
+- Selecting an internal skin clears \`external_skin\`; preserve that mutually exclusive behavior.
+
+**Appearance/settings PreferenceActivities:**
+- \`com.tools.Appearance\` → \`elhattapAppearance\`
+- \`com.tools.Backup\` → \`elhattapBackup\`
+- \`com.tools.Tweaks\` → \`elhattapTweaks\`
+- \`com.tools.Layout\` → \`elhattapLayout\`
+- \`com.tools.Languages\` → \`elhattapLanguages\`
+- \`com.tools.voice\` → \`elhattapvoice\`
+- \`com.tools.suggestions\` → \`elhattapsuggestions\`
+- \`com.tools.gesters\` → \`elhattapgesters\`
+- \`com.SimElhattap.MoreElhattap.Elhattap\` → \`Elhattap_Xml_1\`
+- \`com.android.inputmethod.latin.PerfectInputLanguageSelection\` → \`language_prefs\`
+- \`com.android.inputmethod.latin.DomainEditor\` → \`prefs\`
+- \`com.android.inputmethod.latin.AutoTextEditor\` → layout \`edit_list\`.
+
+### About
+
+**Owner:** \`com.BenFadelWa.aboutapp.MainActivity\`, layout \`BenFadelWa_about\`.
+- Social image IDs \`imageview6\`, \`imageview7\`, \`imageview8\` are three separate existing click targets for Instagram, Telegram and YouTube.
+- Keep these IDs/listeners and update only their destination strings; do not duplicate the social actions.
+
+### IME engine (must not be visually or behaviorally rewritten as a screen)
+
+**Service:** \`com.android.inputmethod.latin.DictionaryEditor\`.
+- Maintains the InputMethodService lifecycle, composing/input connection, candidates, correction/suggestions and dictionary integrations.
+- Related classes include \`LatinKeyboard\`, \`LatinKeyboardView\`, \`CandidateView\`, \`Suggest\`, \`WordComposer\`, and dictionary classes.
+- The keyboard view, candidate strip, key hitboxes and action-key semantics must remain unchanged while branding assets/theme presentation are updated.
+- Keep \`BIND_INPUT_METHOD\`, \`android.view.InputMethod\`, and \`android.view.im\` manifest contract.
+
+### Rules for a safe redesign
+
+1. Rebuild each surface without changing the IDs listed above unless the owning Activity/Smali references are migrated in the same change.
+2. Preserve the exact preference file names, keys, types and default values.
+3. Preserve Intent extra names, result request codes, long-click versus click distinction, and DownloadManager destinations.
+4. Preserve the theme file directories and \`.fahd\` extension until a versioned file migration exists.
+5. Keep the contacts dictionary permission guard and nullable \`help_screen\` preference guard.
+6. A visual redesign is not accepted until a static listener/reference audit finds no missing IDs and the relevant Activity/Service classes still assemble into DEX. Physical typing remains a separate real-device verification.
