@@ -24,7 +24,7 @@ def png(n):
     rows = []
     # Supersampling keeps the diagonal monogram clean at every density.
     for y in range(side):
-        row = bytearray([0])
+        row = bytearray()
         for x in range(side):
             xx = (x + 0.5) / scale
             yy = (y + 0.5) / scale
