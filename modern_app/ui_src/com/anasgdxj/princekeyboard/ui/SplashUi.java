@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -27,6 +28,18 @@ public final class SplashUi {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(MIDNIGHT);
         root.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 24));
+
+        // MainActivity.initialize() binds these legacy views before initializeLogic()
+        // applies the image tint. Preserve their IDs in the redesigned splash hierarchy.
+        ImageView legacyImage = new ImageView(activity);
+        legacyImage.setId(0x7f080044); // R.id.imageview1
+        legacyImage.setVisibility(View.INVISIBLE);
+        root.addView(legacyImage, new LinearLayout.LayoutParams(1, 1));
+
+        TextView legacyText = new TextView(activity);
+        legacyText.setId(0x7f08004a); // R.id.textview2
+        legacyText.setVisibility(View.INVISIBLE);
+        root.addView(legacyText, new LinearLayout.LayoutParams(1, 1));
 
         TextView mark = new TextView(activity);
         mark.setText("A");
