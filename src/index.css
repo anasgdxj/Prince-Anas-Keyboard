@@ -2,20 +2,40 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-arabic: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-latin: 'Plus Jakarta Sans', 'Cairo', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --brand-navy: #141A3F;
+    --brand-navy-deep: #0E1330;
+    --brand-navy-soft: #222B63;
+    --brand-gold: #D9B566;
+    --brand-gold-light: #F3E2B3;
+    --brand-gold-dark: #B58E3C;
+    --surface-canvas: #F5F6FA;
+    --surface-card: #FFFFFF;
+    --surface-border: #E2E6F0;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #f6f7fb;
+    background-color: var(--surface-canvas);
     color: #0f172a;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
   }
 }
 
 .font-arabic {
   font-family: var(--font-arabic);
+}
+
+.font-latin {
+  font-family: var(--font-latin);
 }
 
 .font-mono-tabular {
@@ -25,6 +45,37 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Smooth royal transition curves */
+@keyframes paFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-pa-fade {
+  animation: paFadeUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pa-modal {
+  animation: paScaleIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

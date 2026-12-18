@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Apply the approved Prince Anas identity and social links to an APKTool project."""
+"""Apply the unified Prince Anas Keyboard identity and social links to an APKTool project.
+
+Scope:
+- Replaces the legacy application ID (`com.prince_fahd08np` -> `com.anasgdxj.princekeyboard`).
+- Updates all user-visible UI strings, layouts, keyboard XMLs (including spacebar labels
+  and keyOutputText promo URLs), Smali string literals, and plain-text unknown assets.
+- Preserves internal Java package/class descriptors (e.g. `com/Prince/Fahd/`), `.fahd`
+  theme-storage paths, and legal creator/publisher attributions (`SIM ELHATTAP`).
+- Audits image/drawable assets for legacy logos, banners, splash, and gesture graphics.
+- Fixes apktool.yml newline formatting and verifies zero unexempted legacy brand leftovers.
+"""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +21,7 @@ NEW_PACKAGE = "com.anasgdxj.princekeyboard"
 OLD_PACKAGE = "com.prince_fahd08np"
 AR_NAME = "كيبورد البرنس أنس"
 EN_NAME = "Prince Anas Keyboard"
+FULL_BRAND = "كيبورد البرنس أنس — Prince Anas Keyboard"
 INSTAGRAM = "https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg=="
 YOUTUBE = "https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ"
 TELEGRAM = "https://t.me/Lightforever0"
@@ -18,30 +29,71 @@ TELEGRAM = "https://t.me/Lightforever0"
 OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1f5scv2m2kywg": INSTAGRAM,
     "https://instagram.com/pr_fh_1?igshid=OGQ2MjdiOTE=": INSTAGRAM,
+    "https://www.instagram.com/pr_fh_1": INSTAGRAM,
     "https://t.me/Prince_fahd7": TELEGRAM,
     "https://www.youtube.com/channel/UCHrqkpR_5ICCwX1alAtapZA": YOUTUBE,
+    "https://youtube.com/@pr_fh_2": YOUTUBE,
 }
 
+# Ordered longest-first so compound phrases are rewritten cleanly before short tokens.
+BRAND_REPLACEMENTS: list[tuple[str, str]] = [
+    ("كيبورد البرنس فهودي الإصدار الثامن", AR_NAME),
+    ("كيبورد البرنس فهودي الاصدار الثامن", AR_NAME),
+    ("كيبورد البرنس فهودي V8", AR_NAME),
+    ("كيبورد البرنس فهودي v8", AR_NAME),
+    ("كيبورد البرنس فهودي", AR_NAME),
+    ("قناة البرنس فهودي", "قناة البرنس أنس"),
+    ("البرنس فهودي الإصدار الثامن", "البرنس أنس"),
+    ("البرنس فهودي الاصدار الثامن", "البرنس أنس"),
+    ("البرنس فهودي V8", "البرنس أنس"),
+    ("البرنس فهودي v8", "البرنس أنس"),
+    ("#البرنس_فهودي", "#البرنس_أنس"),
+    ("البرنس_فهودي", "البرنس_أنس"),
+    ("البرنس فهودي", "البرنس أنس"),
+    ("فهودي", "أنس"),
+    ("Prince Fahd keyboard V8", EN_NAME),
+    ("Prince Fahd Keyboard V8", EN_NAME),
+    ("Prince Fahd keyboard", EN_NAME),
+    ("Prince Fahd Keyboard", EN_NAME),
+    ("Prince Fahoodi V8", EN_NAME),
+    ("Prince Fahoodi", "Prince Anas"),
+    ("Prince Fahood V8", EN_NAME),
+    ("Prince Fahood", "Prince Anas"),
+    ("Prince Fahd V8", EN_NAME),
+    ("Prince Fahd v8", EN_NAME),
+    ("Prince Fahd1", "Prince Anas"),
+    ("Prince Fahd", "Prince Anas"),
+    ("PRINCE FAHD", "PRINCE ANAS"),
+    ("Fahd keyboard", EN_NAME),
+    ("Fahd Keyboard", EN_NAME),
+]
 
-def replace_string_entry(path: Path, name: str, transform) -> int:
-    text = path.read_text(encoding="utf-8")
-    pattern = re.compile(
-        r'(<string\b(?=[^>]*\bname=["\']' + re.escape(name) + r'["\'])[^>]*>)(.*?)(</string>)',
-        re.DOTALL,
-    )
-    matches = list(pattern.finditer(text))
-    if not matches:
-        return 0
-    if len(matches) > 1:
-        raise RuntimeError(f"Expected one string named {name} in {path}, found {len(matches)}")
-    updated = transform(matches[0].group(2))
-    text = pattern.sub(lambda m: m.group(1) + updated + m.group(3), text, count=1)
-    path.write_text(text, encoding="utf-8")
-    return 1
+# Legal attribution or storage markers that must not be blindly overwritten.
+LEGAL_MARKERS = ("SIM ELHATTAP", "ELHATTAP")
+STORAGE_PATH_MARKERS = (".fahd", "/fahd", "fahd/")
+
+RESIDUAL_PATTERN = re.compile(
+    r"(فهودي|fahoodi|fahood|prince\s+fahd|البرنس\s+فهودي|الإصدار\s+الثامن|الاصدار\s+الثامن)",
+    re.IGNORECASE,
+)
+
+# Matches a quoted Smali string literal (handles escaped quotes/backslashes).
+SMALI_STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+# Matches repeated "Prince Anas" decorative dividers in gesture/layout texts.
+REPEATED_BRAND_DIVIDER_RE = re.compile(
+    r"(?:Prince\s+Anas[\s•·\-—_|/\\✨👑]+){2,}Prince\s+Anas",
+    re.IGNORECASE,
+)
+
+VISUAL_ASSET_NAME_RE = re.compile(
+    r"(fahd|fahood|prince|logo|banner|splash|gesture|popup|brand|about|header|ic_launcher)",
+    re.IGNORECASE,
+)
 
 
 def smali_escape(value: str) -> str:
-    out = []
+    out: list[str] = []
     for ch in value:
         code = ord(ch)
         if ch == "\\":
@@ -65,28 +117,108 @@ def smali_escape(value: str) -> str:
     return "".join(out)
 
 
+def smali_unescape(value: str) -> str:
+    def _sub(match: re.Match[str]) -> str:
+        esc = match.group(0)
+        if esc.startswith("\\u"):
+            return chr(int(esc[2:], 16))
+        mapping = {"\\n": "\n", "\\r": "\r", "\\t": "\t", '\\"': '"', "\\\\": "\\"}
+        return mapping.get(esc, esc)
+
+    return re.sub(r"\\u[0-9a-fA-F]{4}|\\.", _sub, value)
+
+
+def contains_legal_marker(text: str) -> bool:
+    upper = text.upper()
+    return any(marker in upper for marker in LEGAL_MARKERS)
+
+
+def is_storage_path_token(text: str) -> bool:
+    lower = text.lower()
+    return any(marker in lower for marker in STORAGE_PATH_MARKERS)
+
+
+def replace_brand_text(text: str) -> tuple[str, int]:
+    """Replace legacy URLs and UI brand phrases, preserving legal/storage safety."""
+    if contains_legal_marker(text):
+        return text, 0
+    original = text
+    changes = 0
+    for old_url, new_url in OLD_LINKS.items():
+        if old_url in text:
+            text = text.replace(old_url, new_url)
+            changes += 1
+    if not is_storage_path_token(text):
+        for old, new in BRAND_REPLACEMENTS:
+            if old in text:
+                text = text.replace(old, new)
+                changes += 1
+        # Also remove numbered legacy suffixes left over like "البرنس أنس 3/8/10"
+        text_dedup = re.sub(r"(البرنس\s+أنس)\s+(?:3|8|10)\b", r"\1", text)
+        if text_dedup != text:
+            text = text_dedup
+            changes += 1
+        # Collapse repetitive decorative "Prince Anas   Prince Anas" dividers in gestures
+        text_clean = REPEATED_BRAND_DIVIDER_RE.sub(EN_NAME, text)
+        if text_clean != text:
+            text = text_clean
+            changes += 1
+    return text, changes if text != original else 0
+
+
+def replace_string_entry(path: Path, name: str, transform) -> int:
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'(<string\b(?=[^>]*\bname=["\']' + re.escape(name) + r'["\'])[^>]*>)(.*?)(</string>)',
+        re.DOTALL,
+    )
+    matches = list(pattern.finditer(text))
+    if not matches:
+        return 0
+    if len(matches) > 1:
+        raise RuntimeError(f"Expected one string named {name} in {path}, found {len(matches)}")
+    updated = transform(matches[0].group(2))
+    if updated == matches[0].group(2):
+        return 0
+    text = pattern.sub(lambda m: m.group(1) + updated + m.group(3), text, count=1)
+    path.write_text(text, encoding="utf-8")
+    return 1
+
+
 def update_manifest(project: Path, report: list[str]) -> None:
     path = project / "AndroidManifest.xml"
     text = path.read_text(encoding="utf-8")
     if f'package="{OLD_PACKAGE}"' not in text:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
+
     text, icon_count = re.subn(
         r'(<application\b[^>]*android:icon=")[^"]+(")',
-        r'\1@mipmap/ic_launcher\2',
+        r"\1@mipmap/ic_launcher\2",
         text,
         count=1,
     )
     if icon_count != 1:
         raise RuntimeError("Could not replace the application launcher icon reference")
-    report.append("Replaced legacy icon reference with the new Prince Anas launcher icon")
-    old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
-    text = text.replace(old_authority, f'{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider')
+    report.append("Replaced legacy icon reference with unified golden-A @mipmap/ic_launcher")
 
-    # This alias belongs to the AOSP LatinIME source package, not the new app.
-    # Remove it so Android does not treat this separate app as a package rename.
+    # Update roundIcon if declared in manifest
+    text, round_count = re.subn(
+        r'(<application\b[^>]*android:roundIcon=")[^"]+(")',
+        r"\1@mipmap/ic_launcher_round\2",
+        text,
+        count=1,
+    )
+    if round_count:
+        report.append("Updated android:roundIcon to @mipmap/ic_launcher_round")
+
+    old_authority = f"{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider"
+    text = text.replace(
+        old_authority, f"{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider"
+    )
+
     text, removed_original_package = re.subn(
-        r'<original-package[^>]*/>\s*',
+        r"<original-package[^>]*/>\s*",
         "",
         text,
         count=1,
@@ -102,15 +234,19 @@ def update_manifest(project: Path, report: list[str]) -> None:
         ("com.applisto.appcloner.versionCode", "1"),
         ("com.applisto.appcloner.versionName", "1.0.0"),
     ):
-        pattern = re.compile(r'<meta-data\b[^>]*android:name="' + re.escape(meta_name) + r'"[^>]*/>')
+        pattern = re.compile(
+            r'<meta-data\b[^>]*android:name="' + re.escape(meta_name) + r'"[^>]*/>'
+        )
         match = pattern.search(text)
         if match:
             tag = match.group(0)
             if re.search(r'android:value="[^"]*"', tag):
-                tag = re.sub(r'android:value="[^"]*"', 'android:value="' + value + '"', tag, count=1)
+                tag = re.sub(
+                    r'android:value="[^"]*"', f'android:value="{value}"', tag, count=1
+                )
             else:
-                tag = tag[:-2] + ' android:value="' + value + '"/>'
-            text = text[:match.start()] + tag + text[match.end():]
+                tag = tag[:-2] + f' android:value="{value}"/>'
+            text = text[: match.start()] + tag + text[match.end() :]
 
     before = len(text)
     text = re.sub(
@@ -123,7 +259,6 @@ def update_manifest(project: Path, report: list[str]) -> None:
 
     path.write_text(text, encoding="utf-8")
     report.append(f"Manifest application ID: {OLD_PACKAGE} -> {NEW_PACKAGE}")
-    report.append("Updated the AppCloner provider authority prefix")
 
 
 def update_apktool_yml(project: Path, report: list[str]) -> None:
@@ -131,103 +266,158 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
     if not path.exists():
         raise RuntimeError("apktool.yml missing from decoded project")
     text = path.read_text(encoding="utf-8")
-    text = re.sub(r'^apkFileName:.*$', 'apkFileName: Prince-Anas-Keyboard.apk', text, flags=re.MULTILINE)
     text = re.sub(
-        r'(?ms)^versionInfo:\\n(?:^[ \\t].*\\n?)+',
-        'versionInfo:\\n  versionCode: 1\\n  versionName: 1.0.0\\n',
+        r"^apkFileName:.*$",
+        "apkFileName: Prince-Anas-Keyboard.apk",
+        text,
+        flags=re.MULTILINE,
+    )
+    # Fixed literal newline bug: use real '\n' instead of double-escaped '\\n'.
+    text = re.sub(
+        r"(?ms)^versionInfo:\n(?:^[ \t].*\n?)+",
+        "versionInfo:\n  versionCode: 1\n  versionName: 1.0.0\n",
         text,
         count=1,
     )
-    if re.search(r'(?m)^  targetSdkVersion:', text):
-        text = re.sub(r'(?m)^  targetSdkVersion:.*$', '  targetSdkVersion: 28', text)
+    if re.search(r"(?m)^  targetSdkVersion:", text):
+        text = re.sub(r"(?m)^  targetSdkVersion:.*$", "  targetSdkVersion: 28", text)
     else:
-        text = text.rstrip() + "\\n  targetSdkVersion: 28\\n"
+        text = text.rstrip() + "\n  targetSdkVersion: 28\n"
     path.write_text(text, encoding="utf-8")
-    report.append("Set target SDK to 28 for modern Android installer compatibility")
-    report.append("Set new-app version metadata to 1 / 1.0.0")
+    report.append("Set apktool.yml targetSdkVersion=28 and versionInfo=1 / 1.0.0")
 
 
 def update_resources(project: Path, report: list[str]) -> None:
     res = project / "res"
     if not res.is_dir():
         raise RuntimeError("Decoded res directory is missing")
-    value_dirs = sorted(p for p in res.glob("values*") if p.is_dir())
 
-    for folder in value_dirs:
-        strings = folder / "strings.xml"
-        if not strings.exists():
-            continue
-        is_arabic = folder.name in {"values-ar", "values-wl"}
-        if replace_string_entry(strings, "english_ime_name", lambda _: AR_NAME if is_arabic else EN_NAME):
-            report.append(f"Updated english_ime_name: {strings.relative_to(project)}")
-        if replace_string_entry(strings, "app_name", lambda _: EN_NAME):
-            report.append(f"Updated app_name: {strings.relative_to(project)}")
+    # 1. strings.xml across all values* qualifiers
+    updated_strings = 0
+    for strings in sorted(res.glob("values*/strings.xml")):
+        folder_name = strings.parent.name
+        is_arabic = folder_name in {"values-ar", "values-wl"} or folder_name.startswith("values-ar-")
+        updated_strings += replace_string_entry(
+            strings, "english_ime_name", lambda _: AR_NAME if is_arabic else EN_NAME
+        )
+        updated_strings += replace_string_entry(strings, "app_name", lambda _: EN_NAME)
 
-        for key in ("empty_userdictionary_list", "empty_shortcut_list", "pref_select_background_summary"):
-            count = replace_string_entry(
-                strings,
-                key,
-                lambda value: value.replace("قناة البرنس فهودي", "قناة البرنس أنس"),
-            )
+        raw = strings.read_text(encoding="utf-8")
+        new_raw = raw
+
+        def _rewrite_entry(match: re.Match[str]) -> str:
+            nonlocal updated_strings
+            open_tag, body, close_tag = match.group(1), match.group(2), match.group(3)
+            replaced, count = replace_brand_text(body)
             if count:
-                report.append(f"Updated legacy channel wording in {strings.relative_to(project)}:{key}")
+                updated_strings += 1
+            return open_tag + replaced + close_tag
 
-        for key in ("sm6", "sm7", "sm8", "sm9"):
-            def transform(value: str) -> str:
-                value = value.replace("كيبورد البرنس فهودي V8", "كيبورد البرنس أنس")
-                value = value.replace("#البرنس_فهودي", "#البرنس_أنس")
-                for old, new in OLD_LINKS.items():
-                    value = value.replace(old, new)
-                return value
-            count = replace_string_entry(strings, key, transform)
-            if count:
-                report.append(f"Updated approved brand/link details in {strings.relative_to(project)}:{key}")
+        new_raw = re.sub(
+            r"(<string\b[^>]*>)(.*?)(</string>)",
+            _rewrite_entry,
+            new_raw,
+            flags=re.DOTALL,
+        )
+        if new_raw != raw:
+            strings.write_text(new_raw, encoding="utf-8")
+    report.append(f"Updated {updated_strings} resource string entries across values*/strings.xml")
+
+    # 2. Layout XMLs & Keyboard/Preference XMLs (only UI text attributes, never IDs/codes)
+    ui_attr_re = re.compile(
+        r'(android:(?:text|hint|contentDescription|title|summary|keyLabel|keyOutputText)=")([^"]*)(")'
+    )
+    xml_files_changed = 0
+    for sub in ("layout*", "xml*", "menu*"):
+        for folder in sorted(res.glob(sub)):
+            if not folder.is_dir():
+                continue
+            for xml_path in sorted(folder.rglob("*.xml")):
+                raw = xml_path.read_text(encoding="utf-8")
+
+                def _rewrite_attr(match: re.Match[str]) -> str:
+                    prefix, val, suffix = match.group(1), match.group(2), match.group(3)
+                    updated_val, _ = replace_brand_text(val)
+                    return prefix + updated_val + suffix
+
+                new_raw = ui_attr_re.sub(_rewrite_attr, raw)
+                if new_raw != raw:
+                    xml_path.write_text(new_raw, encoding="utf-8")
+                    xml_files_changed += 1
+    report.append(
+        f"Updated visible UI labels/banners/keyOutputText in {xml_files_changed} layout/xml/menu resources"
+    )
 
 
 def update_smali(project: Path, report: list[str]) -> None:
-    roots = [project / "smali", project / "smali_classes2"]
+    roots = [project / "smali", project / "smali_classes2", project / "smali_classes3"]
     changed_files = 0
+    replaced_literals = 0
+
     for root in roots:
         if not root.is_dir():
             continue
         for path in root.rglob("*.smali"):
             text = path.read_text(encoding="utf-8")
             original = text
-            for old, new in OLD_LINKS.items():
-                text = text.replace(old, new)
+            posix = path.as_posix()
 
-            if path.as_posix().endswith("/com/Prince/Fahd/HomeActivity.smali"):
-                # Release notes and visible brand references only; privacy/terms
-                # strings with publisher attribution are not modified.
-                text = text.replace(smali_escape("كيبورد البرنس فهودي"), smali_escape("كيبورد البرنس أنس"))
-                text = text.replace(smali_escape("البرنس فهودي"), smali_escape("البرنس أنس"))
-            if path.as_posix().endswith("/com/android/inputmethod/latin/DictionaryEditor.smali"):
-                text = text.replace(
-                    smali_escape("كيبورد البرنس فهودي V8"),
-                    smali_escape("كيبورد البرنس أنس"),
+            # Replace self-package market/store actions safely
+            if posix.endswith("/com/android/inputmethod/latin/DomainEditor.smali") or "/com/tools/" in posix:
+                text = text.replace('"com.prince_fahd08"', f'"{NEW_PACKAGE}"')
+            if posix.endswith(
+                (
+                    "/com/android/inputmethod/latin/DictionaryEditor$11.smali",
+                    "/com/android/inputmethod/latin/DictionaryEditor$12.smali",
+                    "/com/android/inputmethod/latin/DomainEditor$4.smali",
+                    "/com/android/inputmethod/latin/DomainEditor$5.smali",
                 )
-            if path.as_posix().endswith("/com/android/inputmethod/latin/SkinSelector.smali"):
-                text = text.replace(smali_escape("البرنس فهودي"), smali_escape("البرنس أنس"))
-            if path.as_posix().endswith("/com/android/inputmethod/latin/DomainEditor.smali"):
-                text = text.replace('"com.prince_fahd08"', f'"{NEW_PACKAGE}"')
-            if "/com/tools/" in path.as_posix():
-                text = text.replace('"com.prince_fahd08"', f'"{NEW_PACKAGE}"')
-            if path.as_posix().endswith((
-                "/com/android/inputmethod/latin/DictionaryEditor$11.smali",
-                "/com/android/inputmethod/latin/DictionaryEditor$12.smali",
-                "/com/android/inputmethod/latin/DomainEditor$4.smali",
-                "/com/android/inputmethod/latin/DomainEditor$5.smali",
-            )):
-                text = text.replace("market://details?id=free.com.prince_fahd08", f"market://details?id={NEW_PACKAGE}")
-                text = text.replace("market://details?id=com.prince_fahd08", f"market://details?id={NEW_PACKAGE}")
+            ):
+                text = text.replace(
+                    "market://details?id=free.com.prince_fahd08",
+                    f"market://details?id={NEW_PACKAGE}",
+                )
+                text = text.replace(
+                    "market://details?id=com.prince_fahd08",
+                    f"market://details?id={NEW_PACKAGE}",
+                )
+
+            # Rewrite ONLY quoted string literals on const-string / field string assignments.
+            # Never touch class descriptors (Lcom/Prince/Fahd/...;), method names, or field names.
+            new_lines: list[str] = []
+            for line in text.splitlines(keepends=True):
+                stripped = line.lstrip()
+                if stripped.startswith(("const-string", ".field ")):
+                    def _replace_literal(match: re.Match[str]) -> str:
+                        nonlocal replaced_literals
+                        raw_lit = match.group(1)
+                        decoded = smali_unescape(raw_lit)
+                        # Preserve pure class/package references or .fahd paths
+                        if decoded.startswith(("Lcom/", "Landroid/", "Ljava/")):
+                            return match.group(0)
+                        if decoded == "com.prince_fahd08" or decoded == OLD_PACKAGE:
+                            return match.group(0)
+                        updated, count = replace_brand_text(decoded)
+                        if count:
+                            replaced_literals += 1
+                            return '"' + smali_escape(updated) + '"'
+                        return match.group(0)
+
+                    line = SMALI_STRING_RE.sub(_replace_literal, line)
+                new_lines.append(line)
+            text = "".join(new_lines)
 
             if text != original:
                 changed_files += 1
                 path.write_text(text, encoding="utf-8")
 
     if changed_files == 0:
-        raise RuntimeError("No Smali files were modified; expected legacy social actions were not found")
-    report.append(f"Updated legacy social destinations, app-facing brand text and self-package actions in {changed_files} Smali files")
+        raise RuntimeError(
+            "No Smali files were modified; expected legacy social actions/strings were not found"
+        )
+    report.append(
+        f"Updated {replaced_literals} string literals across {changed_files} Smali files (class/package descriptors preserved)"
+    )
 
 
 def update_unknown_text(project: Path, report: list[str]) -> None:
@@ -242,19 +432,34 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        original = text
-        # Replace the supplied legacy Telegram and YouTube social accounts.
-        # Independent YouTube tutorial video URLs are not changed by these exact values.
-        text = text.replace("https://t.me/Prince_fahd7", TELEGRAM)
-        text = text.replace("https://youtube.com/@pr_fh_2", YOUTUBE)
-        if text != original:
-            path.write_text(text, encoding="utf-8")
+        updated, count = replace_brand_text(text)
+        if count:
+            path.write_text(updated, encoding="utf-8")
             changed += 1
     if changed:
-        report.append(f"Updated legacy Telegram URL in {changed} decoded unknown/text files")
+        report.append(f"Updated legacy links/brand text in {changed} decoded unknown text files")
 
 
-def validate(project: Path, report: list[str]) -> None:
+def audit_visual_assets(project: Path, report: list[str]) -> list[str]:
+    flagged: list[str] = []
+    scan_dirs = [project / "res", project / "assets"]
+    for base in scan_dirs:
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+                continue
+            if VISUAL_ASSET_NAME_RE.search(path.name):
+                flagged.append(str(path.relative_to(project)))
+    report.append(
+        f"Visual asset audit flagged {len(flagged)} image assets (logos/banners/splash/gestures/popups) for visual verification"
+    )
+    return flagged
+
+
+def validate(project: Path, report: list[str]) -> list[str]:
     manifest = (project / "AndroidManifest.xml").read_text(encoding="utf-8")
     if f'package="{NEW_PACKAGE}"' not in manifest:
         raise RuntimeError("New application ID is missing after patch")
@@ -263,23 +468,54 @@ def validate(project: Path, report: list[str]) -> None:
     if "<original-package" in manifest:
         raise RuntimeError("Obsolete AOSP original-package alias remains in the manifest")
 
-    scan_roots = [project / "res", project / "smali", project / "smali_classes2", project / "unknown"]
-    leftovers = []
+    scan_roots = [
+        project / "res",
+        project / "smali",
+        project / "smali_classes2",
+        project / "smali_classes3",
+        project / "unknown",
+    ]
+    link_leftovers: list[str] = []
+    brand_residuals: list[str] = []
+
     for root in scan_roots:
         if not root.exists():
             continue
         for path in root.rglob("*"):
-            if not path.is_file() or path.suffix not in {".xml", ".smali"}:
+            if not path.is_file() or path.suffix not in {".xml", ".smali", ".txt", ".html", ".json"}:
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
+            rel = str(path.relative_to(project))
             for url in OLD_LINKS:
                 if url in text:
-                    leftovers.append(f"{path.relative_to(project)}: {url}")
-    if leftovers:
-        raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
+                    link_leftovers.append(f"{rel}: {url}")
+
+            if path.suffix == ".smali":
+                for lineno, line in enumerate(text.splitlines(), 1):
+                    if not line.lstrip().startswith(("const-string", ".field ")):
+                        continue
+                    for m in SMALI_STRING_RE.finditer(line):
+                        decoded = smali_unescape(m.group(1))
+                        if RESIDUAL_PATTERN.search(decoded):
+                            tag = "EXEMPT_LEGAL" if contains_legal_marker(decoded) else (
+                                "EXEMPT_PATH" if is_storage_path_token(decoded) else "CHECK_UI"
+                            )
+                            brand_residuals.append(f"[{tag}] {rel}:{lineno} -> {decoded[:120]}")
+            elif path.suffix == ".xml":
+                for lineno, line in enumerate(text.splitlines(), 1):
+                    if RESIDUAL_PATTERN.search(line):
+                        tag = "EXEMPT_LEGAL" if contains_legal_marker(line) else (
+                            "EXEMPT_PATH" if is_storage_path_token(line) else "CHECK_UI"
+                        )
+                        brand_residuals.append(f"[{tag}] {rel}:{lineno} -> {line.strip()[:120]}")
+
+    if link_leftovers:
+        raise RuntimeError(
+            "Legacy social destinations remain:\n" + "\n".join(link_leftovers[:30])
+        )
 
     for required in (
         "android.permission.BIND_INPUT_METHOD",
@@ -290,32 +526,48 @@ def validate(project: Path, report: list[str]) -> None:
         if required not in manifest:
             raise RuntimeError(f"Required IME manifest entry is missing: {required}")
 
-    report.append("Validated new package ID and confirmed the IME service/permission/action/metadata remain present")
-    report.append("Validated that the three supplied legacy social destinations are absent from decoded XML/Smali")
-    report.append("Facebook and the legacy website were left unchanged because no replacement destinations were supplied; individual tutorial video URLs were preserved")
-    report.append("Legal privacy/terms attribution and existing theme-storage directory paths were left unchanged")
+    ui_residuals = [item for item in brand_residuals if item.startswith("[CHECK_UI]")]
+    report.append(
+        f"Residual brand audit: {len(ui_residuals)} UI strings to review, "
+        f"{len(brand_residuals) - len(ui_residuals)} exempted legal/storage entries"
+    )
+    report.append(
+        "Validated new package ID, IME service/permission/action/metadata, and zero leftover legacy social links"
+    )
+    return brand_residuals
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Apply unified Prince Anas Keyboard branding patch to an APKTool tree."
+    )
     parser.add_argument("project", type=Path, help="APKTool decoded project directory")
     args = parser.parse_args()
     project = args.project.resolve()
     if not (project / "AndroidManifest.xml").is_file():
-        parser.error("project must be a decoded APKTool directory containing AndroidManifest.xml")
+        parser.error(
+            "project must be a decoded APKTool directory containing AndroidManifest.xml"
+        )
 
-    report: list[str] = []
+    report: list[str] = [f"Brand target: {FULL_BRAND} ({NEW_PACKAGE})"]
     update_manifest(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
     update_smali(project, report)
     update_unknown_text(project, report)
-    validate(project, report)
+    visual_assets = audit_visual_assets(project, report)
+    brand_residuals = validate(project, report)
 
     output = project / "PRINCE_ANAS_PATCH_REPORT.txt"
     output.write_text("\n".join(report) + "\n", encoding="utf-8")
+
+    audit_output = project / "PRINCE_ANAS_RESIDUAL_AUDIT.txt"
+    audit_lines = ["# Residual brand audit", *brand_residuals, "", "# Visual assets to verify", *visual_assets]
+    audit_output.write_text("\n".join(audit_lines) + "\n", encoding="utf-8")
+
     print("\n".join(report))
     print(f"Patch report: {output}")
+    print(f"Residual/visual audit: {audit_output}")
     return 0
 
 

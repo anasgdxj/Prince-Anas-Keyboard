@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { CornerDownLeft, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { LanguageMode, UserShortcut } from '../types/keyboard';
 
 interface DictionaryViewProps {
@@ -8,6 +8,7 @@ interface DictionaryViewProps {
   onAddShortcut: (shortcut: Omit<UserShortcut, 'id' | 'createdAt'>) => void;
   onDeleteShortcut: (id: string) => void;
   onResetShortcuts: () => void;
+  onInsertShortcut: (text: string) => void;
 }
 
 export function DictionaryView({
@@ -16,6 +17,7 @@ export function DictionaryView({
   onAddShortcut,
   onDeleteShortcut,
   onResetShortcuts,
+  onInsertShortcut,
 }: DictionaryViewProps) {
   const isAr = uiLanguage === 'ar';
   const [search, setSearch] = useState('');
@@ -65,10 +67,10 @@ export function DictionaryView({
   };
 
   return (
-    <section className="space-y-6">
+    <section className="animate-pa-fade space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-arabic text-2xl font-bold tracking-tight text-[#141A3F]">
             {isAr ? 'القاموس الشخصي والاختصارات' : 'User Dictionary & Shortcuts'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -81,12 +83,10 @@ export function DictionaryView({
         <button
           type="button"
           onClick={onResetShortcuts}
-          className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:border-[#141A3F] hover:text-[#141A3F]"
         >
-          <span className="inline-flex items-center gap-1.5">
-            <RotateCcw className="h-3.5 w-3.5" />
-            {isAr ? 'استعادة الافتراضي' : 'Reset Defaults'}
-          </span>
+          <RotateCcw className="h-3.5 w-3.5" />
+          {isAr ? 'استعادة الافتراضي' : 'Reset Defaults'}
         </button>
       </div>
 
@@ -94,15 +94,15 @@ export function DictionaryView({
         {/* Add New Shortcut Form */}
         <form
           onSubmit={handleSubmit}
-          className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
+          className="h-fit rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-4"
         >
-          <h2 className="mb-4 text-base font-semibold text-slate-900">
+          <h2 className="mb-4 text-base font-bold text-[#141A3F]">
             {isAr ? 'إضافة اختصار جديد' : 'Add Shortcut'}
           </h2>
 
           <div className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 {isAr ? 'كلمة الاختصار (Trigger)' : 'Shortcut Trigger'}
               </label>
               <input
@@ -110,12 +110,12 @@ export function DictionaryView({
                 value={trigger}
                 onChange={(e) => setTrigger(e.target.value)}
                 placeholder={isAr ? 'مثال: سل' : 'e.g. gm or سل'}
-                className="font-arabic w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-800 focus:bg-white focus:outline-none"
+                className="font-arabic w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-[#141A3F] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 {isAr ? 'النص الكامل (Expansion)' : 'Expanded Text'}
               </label>
               <textarea
@@ -127,19 +127,19 @@ export function DictionaryView({
                     ? 'مثال: السلام عليكم ورحمة الله وبركاته'
                     : 'Full phrase, email suffix, or link'
                 }
-                className="font-arabic w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-800 focus:bg-white focus:outline-none"
+                className="font-arabic w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-[#141A3F] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   {isAr ? 'اللغة' : 'Language'}
                 </label>
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value as LanguageMode | 'both')}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-900 focus:border-indigo-800 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-medium text-slate-900 focus:border-[#141A3F] focus:bg-white focus:outline-none"
                 >
                   <option value="ar">العربية (AR)</option>
                   <option value="en">English (EN)</option>
@@ -148,13 +148,15 @@ export function DictionaryView({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   {isAr ? 'الفئة' : 'Category'}
                 </label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as 'phrase' | 'domain' | 'brand')}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-900 focus:border-indigo-800 focus:bg-white focus:outline-none"
+                  onChange={(e) =>
+                    setCategory(e.target.value as 'phrase' | 'domain' | 'brand')
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-xs font-medium text-slate-900 focus:border-[#141A3F] focus:bg-white focus:outline-none"
                 >
                   <option value="phrase">{isAr ? 'عبارة' : 'Phrase'}</option>
                   <option value="domain">{isAr ? 'نطاق / بريد' : 'Domain'}</option>
@@ -164,14 +166,14 @@ export function DictionaryView({
             </div>
 
             {errorMsg && (
-              <p className="text-xs font-medium text-rose-700" role="alert">
+              <p className="text-xs font-semibold text-rose-700" role="alert">
                 {errorMsg}
               </p>
             )}
 
             <button
               type="submit"
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#1B204B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#272E69]"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#141A3F] px-4 py-2 text-xs font-semibold text-[#F3E2B3] transition-colors hover:bg-[#222B63]"
             >
               <Plus className="h-4 w-4" />
               {isAr ? 'حفظ في القاموس' : 'Save Shortcut'}
@@ -180,29 +182,37 @@ export function DictionaryView({
         </form>
 
         {/* Shortcuts List */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative min-w-[200px] flex-1">
+              <Search
+                className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${
+                  isAr ? 'right-3' : 'left-3'
+                }`}
+              />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={isAr ? 'ابحث في الاختصارات...' : 'Search triggers or expansions...'}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-800 focus:bg-white focus:outline-none"
+                placeholder={
+                  isAr ? 'ابحث في الاختصارات...' : 'Search triggers or expansions...'
+                }
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-sm text-slate-900 focus:border-[#141A3F] focus:bg-white focus:outline-none ${
+                  isAr ? 'pr-9 pl-3' : 'pr-3 pl-9'
+                }`}
               />
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
               {(['all', 'ar', 'en'] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setFilterLang(tab)}
-                  className={`min-h-[34px] rounded-md px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors ${
                     filterLang === tab
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-[#141A3F] shadow-xs'
+                      : 'text-slate-600 hover:text-[#141A3F]'
                   }`}
                 >
                   {tab === 'all' ? (isAr ? 'الكل' : 'All') : tab.toUpperCase()}
@@ -213,13 +223,13 @@ export function DictionaryView({
 
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center">
-              <p className="text-sm font-medium text-slate-700">
+              <p className="text-sm font-semibold text-slate-700">
                 {isAr ? 'لا توجد اختصارات مطابقة للبحث.' : 'No shortcuts match your filter.'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 {isAr
                   ? 'أضف اختصاراً جديداً من النموذج المجاور أو امسح البحث.'
-                  : 'Add a new entry on the left or clear your search query.'}
+                  : 'Add a new entry or clear your search query.'}
               </p>
             </div>
           ) : (
@@ -227,31 +237,52 @@ export function DictionaryView({
               {filtered.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-4 py-3.5"
+                  className="flex items-center justify-between gap-3 py-3.5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono-tabular font-semibold text-indigo-950">
+                      <span className="font-mono-tabular font-bold text-[#141A3F]">
                         {item.trigger}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{item.lang === 'both' ? 'AR / EN' : item.lang.toUpperCase()}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="capitalize">{item.category}</span>
+                      <span className="capitalize">
+                        {isAr
+                          ? item.category === 'phrase'
+                            ? 'عبارة'
+                            : item.category === 'domain'
+                            ? 'نطاق'
+                            : 'روابط'
+                          : item.category}
+                      </span>
                     </div>
                     <div className="font-arabic mt-1 truncate text-sm font-medium text-slate-900">
                       {item.expansion}
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onDeleteShortcut(item.id)}
-                    aria-label={`Delete ${item.trigger}`}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onInsertShortcut(item.expansion)}
+                      title={isAr ? 'تجربة في الكيبورد' : 'Insert in tester'}
+                      className="flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#141A3F] transition-colors hover:bg-slate-100"
+                    >
+                      <CornerDownLeft className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">
+                        {isAr ? 'إدراج' : 'Use'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteShortcut(item.id)}
+                      aria-label={`Delete ${item.trigger}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

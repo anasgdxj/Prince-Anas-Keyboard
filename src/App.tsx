@@ -1,16 +1,35 @@
 import { useEffect, useState } from 'react';
 import { AboutView } from './components/AboutView';
 import { DictionaryView } from './components/DictionaryView';
+import { GesturesView } from './components/GesturesView';
+import { HomeView } from './components/HomeView';
 import { InteractiveKeyboard } from './components/InteractiveKeyboard';
 import { PreferencesPanel } from './components/PreferencesPanel';
+import { SettingsView } from './components/SettingsView';
 import { ThemesView } from './components/ThemesView';
 import { TopBar } from './components/TopBar';
 import { DEFAULT_USER_SHORTCUTS } from './data/dictionaryData';
-import { getThemeById } from './data/themes';
-import { AppSection, KeyboardPreferences, UserShortcut } from './types/keyboard';
+import { getThemeById, THEME_SKINS } from './data/themes';
+import {
+  AppSection,
+  GestureActionId,
+  GestureConfig,
+  KeyboardPreferences,
+  UserShortcut,
+} from './types/keyboard';
 
-const PREFS_STORAGE_KEY = 'prince_anas_keyboard_prefs_v1';
+const PREFS_STORAGE_KEY = 'prince_anas_keyboard_prefs_v2';
 const SHORTCUTS_STORAGE_KEY = 'prince_anas_keyboard_shortcuts_v1';
+
+const DEFAULT_GESTURES: GestureConfig = {
+  swipeUp: 'shift_toggle',
+  swipeDown: 'open_emoji',
+  swipeLeft: 'delete_word',
+  swipeRight: 'switch_language',
+  spacebarSwipeCursor: true,
+  backspaceSwipeDeleteWord: true,
+  sensitivity: 'medium',
+};
 
 const DEFAULT_PREFS: KeyboardPreferences = {
   language: 'ar',
@@ -20,18 +39,33 @@ const DEFAULT_PREFS: KeyboardPreferences = {
   showKeyPopup: true,
   soundEnabled: true,
   soundVolume: 0.4,
+  vibrationEnabled: true,
   showSuggestions: true,
   showDiacriticsRow: true,
   keyboardHeight: 'standard',
+  longPressDelayMs: 420,
   themeId: 'prince-anas-royal',
   textDirection: 'auto',
+  imeEnabledDemo: false,
+  imeSelectedDemo: false,
+  gestures: DEFAULT_GESTURES,
 };
 
 function loadStoredPrefs(): KeyboardPreferences {
   try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(PREFS_STORAGE_KEY) ||
+      localStorage.getItem('prince_anas_keyboard_prefs_v1');
     if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<KeyboardPreferences>;
+    return {
+      ...DEFAULT_PREFS,
+      ...parsed,
+      gestures: {
+        ...DEFAULT_GESTURES,
+        ...(parsed.gestures ?? {}),
+      },
+    };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -49,7 +83,7 @@ function loadStoredShortcuts(): UserShortcut[] {
 }
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<AppSection>('keyboard');
+  const [activeSection, setActiveSection] = useState<AppSection>('home');
   const [prefs, setPrefs] = useState<KeyboardPreferences>(loadStoredPrefs);
   const [shortcuts, setShortcuts] = useState<UserShortcut[]>(loadStoredShortcuts);
   const [composerText, setComposerText] = useState<string>('السلام عليكم ');
@@ -78,6 +112,13 @@ export function App() {
     setPrefs((prev) => ({ ...prev, ...patch }));
   };
 
+  const updateGestures = (patch: Partial<GestureConfig>) => {
+    setPrefs((prev) => ({
+      ...prev,
+      gestures: { ...prev.gestures, ...patch },
+    }));
+  };
+
   const handleCopyOutput = async () => {
     if (!composerText) return;
     try {
@@ -102,8 +143,18 @@ export function App() {
     setShortcuts((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const handleGestureTestAction = (action: GestureActionId) => {
+    if (action === 'switch_language') {
+      updatePrefs({ language: prefs.language === 'ar' ? 'en' : 'ar' });
+    } else if (action === 'insert_greeting') {
+      setComposerText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}السلام عليكم `);
+    } else if (action === 'clear_line') {
+      setComposerText('');
+    }
+  };
+
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="min-h-screen bg-[#F6F7FB] text-slate-900">
+    <div dir={isAr ? 'rtl' : 'ltr'} className="min-h-screen bg-[#F5F6FA] pb-20 text-slate-900 md:pb-10">
       <TopBar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -114,15 +165,29 @@ export function App() {
       />
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {activeSection === 'home' && (
+          <HomeView
+            prefs={prefs}
+            activeTheme={activeTheme}
+            shortcutCount={shortcuts.length}
+            themeCount={THEME_SKINS.length}
+            onSelectSection={setActiveSection}
+            onUpdatePrefs={updatePrefs}
+          />
+        )}
+
         {activeSection === 'keyboard' && (
-          <div className="space-y-6">
+          <div className="animate-pa-fade space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <h1 className="font-arabic text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                  {isAr ? 'استوديو كيبورد البرنس أنس' : 'Prince Anas Keyboard Studio'}
+                <h1 className="font-arabic text-2xl font-bold tracking-tight text-[#141A3F] sm:text-3xl">
+                  {isAr ? 'اختيار وتجربة كيبورد البرنس أنس' : 'Prince Anas Keyboard Tester'}
                 </h1>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span>{isAr ? 'ثيم نشط:' : 'Active theme:'} {isAr ? activeTheme.nameAr : activeTheme.nameEn}</span>
+                  <span>
+                    {isAr ? 'ثيم نشط:' : 'Active theme:'}{' '}
+                    {isAr ? activeTheme.nameAr : activeTheme.nameEn}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>{prefs.language === 'ar' ? 'العربية (AR)' : 'English (EN)'}</span>
                   <span aria-hidden="true">·</span>
@@ -154,10 +219,31 @@ export function App() {
                   prefs={prefs}
                   onUpdatePrefs={updatePrefs}
                   onResetPrefs={() => setPrefs(DEFAULT_PREFS)}
+                  onOpenFullSettings={() => setActiveSection('settings')}
                 />
               </div>
             </div>
           </div>
+        )}
+
+        {activeSection === 'settings' && (
+          <SettingsView
+            prefs={prefs}
+            activeTheme={activeTheme}
+            onUpdatePrefs={updatePrefs}
+            onResetPrefs={() => setPrefs(DEFAULT_PREFS)}
+            onSelectSection={setActiveSection}
+          />
+        )}
+
+        {activeSection === 'gestures' && (
+          <GesturesView
+            gestures={prefs.gestures}
+            uiLanguage={prefs.uiLanguage}
+            onUpdateGestures={updateGestures}
+            onResetGestures={() => updateGestures(DEFAULT_GESTURES)}
+            onTestAction={handleGestureTestAction}
+          />
         )}
 
         {activeSection === 'themes' && (
@@ -176,6 +262,10 @@ export function App() {
             onAddShortcut={handleAddShortcut}
             onDeleteShortcut={handleDeleteShortcut}
             onResetShortcuts={() => setShortcuts(DEFAULT_USER_SHORTCUTS)}
+            onInsertShortcut={(expansion) => {
+              setComposerText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${expansion} `);
+              setActiveSection('keyboard');
+            }}
           />
         )}
 

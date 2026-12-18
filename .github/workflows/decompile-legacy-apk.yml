@@ -123,9 +123,11 @@ jobs:
           set -euo pipefail
           test -f work/output/apktool-full/AndroidManifest.xml
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full | tee work/output/branding-patch.log
-          python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
+          python3 modern_app/tools/create_launcher_icon.py --with-brand-logo work/output/apktool-full | tee work/output/launcher-icon.log
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher_round.png
+          test -s work/output/apktool-full/res/drawable/prince_anas_logo.png
           if grep -q '<original-package' work/output/apktool-full/AndroidManifest.xml; then
             echo "Legacy original-package alias remains after patch" >&2
             exit 1
@@ -162,6 +164,8 @@ jobs:
           assert 'targetSdkVersion: 28' in yml, 'target SDK was not raised to 28'
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
+          assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher_round.png').is_file(), 'round launcher icon missing'
+          assert (root_dir / 'res/drawable/prince_anas_logo.png').is_file(), 'unified brand logo missing'
           app = root.find('application')
           assert app is not None and app.attrib.get(android + 'icon') == '@mipmap/ic_launcher', app.attrib.get(android + 'icon') if app is not None else 'no application'
           launcher = []
@@ -298,6 +302,7 @@ jobs:
             echo "- Manifest-only fallback exit code: $(cat work/output/manifest-only.exit-code 2>/dev/null || echo not-run)"
 
             echo "- Branding patch report: $(test -s work/output/apktool-full/PRINCE_ANAS_PATCH_REPORT.txt && echo present || echo not-run)"
+            echo "- Residual brand & visual asset audit: $(test -s work/output/apktool-full/PRINCE_ANAS_RESIDUAL_AUDIT.txt && echo present || echo not-run)"
             echo "- APKTool unsigned build exit code: $(cat work/output/apktool-build.exit-code 2>/dev/null || echo not-run)"
             echo "- Unsigned APK present: $(test -s work/output/Prince-Anas-Keyboard-unsigned.apk && echo yes || echo no)"
             echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
