@@ -641,6 +641,52 @@ jobs:
           rm -f work/prince-anas-release.jks
           test -s work/output/Prince-Anas-Keyboard-phase1-release.apk
 
+      - name: Verify restored resources in the final signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          FINAL_APK="work/output/Prince-Anas-Keyboard-phase1-release.apk"
+          python3 - "${FINAL_APK}" work/output/resource-tree-restore-report.json <<'PY'
+          import json, sys, zipfile
+          from pathlib import Path
+          apk = Path(sys.argv[1])
+          report = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          expected = {item["path"] for item in report["resources"]}
+          layouts = set(report["layout_paths"])
+          with zipfile.ZipFile(apk) as z:
+              actual = set(z.namelist())
+              missing = sorted(expected - actual)
+              if missing:
+                  raise SystemExit(f"Final APK is missing {len(missing)} restored resource files: {missing[:20]}")
+              if len(layouts) != 205 or not layouts.issubset(actual):
+                  raise SystemExit(f"Final APK does not contain all 205 layouts; found {len(layouts & actual)}")
+              binary_xml = [p for p in expected if p.endswith(".xml")]
+              invalid = [p for p in binary_xml if z.read(p)[:4] != bytes.fromhex("03000800")]
+              if invalid:
+                  raise SystemExit(f"Final APK has {len(invalid)} invalid binary XML resources: {invalid[:20]}")
+              print(f"FINAL_RESOURCE_FILES_PRESENT={len(expected)}")
+              print(f"FINAL_LAYOUT_FILES_PRESENT={len(layouts)}")
+              print(f"FINAL_BINARY_XML_FILES_VALID={len(binary_xml)}")
+              print(f"FINAL_APK_ZIP_CRC={z.testzip()}")
+          PY
+          AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
+          : > work/output/final-signed-layout-xmltree-check.txt
+          while IFS= read -r resource_file; do
+            [ -n "${resource_file}" ] || continue
+            tmp="work/output/final-signed-layout-current.txt"
+            if ! "${AAPT2}" dump xmltree "${FINAL_APK}" --file "${resource_file}" > "${tmp}" 2>&1; then
+              cat "${tmp}" | tee -a work/output/final-signed-layout-xmltree-check.txt
+              echo "AAPT2 failed on final signed layout: ${resource_file}" >&2
+              exit 1
+            fi
+            if grep -Eqi "failed to find file|error:" "${tmp}"; then
+              cat "${tmp}" | tee -a work/output/final-signed-layout-xmltree-check.txt
+              echo "AAPT2 could not resolve final signed layout: ${resource_file}" >&2
+              exit 1
+            fi
+            echo "OK ${resource_file}" >> work/output/final-signed-layout-xmltree-check.txt
+          done < <(python3 -c 'import json; print("\n".join(json.load(open("work/output/resource-tree-restore-report.json"))["layout_paths"]))')
+          echo "FINAL_SIGNED_AAPT2_LAYOUTS_OK=$(grep -c '^OK ' work/output/final-signed-layout-xmltree-check.txt)"
       - name: Publish phase 1 build report
         if: always()
         shell: bash
