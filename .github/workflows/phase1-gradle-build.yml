@@ -87,13 +87,53 @@ jobs:
           unzip -q work/input/extraction.zip -d work/input/extracted
           APK_DIR="$(find work/input/extracted -type d -name apk_extracted -print -quit)"
           test -n "${APK_DIR}"
-          (cd "${APK_DIR}" && zip -qr "${GITHUB_WORKSPACE}/work/input/reconstructed-original.apk" .)
-          test -s work/input/reconstructed-original.apk
+          # Build a temporary index APK so AAPT2 can read the original resource table.
+          (cd "${APK_DIR}" && zip -qr "${GITHUB_WORKSPACE}/work/input/resource-index-source.apk" .)
+          test -s work/input/resource-index-source.apk
           python3 modern_app/tools/normalize_apk_zip.py \
+            work/input/resource-index-source.apk \
+            work/input/resource-index.apk
+          AAPT2="${ANDROID_HOME}/build-tools/36.1.0/aapt2"
+          "${AAPT2}" dump resources work/input/resource-index.apk \
+            > work/output/aapt2-resource-index-dump.txt 2> work/output/aapt2-resource-index-dump.err
+          # Rebuild every table-referenced resource under its exact res/<type>-<qualifier> path.
+          python3 modern_app/tools/restore_flat_resource_tree.py \
+            work/input/extraction.zip \
+            work/output/aapt2-resource-index-dump.txt \
             work/input/reconstructed-original.apk \
-            work/input/reconstructed-normalized.apk
-          mv work/input/reconstructed-normalized.apk work/input/reconstructed-original.apk
-          echo "Original reconstructed APK: $(stat -c%s work/input/reconstructed-original.apk) bytes"
+            work/output/resource-tree-restore-report.json
+          "${AAPT2}" dump resources work/input/reconstructed-original.apk \
+            > work/output/aapt2-resources-dump.txt 2> work/output/aapt2-restored-resource-dump.err
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("work/output/resource-tree-restore-report.json").read_text(encoding="utf-8"))
+          assert report["unique_resource_files_restored"] == report["file_backed_resource_entries"], report
+          assert report["resource_files_by_type"].get("layout") == 205, report
+          Path("work/output/aapt2-layout-paths.txt").write_text(
+              "\n".join(report["layout_paths"]) + "\n", encoding="utf-8"
+          )
+          print(f"RESTORED_RESOURCE_FILES={report['unique_resource_files_restored']}")
+          print(f"RESTORED_LAYOUT_FILES={len(report['layout_paths'])}")
+          PY
+          : > work/output/restored-layout-xmltree-check.txt
+          while IFS= read -r resource_file; do
+            [ -n "${resource_file}" ] || continue
+            tmp="work/output/aapt2-layout-current.txt"
+            if ! "${AAPT2}" dump xmltree work/input/reconstructed-original.apk --file "${resource_file}" > "${tmp}" 2>&1; then
+              cat "${tmp}" | tee -a work/output/restored-layout-xmltree-check.txt
+              echo "AAPT2 failed to parse restored layout: ${resource_file}" >&2
+              exit 1
+            fi
+            if grep -Eqi "failed to find file|error:" "${tmp}"; then
+              cat "${tmp}" | tee -a work/output/restored-layout-xmltree-check.txt
+              echo "AAPT2 could not resolve restored layout: ${resource_file}" >&2
+              exit 1
+            fi
+            echo "OK ${resource_file}" >> work/output/restored-layout-xmltree-check.txt
+          done < work/output/aapt2-layout-paths.txt
+          echo "AAPT2_RESTORED_LAYOUTS_OK=$(grep -c '^OK ' work/output/restored-layout-xmltree-check.txt)"
+          echo "Restored original APK: $(stat -c%s work/input/reconstructed-original.apk) bytes"
 
       - name: Decode Android resources and manifest with APKTool
         shell: bash
