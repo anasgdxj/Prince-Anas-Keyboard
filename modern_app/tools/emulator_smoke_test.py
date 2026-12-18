@@ -108,7 +108,7 @@ except subprocess.TimeoutExpired:
 (OUT / "home-screen.png").write_bytes(home_screen_data)
 home_screen_ok = (
     len(home_screen_data) > 10000
-    and home_screen_data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    and home_screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 )
 save("home-activity-launch.txt", home_start_result)
 
@@ -125,7 +125,7 @@ bad_markers = ("FATAL EXCEPTION", "Resources$NotFoundException",
 bad = any(marker in proc_logs for marker in bad_markers)
 expected_labels = ("تفعيل الكيبورد", "إختيار الكيبورد")
 ui_ok = bool(tree) and all(label in tree for label in expected_labels)
-screen_ok = len(screen_data) > 10000 and screen_data.startswith(b"\x89PNG\r\n\x1a\n")
+screen_ok = len(screen_data) > 10000 and screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 process_ok = bool(pids)
 
 print("APP_PIDS=" + ",".join(pids))
