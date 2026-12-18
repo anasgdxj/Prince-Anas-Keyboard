@@ -23,6 +23,7 @@ OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1nji9utqlm4nn": INSTAGRAM,
     "https://youtube.com/@pr_fh_2": YOUTUBE,
     "https://t.me/Prince_fahd7": TELEGRAM,
+    "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL": "",
     "https://www.youtube.com/channel/UCHrqkpR_5ICCwX1alAtapZA": YOUTUBE,
 }
 
@@ -216,7 +217,7 @@ def update_resources(project: Path, report: list[str]) -> None:
 
 
 def update_smali(project: Path, report: list[str]) -> None:
-    roots = [project / "smali", project / "smali_classes2"]
+    roots = sorted(path for path in project.glob("smali*") if path.is_dir())
     changed_files = 0
     for root in roots:
         if not root.is_dir():
@@ -618,7 +619,7 @@ def validate(project: Path, report: list[str]) -> None:
     if "<original-package" in manifest:
         raise RuntimeError("Obsolete AOSP original-package alias remains in the manifest")
 
-    scan_roots = [project / "res", project / "smali", project / "smali_classes2", project / "unknown"]
+    scan_roots = [project / "res", *[path for path in project.glob("smali*") if path.is_dir()], project / "unknown"]
     leftovers = []
     for root in scan_roots:
         if not root.exists():
@@ -654,7 +655,7 @@ def validate(project: Path, report: list[str]) -> None:
     # No previous owner identity or personal destination may remain in app-facing
     # resources, executable Smali, or decoded binary XML string pools.
     residual_smali = []
-    for root in (project / "smali", project / "smali_classes2"):
+    for root in (path for path in project.glob("smali*") if path.is_dir()):
         if not root.exists():
             continue
         for path in root.rglob("*.smali"):
@@ -691,8 +692,8 @@ def validate(project: Path, report: list[str]) -> None:
             raise RuntimeError(f"Required IME manifest entry is missing: {required}")
 
     report.append("Validated new package ID and confirmed the IME service/permission/action/metadata remain present")
-    report.append("Validated that the three supplied legacy social destinations are absent from decoded XML/Smali")
-    report.append("Removed legacy personal destinations where identifiable; retained only the approved Instagram, YouTube and Telegram destinations")
+    report.append("Validated that known legacy social destinations, including the previous Facebook profile, are absent from decoded XML/Smali")
+    report.append("Removed previous personal Facebook destination and replaced legacy Instagram/YouTube/Telegram profile destinations with the approved accounts")
     report.append("Replaced previous publisher attribution in user-facing legal/about text with ANAS GDXJ")
 
 
