@@ -617,6 +617,30 @@ jobs:
               resource = z.getinfo("resources.arsc")
               if resource.compress_type != zipfile.ZIP_STORED:
                   raise SystemExit("FAILED: resources.arsc must be stored uncompressed for Android 11+")
+              # Compiled Android XML resources must be directly openable by
+              # AssetManager on-device; verify every restored XML entry is
+              # stored (not DEFLATE-compressed) and 4-byte aligned.
+              xml_entries = [i for i in z.infolist()
+                             if i.filename.startswith("res/") and i.filename.endswith(".xml")]
+              if not xml_entries:
+                  raise SystemExit("FAILED: no compiled XML resources found in final APK")
+              xml_bad = []
+              for info in xml_entries:
+                  if info.compress_type != zipfile.ZIP_STORED:
+                      xml_bad.append(f"{info.filename}: compressed")
+                      continue
+                  with apk.open("rb") as f:
+                      f.seek(info.header_offset)
+                      header = f.read(30)
+                  if len(header) != 30 or header[:4] != b"PK\\x03\\x04":
+                      xml_bad.append(f"{info.filename}: invalid local ZIP header")
+                      continue
+                  name_len, extra_len = struct.unpack_from("<HH", header, 26)
+                  xml_offset = info.header_offset + 30 + name_len + extra_len
+                  if xml_offset % 4:
+                      xml_bad.append(f"{info.filename}: data offset {xml_offset} is not 4-byte aligned")
+              if xml_bad:
+                  raise SystemExit("FAILED compiled XML resource checks:\\n" + "\\n".join(xml_bad[:50]))
               with apk.open("rb") as f:
                   f.seek(resource.header_offset)
                   header = f.read(30)
@@ -628,6 +652,7 @@ jobs:
                   raise SystemExit(f"FAILED: resources.arsc data offset {resource_offset} is not 4-byte aligned")
               print(f"PASSED: {len(native)} uncompressed native libraries have 16-KB-aligned ZIP data offsets")
               print(f"PASSED: resources.arsc is uncompressed and 4-byte aligned at offset {resource_offset}")
+              print(f"PASSED: all {len(xml_entries)} compiled XML resources are uncompressed and 4-byte aligned")
               print(f"PASSED: final APK contains {len(dex)} DEX file(s) and resources.arsc")
           PY
           apksigner verify --verbose work/output/Prince-Anas-Keyboard-phase1-release.apk \
