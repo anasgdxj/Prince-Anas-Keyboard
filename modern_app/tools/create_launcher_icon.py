@@ -19,7 +19,6 @@ def rounded(x, y, n, radius):
 
 def png(n):
     """Draw a distinct Prince Anas monogram: gold A on a midnight-blue keycap."""
-    import math
     scale = 4
     side = n * scale
     rows = []
@@ -78,7 +77,7 @@ def png(n):
                 rgb = [0, 0, 0]
             pixels.extend((*rgb, alpha))
     scanlines = b"".join(b"\0" + bytes(pixels[y*n*4:(y+1)*n*4]) for y in range(n))
-    return (b"\\x89PNG\\r\\n\\x1a\\n"
+    return (b"\x89PNG\r\n\x1a\n"
       + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
       + chunk(b"IDAT", zlib.compress(scanlines, 9))
       + chunk(b"IEND", b""))
