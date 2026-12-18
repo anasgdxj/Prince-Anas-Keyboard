@@ -146,6 +146,7 @@ static jint latinime_BinaryDictionary_open(JNIEnv *env, jobject object,
     }
     PROF_END(66);
     PROF_CLOSE;
+    if (!dictionary) return 0;
     return gDictionaryHandles.insert(std::shared_ptr<DictionaryHandle>(new DictionaryHandle(dictionary)));
 }
 

@@ -263,7 +263,7 @@ jobs:
           test -s work/native-arm64/libjni_latinime_pt2_new.so
           mkdir -p work/native-inject/lib/arm64-v8a
           cp work/native-arm64/libjni_latinime_pt2_new.so work/native-inject/lib/arm64-v8a/
-          (cd work/native-inject && zip -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/arm64-v8a/libjni_latinime_pt2_new.so)
+          (cd work/native-inject && zip -0 -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/arm64-v8a/libjni_latinime_pt2_new.so)
           unzip -l work/output/Prince-Anas-Keyboard-unsigned.apk | grep 'lib/arm64-v8a/libjni_latinime_pt2_new.so'
 
       - name: Align APK for Android installation
