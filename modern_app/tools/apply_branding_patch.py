@@ -287,6 +287,12 @@ def update_smali(project: Path, report: list[str]) -> None:
                 text = text.replace("market://details?id=free.com.prince_fahd08", f"market://details?id={NEW_PACKAGE}")
                 text = text.replace("market://details?id=com.prince_fahd08", f"market://details?id={NEW_PACKAGE}")
 
+            # Replace the AES-encrypted legacy setup video with the approved channel URL.
+            if path.as_posix().endswith("/com/Prince/Fahd/SwitchLangActivity$3.smali"):
+                text = text.replace("hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
+                if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in text:
+                    raise RuntimeError("Old encrypted setup video destination remains")
+
             if text != original:
                 changed_files += 1
                 path.write_text(text, encoding="utf-8")
@@ -673,6 +679,11 @@ def validate(project: Path, report: list[str]) -> None:
                     leftovers.append(f"{path.relative_to(project)}: {url}")
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
+    setup_handler = project / "smali" / "com" / "Prince" / "Fahd" / "SwitchLangActivity$3.smali"
+    if setup_handler.is_file():
+        handler_text = setup_handler.read_text(encoding="utf-8")
+        if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in handler_text or "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==" not in handler_text:
+            raise RuntimeError("Encrypted setup help destination was not migrated to the approved channel URL")
 
     old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"), "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥".encode("utf-8"))
     legacy_link_tokens = tuple(token.encode("utf-8") for token in (
