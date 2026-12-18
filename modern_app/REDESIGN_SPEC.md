@@ -30,7 +30,7 @@ Use the approved gold-on-midnight identity already represented by the new launch
 
 ## Screen order
 
-1. Setup: clear two-step guidance to enable the keyboard and then select it; preserve both system intents and the remember-choice checkbox.
+1. Setup: implemented as the native `SetupUi` bridge with two-step guidance to enable and select the keyboard; the original system intents and remember-choice checkbox listeners remain in `SwitchLangActivity`.
 2. Home: brand header, keyboard setup/help actions, then grouped sections for themes, language, shortcuts and advanced keyboard settings. Keep the nine existing overflow actions.
 3. Theme catalogue: modern search/header, clear preview/download/install states, while preserving st, url, name, DownloadManager and file paths.
 4. Settings: retain every Preference XML and key; restyle groups and controls without renaming preference keys.

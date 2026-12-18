@@ -8,7 +8,7 @@ This map records the existing navigation and ownership points before visual repl
 |---|---|---|---|
 | App launcher / bootstrap | `com.android.inputmethod.latin.BackupPro` | `main_luncher` — resource ID `0x7f03001a` | Launcher intent, application startup, next-screen routing |
 | Intro / splash | `com.Prince.Fahd.MainActivity` | `main` — `0x7f030078` | Existing transition to language/setup flow |
-| Language / first-run setup | `com.Prince.Fahd.SwitchLangActivity` | `switch_lang` — `0x7f030081` | `click` preference and first-run decision |
+| Language / first-run setup | `com.Prince.Fahd.SwitchLangActivity` + `com.anasgdxj.princekeyboard.ui.SetupUi` | `switch_lang` — `0x7f030081` (presentation replaced) | All 15 legacy view IDs, click/checked listeners, `click` preference and first-run decision |
 | Main app/home | `com.Prince.Fahd.HomeActivity` | `home` — `0x7f030077` | Existing click handlers, saved preferences, dialogs and navigation |
 | About / social actions | `com.BenFadelWa.aboutapp.MainActivity` | Existing About layout and three social handlers | Keep the three existing buttons and their new destinations |
 | Keyboard runtime | `com.android.inputmethod.latin.DictionaryEditor` | Input view + candidate view | InputMethodService lifecycle, key input, candidates, composing, dictionaries and suggestions |
@@ -228,3 +228,12 @@ The successful UI-reference artifact for build run 50342633753 contains:
 - 1,015 exported files in total, including compiled layout payloads and the resource restoration report.
 
 This artifact was produced from the same signed APK resource paths checked by the build. It is diagnostic and is not added to the app APK.
+
+## First-run setup redesign implementation
+
+- `SetupUi` now provides the gold-on-midnight RTL setup screen.
+- `SwitchLangActivity.onCreate()` calls `SetupUi.create(Activity)` instead of inflating the old `switch_lang` layout.
+- The Activity's original `initialize()` and `initializeLogic()` methods still run unchanged after the view is created. This preserves the existing button listeners, checkbox listeners, SharedPreferences keys, system input-method settings intent and IME picker action.
+- All 15 view IDs/types consumed by `SwitchLangActivity` are recreated: six LinearLayouts, three ImageViews, three Buttons, one CheckBox and two TextViews.
+- The setup help action's AES-encrypted previous-owner YouTube video was decoded during audit and replaced with the approved Prince Anas YouTube channel URL. The same AES/key/decryption flow remains intact.
+- CI requires the compiled `SetupUi` class in the final DEX. This is a structural check; setup taps still require a real-device check.

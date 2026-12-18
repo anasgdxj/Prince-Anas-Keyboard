@@ -71,3 +71,8 @@ The detailed source cross-check and screen-to-code contract are documented in `U
 
 
 The exact primary-layout view IDs have now been recorded in UI_FUNCTION_MAP.md, including launcher XML callbacks, setup controls, home shortcuts, themes catalogue controls and About social targets. The successful build 50342633753 also uploaded the 1,015-file prince-anas-ui-reference artifact for detailed review.
+
+
+## Encrypted setup help destination
+
+The setup help button originally decrypted to a previous-owner YouTube video URL. The branding patch now replaces its AES-256-ECB ciphertext with the approved Prince Anas YouTube channel URL while preserving the original key derivation and click-handler flow. The patch validator rejects the old ciphertext.
