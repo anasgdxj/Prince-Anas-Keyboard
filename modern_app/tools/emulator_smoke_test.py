@@ -10,7 +10,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 PKG = "com.anasgdxj.princekeyboard"
 IME_COMPONENT = PKG + "/com.android.inputmethod.latin.DictionaryEditor"
 
-def adb(*args, check=True, timeout=45):
+def adb(*args, check=True, timeout=90):
     try:
         return subprocess.run(
             ["adb", *args], text=True, stdout=subprocess.PIPE,
@@ -29,9 +29,16 @@ def adb(*args, check=True, timeout=45):
 def save(name, value):
     (OUT / name).write_text(value, encoding="utf-8", errors="replace")
 
+# Wait for the emulator transport and Android framework before launching.
+adb("wait-for-device", timeout=180)
+boot = adb("shell", "getprop", "sys.boot_completed", timeout=60).strip()
+if boot != "1":
+    raise RuntimeError("ANDROID_BOOT_NOT_COMPLETED: sys.boot_completed=" + boot)
 print(adb("install", "-r", str(OUT / "Prince-Anas-Keyboard-phase1-release.apk"), timeout=240).strip())
 adb("logcat", "-c")
-adb("shell", "monkey", "-p", PKG, "1")
+launcher_component = PKG + "/com.android.inputmethod.latin.BackupPro"
+launch_result = adb("shell", "am", "start", "-W", "-n", launcher_component, timeout=120)
+save("initial-launch-result.txt", launch_result)
 time.sleep(20)
 
 startup = adb("logcat", "-d", "-v", "threadtime")
@@ -84,7 +91,7 @@ except subprocess.TimeoutExpired:
 # then tick the app's own "do not show this page again" checkbox. This stores
 # click=1; relaunching the launcher must then route SwitchLangActivity to Home.
 size = adb("shell", "wm", "size", check=False).strip()
-match = __import__("re").search(r"(\\d+)x(\\d+)", size)
+match = __import__("re").search(r"(\d+)x(\d+)", size)
 width, height = (int(match.group(1)), int(match.group(2))) if match else (320, 640)
 adb("shell", "input", "tap", str(width // 2), str(int(height * 0.57)), check=False)
 time.sleep(4)
@@ -93,7 +100,7 @@ time.sleep(3)
 setup_after_checkbox = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
 save("setup-after-checkbox-state.txt", setup_after_checkbox)
 adb("shell", "am", "force-stop", PKG, check=False, timeout=10)
-launch_result = adb("shell", "monkey", "-p", PKG, "1", check=False, timeout=30)
+launch_result = adb("shell", "am", "start", "-W", "-n", launcher_component, check=False, timeout=120)
 save("home-activity-launch.txt", launch_result)
 time.sleep(15)
 home_activity_state = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
@@ -152,7 +159,7 @@ if bad:
 if not ui_ok:
     print("UI_TREE_PREVIEW=" + tree[:4000].replace("\n", " "))
 if not home_ok:
-    print("HOME_START_RESULT=" + home_start_result[:2000].replace("\n", " "))
+    print("HOME_START_RESULT=" + launch_result[:2000].replace("\n", " "))
     print("HOME_RESUMED_ACTIVITY=" + (" | ".join(home_resumed) if home_resumed else "NOT_FOUND"))
 ok = process_ok and not bad and expected_activity and ime_registered and ime_active and screen_ok and home_ok and home_screen_ok
 print("ANDROID_SETUP_AND_IME_SMOKE_TEST=" + ("PASS" if ok else "FAIL"))
