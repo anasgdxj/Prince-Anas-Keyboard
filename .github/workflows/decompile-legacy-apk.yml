@@ -7,6 +7,9 @@ on:
       - ".github/workflows/decompile-legacy-apk.yml"
       - "modern_app/tools/**"
       - "modern_app/native/**"
+      - "modern_app/ui_src/**"
+      - "NOTICE.md"
+      - "LICENSES/**"
 
 permissions:
   contents: read
@@ -257,6 +260,30 @@ jobs:
           cmake --build work/registry-test --parallel 2
           ctest --test-dir work/registry-test --output-on-failure
 
+      - name: Test engine against the app's real dictionaries (ASan/UBSan)
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work/dicts
+          python3 - <<'PY'
+          import zipfile
+          n = 0
+          with zipfile.ZipFile('work/output/Prince-Anas-Keyboard-unsigned.apk') as z:
+              for i in z.infolist():
+                  if i.file_size < 4096 or i.filename.startswith(('lib/', 'classes')):
+                      continue
+                  data = z.read(i.filename)
+                  if data[:2] == b'\x78\xb1' and data[2:4] == b'\x01\x00':
+                      n += 1
+                      open(f'work/dicts/dict{n}.bin', 'wb').write(data)
+          print(f'Extracted {n} LatinIME dictionaries')
+          assert n >= 1, 'no LatinIME dictionary found in the rebuilt APK'
+          PY
+          cmake -S modern_app/native/latinime_legacy -B work/engine-test -DCMAKE_BUILD_TYPE=Debug
+          cmake --build work/engine-test --parallel 2 --target engine_dictionary_test
+          for d in work/dicts/*.bin; do work/engine-test/engine_dictionary_test "$d" | tee -a work/output/engine-dictionary-test.txt; done
+
       - name: Build ARM64 legacy LatinIME engine
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         shell: bash
@@ -276,6 +303,14 @@ jobs:
           (cd work/native-inject && zip -0 -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/arm64-v8a/libjni_latinime_pt2_new.so)
           unzip -l work/output/Prince-Anas-Keyboard-unsigned.apk | grep 'lib/arm64-v8a/libjni_latinime_pt2_new.so'
 
+      - name: Store resources, native libraries and dictionaries uncompressed
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 modern_app/tools/finalize_apk_zip.py work/output/Prince-Anas-Keyboard-unsigned.apk work/output/Prince-Anas-Keyboard-stored.apk
+          mv work/output/Prince-Anas-Keyboard-stored.apk work/output/Prince-Anas-Keyboard-unsigned.apk
+
       - name: Align APK for Android installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         shell: bash
@@ -291,7 +326,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 modern_app/tools/audit_native_abi.py \
-            work/output/Prince-Anas-Keyboard-unsigned.apk \
+            work/output/Prince-Anas-Keyboard-aligned-unsigned.apk \
             --smali-root work/output/apktool-full/smali \
             --bridge-source-root modern_app/native/latinime_legacy  \
             --report work/output/native-abi-audit.txt
@@ -346,6 +381,17 @@ jobs:
             work/output/release-apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload native test and audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-test-reports
+          path: |
+            work/output/native-abi-audit.txt
+            work/output/engine-dictionary-test.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload unsigned APK
         if: always() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''

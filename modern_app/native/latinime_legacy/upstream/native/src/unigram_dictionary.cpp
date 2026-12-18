@@ -409,7 +409,8 @@ void UnigramDictionary::getSplitTwoWordsSuggestion(
 
     const int newWordLength = firstWordLength + secondWordLength + 1;
     // Allocating variable length array on stack
-    unsigned short word[newWordLength];
+    // PRINCE PATCH: addWord() writes a terminator at word[length]; upstream allocated one slot too few.
+    unsigned short word[newWordLength + 1];
     const int firstFreq = getMostFrequentWordLike(firstWordStartPos, firstWordLength, mWord);
     if (DEBUG_DICT) {
         LOGI("First freq: %d", firstFreq);
@@ -465,15 +466,17 @@ inline int UnigramDictionary::getMostFrequentWordLike(const int startInputIndex,
 // not to use any input parameters after it wrote into its outputs.
 static inline bool testCharGroupForContinuedLikeness(const uint8_t flags,
         const uint8_t* const root, const int startPos,
-        const uint16_t* const inWord, const int startInputIndex,
+        const uint16_t* const inWord, const int inputLength, const int startInputIndex,
         int32_t* outNewWord, int* outInputIndex, int* outPos) {
     const bool hasMultipleChars = (0 != (UnigramDictionary::FLAG_HAS_MULTIPLE_CHARS & flags));
     int pos = startPos;
     int32_t character = BinaryFormat::getCharCodeAndForwardPointer(root, &pos);
     int32_t baseChar = Dictionary::toBaseLowerCase(character);
-    const uint16_t wChar = Dictionary::toBaseLowerCase(inWord[startInputIndex]);
+    // PRINCE PATCH: upstream read inWord[] past inputLength (stack over-read, found with ASan).
+    const uint16_t wChar = (startInputIndex < inputLength)
+            ? Dictionary::toBaseLowerCase(inWord[startInputIndex]) : 0xFFFF;
 
-    if (baseChar != wChar) {
+    if (startInputIndex >= inputLength || baseChar != wChar) {
         *outPos = hasMultipleChars ? BinaryFormat::skipOtherCharacters(root, pos) : pos;
         *outInputIndex = startInputIndex;
         return false;
@@ -484,7 +487,9 @@ static inline bool testCharGroupForContinuedLikeness(const uint8_t flags,
         character = BinaryFormat::getCharCodeAndForwardPointer(root, &pos);
         while (NOT_A_CHARACTER != character) {
             baseChar = Dictionary::toBaseLowerCase(character);
-            if (Dictionary::toBaseLowerCase(inWord[++inputIndex]) != baseChar) {
+            ++inputIndex;
+            if (inputIndex >= inputLength
+                    || Dictionary::toBaseLowerCase(inWord[inputIndex]) != baseChar) {
                 *outPos = BinaryFormat::skipOtherCharacters(root, pos);
                 *outInputIndex = startInputIndex;
                 return false;
@@ -535,7 +540,7 @@ int UnigramDictionary::getMostFrequentWordLikeInner(const uint16_t * const inWor
             // Note that this function will output the position regardless, but will only write
             // into inputIndex if there is a match.
             const bool isAlike = testCharGroupForContinuedLikeness(flags, root, pos, inWord,
-                    inputIndex, newWord, &inputIndex, &pos);
+                    length, inputIndex, newWord, &inputIndex, &pos);
             if (isAlike && (FLAG_IS_TERMINAL & flags) && (inputIndex == length)) {
                 const int frequency = BinaryFormat::readFrequencyWithoutMovingPointer(root, pos);
                 onTerminalWordLike(frequency, newWord, inputIndex, outWord, &maxFreq);
