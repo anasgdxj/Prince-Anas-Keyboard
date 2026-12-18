@@ -25,7 +25,7 @@ def adb(*args, check=True, timeout=45):
 def save(name, value):
     (OUT / name).write_text(value, encoding="utf-8", errors="replace")
 
-print(adb("install", "-r", str(OUT / "Prince-Anas-Keyboard-phase1-release.apk")).strip())
+print(adb("install", "-r", str(OUT / "Prince-Anas-Keyboard-phase1-release.apk"), timeout=240).strip())
 adb("logcat", "-c")
 adb("shell", "monkey", "-p", PKG, "1")
 time.sleep(20)
