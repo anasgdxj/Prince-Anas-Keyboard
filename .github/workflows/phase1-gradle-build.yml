@@ -769,15 +769,15 @@ jobs:
             adb shell monkey -p com.anasgdxj.princekeyboard 1
             sleep 10
             adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
-            if grep -E 'FATAL EXCEPTION|Resources.NotFoundException|FileNotFoundException' work/output/emulator-startup-logcat.txt; then
+            grep -E 'FATAL EXCEPTION|Resources.NotFoundException|FileNotFoundException' work/output/emulator-startup-logcat.txt >/dev/null 2>&1 && {
               echo "Runtime startup smoke test found a fatal/resource exception" >&2
               exit 1
-            fi
-            if ! adb shell pidof com.anasgdxj.princekeyboard >/dev/null 2>&1; then
+            }
+            adb shell pidof com.anasgdxj.princekeyboard >/dev/null 2>&1 || {
               echo "Application process did not remain alive after launch" >&2
               tail -n 160 work/output/emulator-startup-logcat.txt
               exit 1
-            fi
+            }
             echo "ANDROID_EMULATOR_STARTUP=PASS"
 
       - name: Publish phase 1 build report
