@@ -68,3 +68,6 @@ The 205 layouts are exported as compiled binary XML, with readable tree dumps pr
 
  
 The detailed source cross-check and screen-to-code contract are documented in `UI_FUNCTION_MAP.md`. It records concrete view IDs, click/long-click routes, preference file names, Intent extras, theme storage conventions and preference-activity XML mappings. These are the compatibility constraints for each screen redesign.
+
+
+The exact primary-layout view IDs have now been recorded in UI_FUNCTION_MAP.md, including launcher XML callbacks, setup controls, home shortcuts, themes catalogue controls and About social targets. The successful build 50342633753 also uploaded the 1,015-file prince-anas-ui-reference artifact for detailed review.

@@ -152,3 +152,79 @@ The following behavior was checked against the decompiled Java reference for the
 4. Preserve the theme file directories and \`.fahd\` extension until a versioned file migration exists.
 5. Keep the contacts dictionary permission guard and nullable \`help_screen\` preference guard.
 6. A visual redesign is not accepted until a static listener/reference audit finds no missing IDs and the relevant Activity/Service classes still assemble into DEX. Physical typing remains a separate real-device verification.
+
+## Exact view-ID inventory from the signed-build reference
+
+The following IDs were cross-checked in the generated AAPT2 trees and public resource-ID map. Keep them intact in replacements.
+
+### Launcher layout main_luncher — 0x7f03001a
+
+- Primary title: textView1 (0x7f080015)
+- Enable keyboard: enable_keyboard (0x7f080017)
+- Show keyboard picker: switch_to_keyboard (0x7f080018)
+- Share/action: share_keyboard (0x7f080019)
+- Layout-defined callbacks: Abo_Smhan_About, Abo_Smhan_Language, Abo_Smhan_Settings, Abo_Smhan_Shortcuts, Abo_Smhan_Themes
+- Supporting IDs include vscroll1, linear11, linear12, imageview3–imageview10, textview4–textview11 and several linear containers.
+
+### Splash main — 0x7f030078
+
+- linear1 (0x7f080069)
+- imageview1 (0x7f080044)
+- textview2 (0x7f08004a)
+
+### Setup switch_lang — 0x7f030081
+
+- button1 (0x7f080035): Android input-method settings
+- button2 (0x7f0800aa): IME picker
+- button3 (0x7f0800c6): existing obfuscated external action
+- checkbox1 (0x7f0800c7): first-run preference
+- imageview1 (0x7f080044), imageview2 (0x7f080049), imageview3 (0x7f080046)
+- textview1 (0x7f080062), textview2 (0x7f08004a)
+- Containers: linear1, linear2, linear3, linear6, linear7, linear8
+
+### Home home — 0x7f030077
+
+- button1 (0x7f080035), button2 (0x7f0800aa)
+- imageview1 (0x7f080044), imageview3 (0x7f080046)
+- textview1 (0x7f080062), textview3 (0x7f080047)
+- linear16 (0x7f080048): AutoTextEditor
+- linear19 (0x7f08004b): detailed keyboard-settings hub
+- linear20 (0x7f08004f): language selection
+- linear17 (0x7f0800b3): theme choices
+- Other wired/display IDs: imageview4–imageview7, textview4–textview7, linear1, linear6, linear8, linear9, linear13, linear14, linear15, linear18, vscroll1
+
+### Theme catalogue themes_home — 0x7f030084
+
+- imageview1 (0x7f080044), imageview2 (0x7f080049), imageview3 (0x7f080046)
+- edittext1 (0x7f0800af): filter/search
+- textview1 (0x7f080062)
+- listview1 (0x7f0800ad)
+- progressbar1 (0x7f0800ae)
+- webview1 (0x7f0800c8)
+- Containers: linear1, linear2, linear3, linear4, linear5
+
+### About BenFadelWa_about — 0x7f030029 (qualifier v1)
+
+- imageview6 (0x7f080055): Instagram
+- imageview7 (0x7f080059): Telegram
+- imageview8 (0x7f080068): YouTube
+- Header/content: textview1 (0x7f080062), textview2 (0x7f08004a), textview3 (0x7f080047), textview4 (0x7f08004e)
+- Supporting containers and icons: linear1–linear9, vscroll1, imageview2–imageview5
+
+### Dialog layouts called by HomeActivity
+
+- dilaog (0x7f030076): nine-action home menu. Preserve textview2–textview10 because nine listeners are attached in code.
+- dialog1 (0x7f030074): custom input dialog; IDs t1, t2, b1, bg, linear1, imageview1.
+- call (0x7f030070): multi-action dialog; IDs t1, textview3–textview8, bg, linear1, imageview1.
+- dialog_1 (0x7f030075): policy/terms dialog; IDs t1, t2, b1, bg, linear1, linear3, imageview1, vscroll1.
+
+## Exported source-reference inventory
+
+The successful UI-reference artifact for build run 50342633753 contains:
+- 205 layout records with IDs and AAPT2 tree dumps.
+- 12 preference XML entries (including qualifier-specific variants).
+- 356 selected activity/service Smali files.
+- 102 referenced graphics assets.
+- 1,015 exported files in total, including compiled layout payloads and the resource restoration report.
+
+This artifact was produced from the same signed APK resource paths checked by the build. It is diagnostic and is not added to the app APK.
