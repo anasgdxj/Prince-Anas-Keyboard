@@ -3,9 +3,9 @@ package com.anasgdxj.princekeyboard.ui;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -28,15 +28,22 @@ public final class SplashUi {
         root.setBackgroundColor(MIDNIGHT);
         root.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 24));
 
-        ImageView mark = new ImageView(activity);
-        mark.setId(0x7f080044);
-        mark.setImageResource(0x7f0204ac);
-        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        mark.setContentDescription("شعار كيبورد البرنس أنس");
+        TextView mark = new TextView(activity);
+        mark.setText("A");
+        mark.setTextColor(GOLD);
+        mark.setTextSize(68);
+        mark.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        mark.setGravity(Gravity.CENTER);
+        GradientDrawable emblem = new GradientDrawable();
+        emblem.setShape(GradientDrawable.OVAL);
+        emblem.setColor(Color.rgb(18, 29, 48));
+        emblem.setStroke(dp(activity, 2), GOLD);
+        mark.setBackground(emblem);
+        mark.setElevation(dp(activity, 8));
+        mark.setContentDescription("شعار حرف A الذهبي");
         root.addView(mark, new LinearLayout.LayoutParams(dp(activity, 124), dp(activity, 124)));
 
         TextView title = new TextView(activity);
-        title.setId(0x7f08004a);
         title.setText("كيبورد البرنس أنس");
         title.setTextColor(TEXT);
         title.setTextSize(23);
