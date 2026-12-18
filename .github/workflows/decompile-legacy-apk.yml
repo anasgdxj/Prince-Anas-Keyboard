@@ -245,6 +245,16 @@ jobs:
           zipalign -c -P 16 -v 4 work/output/Prince-Anas-Keyboard-aligned-unsigned.apk
           sha256sum work/output/Prince-Anas-Keyboard-aligned-unsigned.apk | tee work/output/aligned-unsigned-apk.sha256
 
+      - name: Audit native ABI before release signing
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 modern_app/tools/audit_native_abi.py \
+            work/output/Prince-Anas-Keyboard-unsigned.apk \
+            --smali-root work/output/apktool-full/smali \
+            --report work/output/native-abi-audit.txt
+
       - name: Sign APK with the persistent Prince Anas release key (when configured)
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
         shell: bash
@@ -326,6 +336,7 @@ jobs:
 
             echo "- Branding patch report: $(test -s work/output/apktool-full/PRINCE_ANAS_PATCH_REPORT.txt && echo present || echo not-run)"
             echo "- APKTool unsigned build exit code: $(cat work/output/apktool-build.exit-code 2>/dev/null || echo not-run)"
+            echo "- Native ABI audit: $(test -s work/output/native-abi-audit.txt && echo present || echo blocked/not-run)"
             echo "- Unsigned APK present: $(test -s work/output/Prince-Anas-Keyboard-unsigned.apk && echo yes || echo no)"
             echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
