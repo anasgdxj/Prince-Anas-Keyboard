@@ -121,8 +121,34 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f work/output/apktool-full/AndroidManifest.xml
-          python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full | tee work/output/branding-patch.log
+          # Only a complete APKTool decode contains the original executable Smali tree.
+          # The -s and resources-only fallbacks are diagnostic outputs, not safe build inputs.
+          FULL_STATUS="$(cat work/output/apktool-full.exit-code 2>/dev/null || echo 127)"
+          if [ "$FULL_STATUS" != "0" ]; then
+            echo "::error::Full APKTool decode failed (exit $FULL_STATUS). Diagnostic fallback trees are not eligible for an app rebuild."
+            echo "Inspect apktool-full.log and the fallback decode logs in the decompilation artifact."
+            exit 1
+          fi
+          PROJECT_DIR="work/output/apktool-full"
+          test -s "$PROJECT_DIR/AndroidManifest.xml"
+          SMALI_COUNT="$(find "$PROJECT_DIR" -type f -name '*.smali' | wc -l)"
+          if [ "$SMALI_COUNT" -lt 100 ]; then
+            echo "::error::Expected the original Smali code tree, found only $SMALI_COUNT Smali files."
+            exit 1
+          fi
+          for required in \
+            com/android/inputmethod/latin/DictionaryEditor.smali \
+            com/android/inputmethod/latin/LatinKeyboardView.smali \
+            com/android/inputmethod/latin/LatinKeyboard.smali \
+            com/android/inputmethod/latin/CandidateView.smali \
+            com/android/inputmethod/latin/Calibration.smali; do
+            if ! find "$PROJECT_DIR" -path "*/$required" -print -quit | grep -q .; then
+              echo "::error::Required original IME class is missing: $required"
+              exit 1
+            fi
+          done
+          echo "Eligible original source tree: $SMALI_COUNT Smali files; core IME classes present."
+          python3 modern_app/tools/apply_branding_patch.py "$PROJECT_DIR" | tee work/output/branding-patch.log
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
@@ -304,9 +330,12 @@ jobs:
             echo "- JADX version: $(cat work/output/jadx.version.txt 2>/dev/null || echo unknown)"
             echo "- JADX exit code: $(cat work/output/jadx.exit-code 2>/dev/null || echo not-run)"
             echo "- Decompiled Java files: $(find work/output/jadx -type f -name '*.java' 2>/dev/null | wc -l)"
-            echo "- Decoded XML files: $(find work/output/apktool -type f -name '*.xml' 2>/dev/null | wc -l)"
+            echo "- Full decode build eligibility: $(if [ "$(cat work/output/apktool-full.exit-code 2>/dev/null || echo 127)" = "0" ]; then echo eligible; else echo blocked; fi)"
+            echo "- Rebuilt APK package ID: com.anasgdxj.princekeyboard (verified separately when an APK is produced)"
+            echo "- Decoded XML files (full decode): $(find work/output/apktool-full -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo
-            echo "This artifact is a read-only reverse-engineering reference. The production rebuild uses a new application ID and a new signing key."
+            echo "A buildable APK is produced only from a complete APKTool decode containing the original Smali classes. Fallback decode trees are diagnostic only and are never treated as a valid app source."
+            echo "The workflow preserves the configured Prince Anas application ID. Device runtime testing is not performed by this CI workflow."
           } > work/output/RESULT.md
           cat work/output/RESULT.md
           cd work
