@@ -506,6 +506,9 @@ jobs:
             --bytecode-project work/output/apktool-gradle \
             --project-root modern_app/gradle
           python3 modern_app/add_crash_diagnostics.py work/output/apktool-full work/output/apktool-gradle
+          python3 modern_app/tools/patch_home_ui.py --project work/output/apktool-gradle
+          grep -q 'HomeUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-gradle/smali/com/Prince/Fahd/HomeActivity.smali
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/HomeUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/CrashCaptureApplication.java
           test -s modern_app/gradle/app/src/main/AndroidManifest.xml
           python3 - <<'PY'

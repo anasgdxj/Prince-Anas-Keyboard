@@ -125,6 +125,22 @@ public final class BuildMarker {
         encoding="utf-8",
     )
 
+    # Compile checked-in native UI bridge sources into the same package-owned DEX.
+    ui_sources = Path(__file__).resolve().parent / "ui_src"
+    if ui_sources.is_dir():
+        copied_ui = 0
+        for source in sorted(ui_sources.rglob("*.java")):
+            relative = source.relative_to(ui_sources)
+            destination = main_dir / "java" / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+            copied_ui += 1
+        if copied_ui == 0:
+            raise SystemExit("ui_src exists but contains no Java UI bridge source")
+    else:
+        copied_ui = 0
+    print(f"NATIVE_UI_BRIDGE_SOURCE_FILES={copied_ui}")
+
     smali_count = sum(count_files(path, ".smali") for path in bytecode.glob("smali*"))
     unknown_count = count_files(apk / "unknown")
     report = (
