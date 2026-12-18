@@ -24,7 +24,7 @@ public final class SetupUi {
   LinearLayout body=linear(a,0x7f08006b,1); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,0,1f); bp.topMargin=dp(a,12); bp.bottomMargin=dp(a,10); root.addView(body,bp);
   ScrollView scroll=new ScrollView(a); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false); body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
   LinearLayout card=linear(a,0x7f080064,1); card.setGravity(Gravity.CENTER_HORIZONTAL); card.setPadding(dp(a,18),dp(a,16),dp(a,18),dp(a,18)); card.setBackground(round(SURFACE,dp(a,22))); scroll.addView(card,new ScrollView.LayoutParams(-1,-2));
-  ImageView logo=image(a,0x7f080049,0x7f0204ac,"شعار كيبورد البرنس أنس"); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(a,112),dp(a,112)); lp.bottomMargin=dp(a,12); card.addView(logo,lp);
+  ImageView logo=image(a,0x7f080049,0,"شعار كيبورد البرنس أنس"); logo.setImageBitmap(BrandMark.create()); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(a,112),dp(a,112)); lp.bottomMargin=dp(a,12); card.addView(logo,lp);
   TextView h=text(a,View.NO_ID,"خطوتان لتفعيل لوحة المفاتيح",19,FG,true); h.setGravity(Gravity.CENTER); card.addView(h,match());
   TextView hint=text(a,View.NO_ID,"فعّل الكيبورد من إعدادات النظام، ثم اختره للبدء بالكتابة.",13,MUTED,false); hint.setGravity(Gravity.CENTER); hint.setPadding(dp(a,4),dp(a,8),dp(a,4),dp(a,14)); card.addView(hint,match());
   card.addView(button(a,0x7f080035,"١. تفعيل لوحة المفاتيح"),buttonParams(a,12));
