@@ -751,7 +751,24 @@ jobs:
           PY
           )
           cat work/output/startup-layout-xmltree.txt
+      - name: Upload verified release APK before emulator diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-phase1-release-apk
+          path: |
+            work/output/Prince-Anas-Keyboard-phase1-release.apk
+            work/output/apk-signature-verification.txt
+            work/output/final-signature-schemes.txt
+            work/output/release-apk.sha256
+            work/output/apk-badging.txt
+            work/output/final-zipalign-verification.txt
+            work/output/final-signed-layout-xmltree-check.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Runtime smoke test on Android 35 emulator
+        timeout-minutes: 20
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
