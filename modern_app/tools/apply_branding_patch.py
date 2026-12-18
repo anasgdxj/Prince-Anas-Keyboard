@@ -18,6 +18,8 @@ TELEGRAM = "https://t.me/Lightforever0"
 OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1f5scv2m2kywg": INSTAGRAM,
     "https://instagram.com/pr_fh_1?igshid=OGQ2MjdiOTE=": INSTAGRAM,
+    "https://instagram.com/pr_fh_1?igshid=1nji9utqlm4nn": INSTAGRAM,
+    "https://youtube.com/@pr_fh_2": YOUTUBE,
     "https://t.me/Prince_fahd7": TELEGRAM,
     "https://www.youtube.com/channel/UCHrqkpR_5ICCwX1alAtapZA": YOUTUBE,
 }
@@ -210,6 +212,15 @@ def update_smali(project: Path, report: list[str]) -> None:
                     smali_escape("كيبورد البرنس فهودي V8"),
                     smali_escape("كيبورد البرنس أنس"),
                 )
+            if path.as_posix().endswith("/com/android/inputmethod/latin/BackupPro.smali"):
+                text = text.replace('"Prince Fahd V8"', '"Prince Anas Keyboard"')
+            if path.as_posix().endswith("/com/Prince/Fahd/HomeActivity$2.smali"):
+                text = text.replace('"Prince Fahd"', '"Prince Anas Keyboard"')
+            if path.as_posix().endswith("/com/BenFadelWa/aboutapp/MainActivity.smali"):
+                text = text.replace(
+                    smali_escape("\n        Prince Fahd "),
+                    smali_escape("\n        Prince Anas Keyboard "),
+                )
             if path.as_posix().endswith("/com/android/inputmethod/latin/SkinSelector.smali"):
                 text = text.replace(smali_escape("البرنس فهودي"), smali_escape("البرنس أنس"))
             if path.as_posix().endswith("/com/android/inputmethod/latin/DomainEditor.smali"):
@@ -234,6 +245,158 @@ def update_smali(project: Path, report: list[str]) -> None:
     report.append(f"Updated legacy social destinations, app-facing brand text and self-package actions in {changed_files} Smali files")
 
 
+def read_len8(data: bytes, pos: int) -> tuple[int, int]:
+    first = data[pos]
+    pos += 1
+    if first & 0x80:
+        return ((first & 0x7f) << 8) | data[pos], pos + 1
+    return first, pos
+
+
+def write_len8(value: int) -> bytes:
+    if value > 0x7fff:
+        raise ValueError("UTF-8 string length exceeds Android limit")
+    return bytes((0x80 | (value >> 8), value & 0xff)) if value > 127 else bytes((value,))
+
+
+def read_len16(data: bytes, pos: int) -> tuple[int, int]:
+    first = int.from_bytes(data[pos:pos + 2], "little")
+    pos += 2
+    if first & 0x8000:
+        second = int.from_bytes(data[pos:pos + 2], "little")
+        pos += 2
+        return ((first & 0x7fff) << 16) | second, pos
+    return first, pos
+
+
+def write_len16(value: int) -> bytes:
+    if value > 0x7fffffff:
+        raise ValueError("UTF-16 string length exceeds Android limit")
+    if value > 0x7fff:
+        return ((0x8000 | (value >> 16)).to_bytes(2, "little")
+                + (value & 0xffff).to_bytes(2, "little"))
+    return value.to_bytes(2, "little")
+
+
+def read_compiled_xml_string_pool(data: bytes) -> dict:
+    if len(data) < 8:
+        raise ValueError("Compiled XML header is truncated")
+    root_type, root_header, root_size = __import__("struct").unpack_from("<HHI", data, 0)
+    if root_type != 3 or root_header < 8 or root_size != len(data):
+        raise ValueError("Invalid compiled XML root chunk")
+    pool_start = root_header
+    typ, header_size, pool_size = __import__("struct").unpack_from("<HHI", data, pool_start)
+    if typ != 1 or header_size < 28 or pool_size < header_size or pool_start + pool_size > len(data):
+        raise ValueError("Invalid compiled XML string-pool chunk")
+    count, style_count, flags, strings_start, styles_start = __import__("struct").unpack_from(
+        "<IIIII", data, pool_start + 8
+    )
+    if strings_start < header_size + 4 * (count + style_count):
+        raise ValueError("Invalid compiled XML string offsets")
+    offsets = [
+        __import__("struct").unpack_from("<I", data, pool_start + header_size + 4 * index)[0]
+        for index in range(count)
+    ]
+    style_offsets = [
+        __import__("struct").unpack_from(
+            "<I", data, pool_start + header_size + 4 * (count + index)
+        )[0]
+        for index in range(style_count)
+    ]
+    chunk = data[pool_start:pool_start + pool_size]
+    strings = []
+    string_limit = styles_start if style_count and styles_start else pool_size
+    utf8 = bool(flags & 0x100)
+    for index, offset in enumerate(offsets):
+        pos = strings_start + offset
+        if pos < strings_start or pos >= string_limit:
+            raise ValueError(f"String-pool offset out of range at index {index}")
+        if utf8:
+            _, pos = read_len8(chunk, pos)
+            byte_length, pos = read_len8(chunk, pos)
+            raw = chunk[pos:pos + byte_length]
+            if len(raw) != byte_length or pos + byte_length >= string_limit or chunk[pos + byte_length] != 0:
+                raise ValueError(f"Malformed UTF-8 string-pool entry {index}")
+            value = raw.decode("utf-8")
+        else:
+            char_length, pos = read_len16(chunk, pos)
+            byte_length = char_length * 2
+            raw = chunk[pos:pos + byte_length]
+            if len(raw) != byte_length or pos + byte_length + 2 > string_limit:
+                raise ValueError(f"Malformed UTF-16 string-pool entry {index}")
+            if chunk[pos + byte_length:pos + byte_length + 2] != b"\0\0":
+                raise ValueError(f"Missing UTF-16 terminator at string-pool entry {index}")
+            value = raw.decode("utf-16le")
+        strings.append(value)
+    style_data = chunk[styles_start:] if style_count and styles_start else b""
+    return {
+        "root_header": data[:pool_start],
+        "rest": data[pool_start + pool_size:],
+        "pool_start": pool_start,
+        "pool_size": pool_size,
+        "header_size": header_size,
+        "count": count,
+        "style_count": style_count,
+        "flags": flags,
+        "style_offsets": style_offsets,
+        "strings": strings,
+        "style_data": style_data,
+        "utf8": utf8,
+    }
+
+
+def rewrite_compiled_xml_strings(data: bytes, transform) -> tuple[bytes | None, int]:
+    info = read_compiled_xml_string_pool(data)
+    rewritten = []
+    changed = 0
+    for value in info["strings"]:
+        new_value = transform(value)
+        if new_value != value:
+            changed += 1
+        rewritten.append(new_value)
+    if not changed:
+        return None, 0
+
+    import struct
+    string_data = bytearray()
+    string_offsets = []
+    for value in rewritten:
+        string_offsets.append(len(string_data))
+        if info["utf8"]:
+            raw = value.encode("utf-8")
+            utf16_length = len(value.encode("utf-16le")) // 2
+            string_data += write_len8(utf16_length) + write_len8(len(raw)) + raw + b"\0"
+        else:
+            raw = value.encode("utf-16le")
+            string_data += write_len16(len(raw) // 2) + raw + b"\0\0"
+
+    offset_blob = struct.pack(f"<{len(string_offsets)}I", *string_offsets) if string_offsets else b""
+    if info["style_offsets"]:
+        offset_blob += struct.pack(f"<{len(info['style_offsets'])}I", *info["style_offsets"])
+    strings_start = info["header_size"] + len(offset_blob)
+    string_data += b"\0" * ((-(strings_start + len(string_data))) % 4)
+    styles_start = strings_start + len(string_data) if info["style_count"] else 0
+    pool_size = (
+        styles_start + len(info["style_data"])
+        if info["style_count"]
+        else strings_start + len(string_data)
+    )
+    header = struct.pack(
+        "<HHIIIIII", 1, info["header_size"], pool_size, info["count"],
+        info["style_count"], info["flags"], strings_start, styles_start
+    )
+    new_pool = header + offset_blob + bytes(string_data) + info["style_data"]
+    if len(new_pool) != pool_size:
+        raise ValueError("Compiled XML string-pool rebuild size mismatch")
+    output = bytearray(info["root_header"] + new_pool + info["rest"])
+    struct.pack_into("<I", output, 4, len(output))
+    # Reparse the finished binary XML before it is allowed into the APK.
+    check = read_compiled_xml_string_pool(bytes(output))
+    if check["count"] != info["count"]:
+        raise ValueError("Compiled XML string count changed during rewrite")
+    return bytes(output), changed
+
+
 def update_unknown_text(project: Path, report: list[str]) -> None:
     unknown = project / "unknown"
     if not unknown.is_dir():
@@ -247,15 +410,68 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         except (UnicodeDecodeError, OSError):
             continue
         original = text
-        # Replace the supplied legacy Telegram and YouTube social accounts.
-        # Independent YouTube tutorial video URLs are not changed by these exact values.
-        text = text.replace("https://t.me/Prince_fahd7", TELEGRAM)
-        text = text.replace("https://youtube.com/@pr_fh_2", YOUTUBE)
+        for old, new in OLD_LINKS.items():
+            text = text.replace(old, new)
+        text = text.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
+        text = text.replace("البرنس فهودي", "البرنس أنس")
+        text = text.replace("Prince Fahd V8.0", "Prince Anas Keyboard")
+        text = text.replace("Prince Fahd V8", "Prince Anas Keyboard")
+        text = text.replace("Prince Fahd", "Prince Anas")
         if text != original:
             path.write_text(text, encoding="utf-8")
             changed += 1
     if changed:
-        report.append(f"Updated legacy Telegram URL in {changed} decoded unknown/text files")
+        report.append(f"Updated legacy brand/link text in {changed} decoded unknown/text files")
+
+
+def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
+    unknown = project / "unknown"
+    if not unknown.is_dir():
+        return
+
+    def transform(value: str) -> str:
+        for old, new in OLD_LINKS.items():
+            value = value.replace(old, new)
+        # These are display strings and promotional key labels inside compiled
+        # keyboard/layout XML. Resource names, IDs and key codes are untouched.
+        value = value.replace("Keyboard Prince Fahd V8.0", "Prince Anas Keyboard")
+        value = value.replace("KeyBoards Prince Fahd", "Keyboards Prince Anas")
+        value = value.replace("Keyboards Prince Fahd", "Keyboards Prince Anas")
+        value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
+        value = value.replace("Prince Fahd", "Prince Anas")
+        value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
+        value = value.replace("البرنس فهودي", "البرنس أنس")
+        value = value.replace("فهودي", "أنس")
+        value = value.replace("فـهـهـودي", "أنـس")
+        return value
+
+    changed_files = changed_strings = skipped = 0
+    for path in unknown.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if data[:4] != bytes.fromhex("03000800"):
+            continue
+        try:
+            rewritten, count = rewrite_compiled_xml_strings(data, transform)
+        except (ValueError, UnicodeDecodeError, IndexError, OverflowError):
+            # Two legacy keyboard XML blobs contain malformed/oversized pool
+            # entries. Do not guess their offsets or rewrite them unsafely.
+            skipped += 1
+            continue
+        if rewritten is not None:
+            path.write_bytes(rewritten)
+            changed_files += 1
+            changed_strings += count
+    if changed_files:
+        report.append(
+            f"Updated {changed_strings} brand/social strings in {changed_files} compiled XML resources"
+        )
+    if skipped:
+        report.append(f"Skipped {skipped} malformed compiled XML files without modifying their bytes")
 
 
 def validate(project: Path, report: list[str]) -> None:
@@ -314,6 +530,7 @@ def main() -> int:
     update_resources(project, report)
     update_smali(project, report)
     update_unknown_text(project, report)
+    update_unknown_binary_xml(project, report)
     validate(project, report)
 
     output = project / "PRINCE_ANAS_PATCH_REPORT.txt"
