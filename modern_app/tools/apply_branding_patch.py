@@ -31,6 +31,17 @@ OLD_LINKS = {
     "https://youtu.be/lwTh5QnTKTA": "",
     "https://youtu.be/zmF2huAM5dE": "",
     "https://www.youtube.com/channel/UCHrqkpR_5ICCwX1alAtapZA": YOUTUBE,
+    "https://www.princefahd.com/": YOUTUBE,
+}
+
+# Old social destinations were AES-encrypted in the home contact dialog.
+# Replace the ciphertext while retaining the original AES key and click flow.
+ENCRYPTED_SOCIAL_REPLACEMENTS = {
+    "HomeActivity$5$1.smali": (r"dljOZdzsA9CLAp36cAbpQ5VcM2bQlFuj9Zxu+do6XLUnu5chhlKGhRvWtFhROGniSy//iCIsR17G\\nblQhW8FY5Q==\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
+    "HomeActivity$5$2.smali": (r"CRtJ022lWHx7Jk3CwVPTLyWXgb80LxNwol7MuDXyND4=\\n", r"SXFbOXS/hV+EfaTeJlT1wjbBXXjbPEpjchDxvTgzOoQ=\\n"),
+    "HomeActivity$5$3.smali": (r"lowrQ+Vz/WomsdmnhA8Qa5fGmFKpaDpU8U2m4KhNS6y/Z/glxwQCnQhGFeDgxGhnTG5QJ+O8KL82\\nlkXH7tw0mQ==\\n", r"nZkwJFMDfQh5ZzoNmH1WTLb+bvdhMH2SX9/k0h8ciCNFZM6uZl9xwxdSUAUEHihf\\nnhCQDzHEGXPstlOlVwmA6g==\\n"),
+    "HomeActivity$5$4.smali": (r"572AxXqrtSkbgNWgxDWjnVFdYJ+oRk+vsGjp7rPi3GE=\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
+    "HomeActivity$5$5.smali": (r"OlT9wfopfPc58DaSbLRG5J3td5mtnlxPhD61Edaid44=\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
 }
 
 
@@ -222,6 +233,18 @@ def update_resources(project: Path, report: list[str]) -> None:
                 report.append(f"Updated approved brand/link details in {strings.relative_to(project)}:{key}")
 
 
+def apply_encrypted_social_replacement(path: Path, text: str) -> str:
+    pair = ENCRYPTED_SOCIAL_REPLACEMENTS.get(path.name)
+    if pair is None:
+        return text
+    old_cipher, new_cipher = pair
+    if old_cipher in text:
+        return text.replace(old_cipher, new_cipher, 1)
+    if new_cipher in text:
+        return text
+    raise RuntimeError(f"Expected old or migrated encrypted social URL in {path}")
+
+
 def update_smali(project: Path, report: list[str]) -> None:
     roots = sorted(path for path in project.glob("smali*") if path.is_dir())
     changed_files = 0
@@ -290,8 +313,33 @@ def update_smali(project: Path, report: list[str]) -> None:
             # Replace the AES-encrypted legacy setup video with the approved channel URL.
             if path.as_posix().endswith("/com/Prince/Fahd/SwitchLangActivity$3.smali"):
                 text = text.replace("hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
-                if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in text:
+                if "hyR7Or2yoOD6M39nv//WUlW7" in text:
                     raise RuntimeError("Old encrypted setup video destination remains")
+
+            text = apply_encrypted_social_replacement(path, text)
+
+            if path.name == "HomeActivity$5.smali":
+                old_row = """    move-object/from16 v18, v2
+
+    check-cast v18, Landroid/widget/TextView;
+
+    .line 399
+"""
+                hidden_row = """    move-object/from16 v18, v2
+
+    check-cast v18, Landroid/widget/TextView;
+
+    # No approved website URL was supplied; hide the obsolete Blogger row.
+    const/16 v2, 0x8
+
+    invoke-virtual {v18, v2}, Landroid/view/View;->setVisibility(I)V
+
+    .line 399
+"""
+                if hidden_row not in text:
+                    if text.count(old_row) != 1:
+                        raise RuntimeError("Could not safely hide the obsolete Blogger contact row")
+                    text = text.replace(old_row, hidden_row, 1)
 
             if text != original:
                 changed_files += 1
@@ -566,6 +614,7 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         value = value.replace("pr_fh_1", "anasgdxj")
         value = value.replace("Prince_fahd7", "Lightforever0")
         value = value.replace("@Prince_fahd7", "@Lightforever0")
+        value = value.replace("مدونتي على بلوجر (موقعي)", "قناتي الرسمية")
         value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
         value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
         return value
@@ -728,6 +777,19 @@ def validate(project: Path, report: list[str]) -> None:
         raise RuntimeError("Legacy personal links/handles remain in unknown resources: " + ", ".join(residual_legacy_links[:20]))
     if residual_brand_files:
         raise RuntimeError("Legacy Arabic brand remains in unknown resources: " + ", ".join(residual_brand_files[:20]))
+
+    for filename, (old_cipher, new_cipher) in ENCRYPTED_SOCIAL_REPLACEMENTS.items():
+        target = project / "smali" / "com" / "Prince" / "Fahd" / filename
+        if not target.is_file():
+            raise RuntimeError(f"Encrypted social handler missing: {filename}")
+        data = target.read_text(encoding="utf-8")
+        if old_cipher in data or new_cipher not in data:
+            raise RuntimeError(f"Encrypted legacy social URL was not migrated in {filename}")
+    contact_dialog = project / "smali" / "com" / "Prince" / "Fahd" / "HomeActivity$5.smali"
+    contact_dialog_text = contact_dialog.read_text(encoding="utf-8")
+    if "setVisibility(I)V" not in contact_dialog_text or "No approved website URL" not in contact_dialog_text:
+        raise RuntimeError("Obsolete Blogger row is not safely hidden")
+    report.append("Migrated five encrypted contact-dialog destinations to approved accounts and hid the obsolete Blogger row")
 
     # No previous owner identity or personal destination may remain in app-facing
     # resources, executable Smali, or decoded binary XML string pools.
