@@ -60,3 +60,8 @@ The final static APK audit shows `assets/.fontFile` is approximately 27.3 MB unc
 ## Screen redesign preparation
 
 The CI workflow exports a prince-anas-ui-reference artifact from the decoded and patched reconstruction. It includes all 205 layouts, view IDs/listeners, supporting values resources, referenced graphics and the owning screen/service Smali. Use this export as the source of truth before replacing any layout. The export does not modify the product APK.
+
+
+## Reference exporter implementation
+
+The 205 layouts are exported as compiled binary XML, with readable tree dumps produced by AAPT2 against the final signed APK. Preference resource XML and associated screen/service Smali are included for source review. The export is diagnostic only.

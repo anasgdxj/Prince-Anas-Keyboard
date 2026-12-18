@@ -413,15 +413,6 @@ jobs:
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Export UI and behavior reference (read-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 modern_app/tools/export_ui_reference.py \
-            --project work/output/apktool-full \
-            --output work/output/ui-reference
-          test -s work/output/ui-reference/INDEX.md
-          test -s work/output/ui-reference/ui_reference.json
 
       - name: Build matching LatinIME native library for device ABIs and remove obsolete clone hooks
         shell: bash
@@ -730,6 +721,14 @@ jobs:
             echo "OK ${resource_file}" >> work/output/final-signed-layout-xmltree-check.txt
           done < <(python3 -c 'import json; print("\n".join(json.load(open("work/output/resource-tree-restore-report.json"))["layout_paths"]))')
           echo "FINAL_SIGNED_AAPT2_LAYOUTS_OK=$(grep -c '^OK ' work/output/final-signed-layout-xmltree-check.txt)"
+          python3 modern_app/tools/export_ui_reference.py \
+            --project work/output/apktool-full \
+            --apk "${FINAL_APK}" \
+            --restore-report work/output/resource-tree-restore-report.json \
+            --aapt2 "${AAPT2}" \
+            --output work/output/ui-reference
+          test -s work/output/ui-reference/INDEX.md
+          test -s work/output/ui-reference/ui_reference.json
       - name: Capture runtime startup layout diagnostics
         shell: bash
         run: |

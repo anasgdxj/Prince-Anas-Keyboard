@@ -45,3 +45,8 @@ The final DEX scan also found generated resource-class descriptors under `com/pr
 Each successful CI build now exports a read-only prince-anas-ui-reference artifact containing all 205 decoded layout XML files, relevant values/preferences, referenced graphics and launcher icon variants, plus selected Smali for launcher, setup, home, theme, settings, About and IME components. The JSON index records view IDs, click listeners, included layouts, resource IDs and conservative layout references.
 
 The reference export is diagnostic only and is not packaged into the APK. It is the basis for the next screen-by-screen redesign while preserving existing IDs and callbacks.
+
+
+## Source export correction
+
+The original APK stores its 205 layouts as compiled binary XML under APKTool's unknown resource tree, not as decoded XML under res/layout. The reference exporter now reads the resource restoration manifest, retains compiled layout payloads, and generates readable AAPT2 XML-tree dumps from the final signed APK's normalized resource paths.
