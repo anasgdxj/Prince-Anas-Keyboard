@@ -24,6 +24,11 @@ OLD_LINKS = {
     "https://youtube.com/@pr_fh_2": YOUTUBE,
     "https://t.me/Prince_fahd7": TELEGRAM,
     "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL": "",
+    "https://www.princefahd.com/2022/12/blog-post.html?m=1": "",
+    "https://www.princefahd.com/?m=1": "",
+    "https://youtu.be/GMnAI-9REqs": "",
+    "https://youtu.be/lwTh5QnTKTA": "",
+    "https://youtu.be/zmF2huAM5dE": "",
     "https://www.youtube.com/channel/UCHrqkpR_5ICCwX1alAtapZA": YOUTUBE,
 }
 
@@ -549,6 +554,8 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         value = value.replace("فهودي", "أنس")
         value = value.replace("فـهـهـودي", "أنـس")
         value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
+        value = value.replace("@Prince_fahd7", "")
+        value = value.replace("@pr_fh_1", "")
         value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
         value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
         return value
@@ -572,6 +579,9 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
             known_malformed_hashes = {
                 "e0adbad7a17c18c5a96226f919cded7b99bcb4abcb56a9dc68656933e2df57f7",
                 "a7a71796d89a4659544ccb2d3593528b573d378e6c99a477ceb0aa7dad180a0c",
+                "ce9fafeb01bda57f85282852828e22a5eb0c718e0d4f54ab2f0b1463ce22aa22",
+                "d727afce9615cd3c0ec514457b750ba738b916fd6bb32fa7a462bcd0a0e02bef",
+                "ffa2760f266e6c60898f8bb05e14551206597879f5a406a84be9c8a08a2330ce",
             }
             digest = hashlib.sha256(data).hexdigest()
             if digest in known_malformed_hashes:
@@ -586,8 +596,26 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
                         raise RuntimeError("Fallback brand replacement must preserve byte length")
                     local_changes += patched.count(old_token)
                     patched = patched.replace(old_token, new_token)
+                # Opaque legacy XML payload: blank exact old links/handles while
+                # preserving byte offsets, resource IDs, and chunk lengths.
+                legacy_tokens = (
+                    "https://www.princefahd.com/2022/12/blog-post.html?m=1",
+                    "https://www.princefahd.com/?m=1",
+                    "https://instagram.com/pr_fh_1?igshid=OGQ2MjdiOTE=",
+                    "https://t.me/Prince_fahd7",
+                    "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL",
+                    "https://youtu.be/zmF2huAM5dE",
+                    "@Prince_fahd7",
+                    "@pr_fh_1",
+                )
+                for token in legacy_tokens:
+                    old_token = token.encode("utf-8")
+                    count = patched.count(old_token)
+                    if count:
+                        patched = patched.replace(old_token, b" " * len(old_token))
+                        local_changes += count
                 if local_changes == 0:
-                    raise RuntimeError(f"Known malformed XML has no expected old brand token: {path}")
+                    raise RuntimeError(f"Known malformed XML has no expected old brand/link token: {path}")
                 path.write_bytes(patched)
                 changed_files += 1
                 changed_strings += local_changes
@@ -637,7 +665,19 @@ def validate(project: Path, report: list[str]) -> None:
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
+    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـודי".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
+    legacy_link_tokens = tuple(token.encode("utf-8") for token in (
+        "https://www.princefahd.com/2022/12/blog-post.html?m=1",
+        "https://www.princefahd.com/?m=1",
+        "https://instagram.com/pr_fh_1?igshid=OGQ2MjdiOTE=",
+        "https://t.me/Prince_fahd7",
+        "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL",
+        "https://youtu.be/GMnAI-9REqs",
+        "https://youtu.be/lwTh5QnTKTA",
+        "https://youtu.be/zmF2huAM5dE",
+        "@Prince_fahd7",
+        "@pr_fh_1",
+    ))
     unknown = project / "unknown"
     residual_brand_files = []
     for path in unknown.rglob("*") if unknown.exists() else []:
@@ -649,6 +689,18 @@ def validate(project: Path, report: list[str]) -> None:
             continue
         if any(token in data for token in old_brand_tokens):
             residual_brand_files.append(str(path.relative_to(project)))
+    residual_legacy_links = []
+    for path in unknown.rglob("*") if unknown.exists() else []:
+        if not path.is_file():
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if any(token in data for token in legacy_link_tokens):
+            residual_legacy_links.append(str(path.relative_to(project)))
+    if residual_legacy_links:
+        raise RuntimeError("Legacy personal links/handles remain in unknown resources: " + ", ".join(residual_legacy_links[:20]))
     if residual_brand_files:
         raise RuntimeError("Legacy Arabic brand remains in unknown resources: " + ", ".join(residual_brand_files[:20]))
 
