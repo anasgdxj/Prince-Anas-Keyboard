@@ -76,3 +76,19 @@ The exact primary-layout view IDs have now been recorded in UI_FUNCTION_MAP.md, 
 ## Encrypted setup help destination
 
 The setup help button originally decrypted to a previous-owner YouTube video URL. The branding patch now replaces its AES-256-ECB ciphertext with the approved Prince Anas YouTube channel URL while preserving the original key derivation and click-handler flow. The patch validator rejects the old ciphertext.
+
+
+## Encrypted contact actions audit — 2026-12-18
+
+The home contact dialog contained five encrypted destinations. The build patch now re-encrypts the three previous-owner social destinations with the already-approved account URLs, preserving the original AES key derivation and click handlers:
+
+- YouTube channel actions → the approved `@anasgdxj` channel.
+- Telegram → `Lightforever0`.
+- Instagram → `anasgdxj`.
+- The previous Blogger website action had no replacement domain approved. Its row is hidden, and its dormant ciphertext is changed to the approved YouTube channel so the old domain is not retained in that handler.
+
+The launcher icon is a separate asset from the keyboard's internal logo. The build continues generating the five density-specific `mipmap/ic_launcher.png` files and now validates the manifest icon reference, MAIN/LAUNCHER entry point, PNG signatures and dimensions. Do not remove or rename these launcher assets.
+
+## Legacy service endpoints — intentionally not replaced with social links
+
+The old `princefahdapp.com` and SheetDB URLs are API dependencies, not profile links. They return data or accept app requests. Replacing them with Instagram/YouTube/Telegram would break the app's catalogue, theme download, rating, comments or home data. Their exact inventory and migration requirements are recorded in `LEGACY_BACKEND_MIGRATION.md`. They remain pending until a new API host and compatible response contract are supplied and tested.
