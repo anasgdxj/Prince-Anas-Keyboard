@@ -155,6 +155,11 @@ def main() -> None:
             # after this archive is assembled and before signing.
             if info.filename == "resources.arsc":
                 info.compress_type = zipfile.ZIP_STORED
+            # Android's resource XML parser opens compiled XML as a seekable
+            # asset. Keep every res/**/*.xml entry uncompressed so
+            # AssetManager.openXmlBlockAsset can open it on-device.
+            elif info.filename.startswith("res/") and info.filename.endswith(".xml"):
+                info.compress_type = zipfile.ZIP_STORED
             # Native libraries must remain uncompressed so zipalign can place
             # their data at 16-KB boundaries in the final signed APK.
             elif info.filename.endswith(".so"):
