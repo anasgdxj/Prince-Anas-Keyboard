@@ -169,6 +169,8 @@ def update_resources(project: Path, report: list[str]) -> None:
         # Normalize all user-facing identity strings, including legal/about pages.
         # The previous publisher identity is not retained in the rebranded app.
         resource_text = strings.read_text(encoding="utf-8")
+        for old, new in OLD_LINKS.items():
+            resource_text = resource_text.replace(old, new)
         for old, new in (
             ("كيبورد البرنس فهودي V8", AR_NAME),
             ("كيبورد البرنس فهودي", AR_NAME),
