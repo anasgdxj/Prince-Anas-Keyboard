@@ -165,6 +165,22 @@ def update_resources(project: Path, report: list[str]) -> None:
         strings = folder / "strings.xml"
         if not strings.exists():
             continue
+        # Normalize every user-facing resource string, not only a short allowlist
+        # of resource IDs. Preserve legal publisher attributions such as the
+        # original privacy-policy authorship wording.
+        resource_text = strings.read_text(encoding="utf-8")
+        for old, new in (
+            ("كيبورد البرنس فهودي V8", AR_NAME),
+            ("كيبورد البرنس فهودي", AR_NAME),
+            ("البرنس فهودي", "البرنس أنس"),
+            ("ثيم فهودي الاضافي", "ثيم أنس الإضافي"),
+            ("فـهـهـودي", "أنس"),
+            ("Prince Fahd V8.0", EN_NAME),
+            ("Prince Fahd V8", EN_NAME),
+            ("Prince Fahd keyboard V8", EN_NAME),
+        ):
+            resource_text = resource_text.replace(old, new)
+        strings.write_text(resource_text, encoding="utf-8")
         is_arabic = folder.name in {"values-ar", "values-wl"}
         if replace_string_entry(strings, "english_ime_name", lambda _: AR_NAME if is_arabic else EN_NAME):
             report.append(f"Updated english_ime_name: {strings.relative_to(project)}")
@@ -205,6 +221,21 @@ def update_smali(project: Path, report: list[str]) -> None:
             original = text
             for old, new in OLD_LINKS.items():
                 text = text.replace(old, new)
+
+            # Sweep all app-facing legacy labels across every Smali class.
+            # Deliberately do not replace bare "Prince Fahd" in legal text:
+            # that phrase is part of the inherited privacy/terms attribution.
+            for old, new in (
+                ("كيبورد البرنس فهودي V8", AR_NAME),
+                ("كيبورد البرنس فهودي", AR_NAME),
+                ("البرنس فهودي", "البرنس أنس"),
+                ("ثيم فهودي الاضافي", "ثيم أنس الإضافي"),
+                ("فـهـهـودي", "أنس"),
+                ("Prince Fahd V8.0", EN_NAME),
+                ("Prince Fahd V8", EN_NAME),
+                ("Prince Fahd keyboard V8", EN_NAME),
+            ):
+                text = text.replace(smali_escape(old), smali_escape(new))
 
             if path.as_posix().endswith("/com/Prince/Fahd/HomeActivity.smali"):
                 # Release notes and visible brand references only; privacy/terms
@@ -605,6 +636,20 @@ def validate(project: Path, report: list[str]) -> None:
             residual_brand_files.append(str(path.relative_to(project)))
     if residual_brand_files:
         raise RuntimeError("Legacy Arabic brand remains in unknown resources: " + ", ".join(residual_brand_files[:20]))
+
+    # No old Arabic owner-name variants may remain in user-facing resources or
+    # executable Smali after the sweep. Existing storage folder names and legal
+    # publisher attributions are intentionally handled separately.
+    residual_smali = []
+    for root in (project / "smali", project / "smali_classes2"):
+        if not root.exists():
+            continue
+        for path in root.rglob("*.smali"):
+            data = path.read_bytes()
+            if any(token in data for token in old_brand_tokens):
+                residual_smali.append(str(path.relative_to(project)))
+    if residual_smali:
+        raise RuntimeError("Legacy Arabic brand remains in Smali: " + ", ".join(residual_smali[:20]))
 
     values_root = project / "res"
     for strings_file in values_root.glob("values*/strings.xml"):
