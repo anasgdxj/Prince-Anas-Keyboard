@@ -50,3 +50,8 @@ The build pipeline checks resource restoration, compiled layout XML, DEX presenc
 4. Arrange a real-device test for enabling the keyboard, typing, suggestions, settings and theme persistence before calling the release fully verified.
 
 No full interface redesign is claimed at this stage.
+
+
+## Size-sensitive asset retained for compatibility
+
+The final static APK audit shows `assets/.fontFile` is approximately 27.3 MB uncompressed (about 26.7 MB in the APK). It is loaded by the embedded `DefaultFontProvider` and installed as an app-wide typeface hook. It may affect emoji/font appearance and is not treated as a dead asset. It remains in the package until the hook's feature requirements can be migrated and a safe replacement is validated. Removing it blindly would risk changing text and emoji rendering; the current APK therefore remains about 44.3 MB and does not meet the desired sub-20-MB size target.

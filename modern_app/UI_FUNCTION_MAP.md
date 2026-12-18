@@ -32,3 +32,8 @@ Do not rename legacy class descriptors or resource IDs as a cosmetic cleanup. DE
 ## Verification status
 
 Static repository/build checks can confirm that the manifest contract, DEX classes, resources, layout XML, signatures and known old external strings are present/absent as expected. They cannot prove that typing, suggestions, a tap path or a theme change works on a physical phone. Those behaviors remain unverified until a real-device test is performed.
+
+
+## Additional internal legacy identifiers found in the final APK
+
+The final DEX scan also found generated resource-class descriptors under `com/prince_fahd08` and the old private storage suffix `.fahd`. These are not display strings or external destinations. They are kept untouched because resource references and saved-theme/file paths may depend on them. A future namespace migration must trace all class, field, manifest and stored-data references before renaming them.
