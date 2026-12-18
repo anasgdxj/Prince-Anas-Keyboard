@@ -38,6 +38,7 @@
 #else // USE_MMAP_FOR_DICTIONARY
 #include <stdlib.h>
 #endif // USE_MMAP_FOR_DICTIONARY
+#include <unistd.h>
 
 namespace latinime {
 
