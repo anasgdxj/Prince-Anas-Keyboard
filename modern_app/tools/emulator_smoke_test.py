@@ -78,23 +78,24 @@ except subprocess.TimeoutExpired:
     screen_data = b""
 (OUT / "runtime-screen.png").write_bytes(screen_data)
 
-# Exercise the main in-app screen too; this catches missing HomeActivity
-# layouts/resources that the first-run setup screen cannot reveal.
-for permission in (
-    "android.permission.READ_EXTERNAL_STORAGE",
-    "android.permission.WRITE_EXTERNAL_STORAGE",
-    "android.permission.READ_MEDIA_IMAGES",
-    "android.permission.READ_MEDIA_VIDEO",
-    "android.permission.READ_MEDIA_AUDIO",
-):
-    adb("shell", "pm", "grant", PKG, permission, check=False, timeout=10)
+# Reach HomeActivity through the app's real first-run flow. It is intentionally
+# not exported, so launching it directly with adb am start is an invalid test.
+# Dismiss the emulator's occasional System UI ANR dialog ("Wait") if present,
+# then tick the app's own "do not show this page again" checkbox. This stores
+# click=1; relaunching the launcher must then route SwitchLangActivity to Home.
+size = adb("shell", "wm", "size", check=False).strip()
+match = __import__("re").search(r"(\\d+)x(\\d+)", size)
+width, height = (int(match.group(1)), int(match.group(2))) if match else (320, 640)
+adb("shell", "input", "tap", str(width // 2), str(int(height * 0.57)), check=False)
+time.sleep(4)
+adb("shell", "input", "tap", str(int(width * 0.5)), str(int(height * 0.86)), check=False)
+time.sleep(3)
+setup_after_checkbox = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
+save("setup-after-checkbox-state.txt", setup_after_checkbox)
 adb("shell", "am", "force-stop", PKG, check=False, timeout=10)
-home_start_result = adb(
-    "shell", "am", "start", "-n",
-    PKG + "/com.Prince.Fahd.HomeActivity",
-    check=False, timeout=20
-)
-time.sleep(8)
+launch_result = adb("shell", "monkey", "-p", PKG, "1", check=False, timeout=30)
+save("home-activity-launch.txt", launch_result)
+time.sleep(15)
 home_activity_state = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
 save("home-activity-state.txt", home_activity_state)
 home_resumed = [
@@ -114,7 +115,6 @@ home_screen_ok = (
     len(home_screen_data) > 10000
     and home_screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 )
-save("home-activity-launch.txt", home_start_result)
 
 pids = adb("shell", "pidof", PKG, check=False).split()
 proc_logs = "\n".join(adb("logcat", "-d", "-v", "threadtime", "--pid=" + p,
@@ -139,6 +139,7 @@ print("SETUP_SCREEN_WIDGETS=" + ("PASS" if ui_ok else "FAIL"))
 print("INPUT_METHOD_REGISTERED=" + ("PASS" if ime_registered else "FAIL"))
 print("INPUT_METHOD_CAN_BE_ENABLED_AND_SELECTED=" + ("PASS" if ime_active else "FAIL"))
 print("HOME_ACTIVITY_RESUMED=" + ("PASS" if home_ok else "FAIL"))
+print("HOME_LAUNCHED_THROUGH_FIRST_RUN_FLOW=" + ("PASS" if home_ok else "FAIL"))
 print("HOME_SCREEN_CAPTURED=" + ("PASS" if home_screen_ok else "FAIL"))
 print("APP_PROCESS_ALIVE=" + ("PASS" if process_ok else "FAIL"))
 print("APP_FATAL_EXCEPTION=" + ("YES" if bad else "NO"))
