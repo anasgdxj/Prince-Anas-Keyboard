@@ -432,14 +432,20 @@ def replace_legacy_logo(project: Path, report: list[str]) -> None:
             old_matches.append(path)
         elif digest == ANAS_LOGO_SHA256:
             new_matches.append(path)
-    if len(old_matches) == 1:
-        old_matches[0].write_bytes(replacement)
-        report.append(f"Replaced original Fahd keyboard logo with Prince Anas logo: {old_matches[0].relative_to(project)}")
-    elif len(old_matches) == 0 and len(new_matches) == 1:
-        report.append(f"Prince Anas keyboard logo already present: {new_matches[0].relative_to(project)}")
+    if old_matches:
+        for path in old_matches:
+            path.write_bytes(replacement)
+        report.append(
+            f"Replaced all {len(old_matches)} duplicate original keyboard logo assets "
+            f"with the Prince Anas logo"
+        )
+    elif len(new_matches) >= 3:
+        report.append(
+            f"All {len(new_matches)} duplicate Prince Anas keyboard logo assets are already present"
+        )
     else:
         raise RuntimeError(
-            f"Expected exactly one original keyboard logo or one replacement logo; "
+            f"Expected the three duplicate keyboard logo assets or their replacements; "
             f"found old={len(old_matches)}, new={len(new_matches)}"
         )
 
@@ -606,12 +612,16 @@ def validate(project: Path, report: list[str]) -> None:
         if any(token.decode("utf-8") in value_text for token in old_brand_tokens):
             raise RuntimeError(f"Legacy Arabic brand remains in {strings_file.relative_to(project)}")
 
-    image_hashes = set()
+    image_hashes = []
     for path in unknown.rglob("*") if unknown.exists() else []:
         if path.is_file() and path.stat().st_size in (3480, 2500):
-            image_hashes.add(hashlib.sha256(path.read_bytes()).hexdigest())
-    if LEGACY_LOGO_SHA256 in image_hashes or ANAS_LOGO_SHA256 not in image_hashes:
-        raise RuntimeError("Legacy logo removal or Prince Anas logo installation validation failed")
+            image_hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
+    if LEGACY_LOGO_SHA256 in image_hashes or image_hashes.count(ANAS_LOGO_SHA256) < 3:
+        raise RuntimeError(
+            "All three legacy logo copies must be replaced by Prince Anas logo assets; "
+            f"found old={image_hashes.count(LEGACY_LOGO_SHA256)}, "
+            f"new={image_hashes.count(ANAS_LOGO_SHA256)}"
+        )
 
     for required in (
         "android.permission.BIND_INPUT_METHOD",
