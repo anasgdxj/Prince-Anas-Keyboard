@@ -750,12 +750,14 @@ jobs:
           PY
           )
           cat work/output/startup-layout-xmltree.txt
-      - name: Runtime smoke test on Android 36 emulator
+      - name: Runtime smoke test on Android 35 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
           disable-animations: true
           script: |
             set -euo pipefail
