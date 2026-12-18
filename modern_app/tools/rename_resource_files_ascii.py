@@ -50,12 +50,12 @@ def rewrite_pool(arsc, pool, mapping):
         else:
             raw = old_raw
         chars = len(value.encode("utf-16le", "surrogatepass")) // 2
-        data += write_len8(chars) + write_len8(len(raw)) + raw + b"\\0"
+        data += write_len8(chars) + write_len8(len(raw)) + raw + b"\0"
     if written != set(mapping.values()): raise ValueError("Not all filename strings were rewritten")
     offset_values = offsets + pool["style_offsets"]
     offset_blob = struct.pack(f"<{len(offset_values)}I", *offset_values) if offset_values else b""
     strings_at = pool["header"] + len(offset_blob)
-    data += b"\\0" * ((-(strings_at + len(data))) % 4)
+    data += b"\0" * ((-(strings_at + len(data))) % 4)
     styles_at = strings_at + len(data) if pool["styles"] else 0
     size = styles_at + len(pool["style_data"]) if pool["styles"] else strings_at + len(data)
     header = struct.pack("<HHIIIIII", 1, pool["header"], size, pool["count"],
@@ -128,9 +128,9 @@ def main():
     report["layout_paths"] = [x["path"] for x in resources if x["type"] == "layout"]
     report["ascii_resource_filenames"] = len(mapping)
     report["unmapped_resource_filenames"] = missing
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     map_path = args.map or args.report.with_name("resource-filename-map.json")
-    map_path.write_text(json.dumps(mapping, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    map_path.write_text(json.dumps(mapping, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"RESOURCE_FILENAMES_RENAMED={len(mapping)}")
     print(f"RESOURCE_FILENAMES_LEFT_UNCHANGED={len(missing)}")
     print(f"UPDATED_LAYOUT_PATHS={len(report['layout_paths'])}")
