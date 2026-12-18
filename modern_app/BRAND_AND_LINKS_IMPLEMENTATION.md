@@ -1,53 +1,52 @@
-# Prince Anas Keyboard — reconstruction and branding plan
+# Prince Anas Keyboard — identity and behavior preservation
 
-## Target identity
+## Approved application identity
 
-- Arabic display name: **كيبورد البرنس أنس**
-- English display name: **Prince Anas Keyboard**
-- New Android application ID: `com.anasgdxj.princekeyboard`
-- Signing: generate a new signing key for the new application. The old key is unavailable; this application is a separate installation, not an in-place update.
+- Arabic: **كيبورد البرنس أنس**
+- English: **Prince Anas Keyboard**
+- Android application ID: `com.anasgdxj.princekeyboard`
+- Existing signing key: persistent release key configured in GitHub Actions secrets.
 
-The old application ID `com.prince_fahd08np` is historical reference only. Do not preserve it as the new application ID.
+The original signing key was unavailable, so this package is a separately signed application identity. Keep the current application ID and signing key stable for subsequent updates.
 
-## Social destinations
+## Approved social destinations
 
 - Instagram: https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg==
 - YouTube: https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ
 - Telegram: https://t.me/Lightforever0
 
-## Existing UI decision
+The existing social actions are updated in place. Do not add duplicate social buttons.
 
-The old About activity already has three separate social click handlers:
-- `imageview6`: Instagram
-- `imageview7`: Telegram
-- `imageview8`: YouTube
+## Previous identity and external links
 
-Reuse these three positions in the reconstructed About screen. Do not add duplicate buttons.
+The branding patch replaces the known previous-owner display labels and approved social destinations in decoded resources, Smali and compiled-XML string pools. Known old Facebook, website and promotional-video URLs are removed rather than sent to an unapproved destination.
 
-## Functionality evidenced by JADX
+Internal class/package paths such as `com/Prince/Fahd` remain in DEX because app components and cross-references depend on those descriptors. They are internal implementation identifiers, not display names. Do not rename these paths without a complete DEX reference migration.
 
-The IME is not a simple text-entry shell. The decompiled `DictionaryEditor` class extends `InputMethodService` and implements the keyboard action listener, voice-input listener and shared-preference listener. Related source classes include:
-- `LatinKeyboard`, `LatinKeyboardView`, `LatinKeyboardBaseView`
-- `CandidateView`, `Suggest`, `WordComposer`, dictionary classes and correction helpers
-- `VoiceInput` and voice recognition integration
-- `DomainEditor`, `SkinSelector`, `BackupPro`, `HomeActivity` and the About activity
+The patch also replaces app-facing previous publisher wording with **ANAS GDXJ**. This is a display-text change, not a legal determination of authorship or ownership.
 
-Confirmed preference keys include language selection, auto-capitalization, autocorrect, suggestions, double-space period, auto-space, keyboard sound/volume, vibration, key popup, gesture sensitivity, portrait/landscape layouts, custom keyboard and suggestion colors, themes/skins and cursor behavior.
+## Preserved implementation contract
 
-These are source-level observations, not yet a claim that every feature has been reconstructed or tested.
+- Launcher entry: `com.android.inputmethod.latin.BackupPro`
+- Intro flow: `com.Prince.Fahd.MainActivity` → `com.Prince.Fahd.SwitchLangActivity` → `com.Prince.Fahd.HomeActivity`
+- Input method service: `com.android.inputmethod.latin.DictionaryEditor`
+- Settings: `com.android.inputmethod.latin.DomainEditor`
+- Skin/theme selection: `com.android.inputmethod.latin.SkinSelector`
+- Existing resource IDs and legacy DEX remain authoritative while the interface is being redesigned.
 
-## Implementation order
+See `UI_FUNCTION_MAP.md` for the screen, activity, layout and service relationship.
 
-1. Finish normalizing and decoding the APK manifest/resources.
-2. Use JADX output as behavioral evidence; it is not a drop-in buildable project because the decompiler reports errors.
-3. Establish a clean Android Gradle project under `modern_app/` with the new application ID.
-4. Reconstruct the real IME service and its input, key rendering, language switching, suggestions and preferences.
-5. Reconstruct supporting About/settings/theme screens based on the extracted resources and source.
-6. Update the old-brand display strings and the three social destinations without duplicating UI.
-7. Audit other confirmed YouTube/Telegram entry points. Leave Facebook and old website targets unchanged until replacement URLs are provided.
-8. Keep privacy, terms and creator/publisher attributions unchanged unless the rights-holder wording is explicitly confirmed.
-9. Build, sign with a new key, install as a separate app and test IME enable/select, Arabic/English typing, suggestions, settings, themes and all three external links.
+## Build and verification
 
-## Current implementation status
+The current build is a controlled Gradle/DEX bridge: Gradle compiles the bridge marker, while the original app's manifest, resource table, assets, native libraries and legacy DEX remain the final APK base. This is not yet a full source-level rewrite of the IME.
 
-The repository has analysis and reconstruction documentation plus a repeatable decompilation workflow and ZIP normalization utility. `modern_app/` is not yet a complete Android application source project. No new APK has been built, signed or device-tested. Do not describe the reconstruction as complete until these checks pass.
+The build pipeline checks resource restoration, compiled layout XML, DEX presence, ZIP integrity, native-library alignment and APK v2/v3 signatures. Android-emulator execution is intentionally disabled for future runs on this branch.
+
+## Remaining work
+
+1. Complete a source-level map of every view ID, click handler and preference before replacing any screen.
+2. Redesign the screens without changing the IME service contract or preference keys.
+3. Reconnect every redesigned control to its original action and validate that relationship statically.
+4. Arrange a real-device test for enabling the keyboard, typing, suggestions, settings and theme persistence before calling the release fully verified.
+
+No full interface redesign is claimed at this stage.

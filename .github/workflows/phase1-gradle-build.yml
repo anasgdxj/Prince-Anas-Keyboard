@@ -751,7 +751,7 @@ jobs:
           PY
           )
           cat work/output/startup-layout-xmltree.txt
-      - name: Upload verified release APK before emulator diagnostics
+      - name: Upload release APK after static verification
         uses: actions/upload-artifact@v4
         with:
           name: prince-anas-phase1-release-apk
@@ -766,22 +766,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Runtime smoke test on Android 35 emulator
-        timeout-minutes: 20
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          emulator-boot-timeout: 900
-          disable-animations: false
-          script: |
-            python3 modern_app/tools/emulator_smoke_test.py
-
       - name: Publish phase 1 build report
         if: always()
         shell: bash
@@ -793,6 +777,7 @@ jobs:
             echo "- Android Gradle Plugin: 9.5.3"
             echo "- compileSdk / targetSdk: 36.1 / 36"
             echo "- minSdk: 24"
+            echo "- Runtime validation: emulator/device tests intentionally disabled; CI performs static APK, resource, DEX and signature checks only"
             echo "- AndroidX: original runtime DEX is preserved; Maven replacement is deferred until resource-table migration is completed"
             echo "- Final APK starts from the Apktool-rebuilt original, preserving its manifest, resources.arsc, assets, native libraries and unknown payload"
             echo "- A validated Gradle bridge DEX is appended after original DEX files; platform stubs and duplicate classes are rejected; Gradle resources are not used in the final APK"

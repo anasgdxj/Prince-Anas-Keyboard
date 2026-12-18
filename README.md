@@ -44,9 +44,16 @@ Never commit the keystore, its password, signing tokens, or user data. Preserve 
 - modern_app/tools/apply_branding_patch.py: reproducible branding, package and social-link patch.
 - .github/workflows/decompile-legacy-apk.yml: decode, patch, rebuild and verify workflow.
 
-## Unchanged pending owner input
+## Legacy identity cleanup
 
-- Old Facebook and website destinations remain unchanged because no replacement URLs were supplied.
-- Independent tutorial video URLs remain unchanged.
-- Privacy/terms creator and publisher attributions remain unchanged.
-- Legacy theme-storage folder names and .fahd data paths remain unchanged to avoid breaking access to themes.
+- The supplied Instagram, YouTube and Telegram destinations replace the old profile destinations.
+- Known previous Facebook, personal website and promotional-video destinations are removed from their old actions rather than redirected to unrelated accounts.
+- Previous-owner display wording is replaced in decoded resources and app-facing bytecode strings.
+- Internal bytecode namespaces such as `com.Prince.Fahd` are retained as implementation identifiers to avoid breaking class references. They are not the app's display identity and must not be renamed mechanically.
+
+## Validation boundary — 2026-12-18
+
+- GitHub Actions run 130 (commit `fe62bc6314ef70740de5cce97e788439c176c394`) completed successfully, including Gradle assembly, legacy DEX packaging, v2/v3 signing verification, resource-table/layout checks and ZIP/alignment checks.
+- Future builds on this branch intentionally do **not** start an Android emulator. CI performs static build and package checks only.
+- A successful CI build is not proof of real keyboard typing on every physical device. Do not describe input, suggestions, theme persistence or screen-by-screen behavior as fully device-tested until a real-device test is performed.
+- The complete screen-to-code preservation map is in `modern_app/UI_FUNCTION_MAP.md`.
