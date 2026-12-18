@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/phase1-gradle-build.yml"
       - "modern_app/gradle/**"
+      - "modern_app/ui_src/**"
       - "modern_app/prepare_gradle_project.py"
       - "modern_app/prepare_gradle_from_smali.py"
       - "modern_app/add_crash_diagnostics.py"
