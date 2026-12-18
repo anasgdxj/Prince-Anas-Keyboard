@@ -7,7 +7,8 @@ from pathlib import Path
 DICT = Path("smali/com/android/inputmethod/latin/DictionaryEditor.smali")
 DOMAIN = Path("smali/com/android/inputmethod/latin/DomainEditor.smali")
 
-OLD_CONTACTS = """    new-instance v8, Lcom/android/inputmethod/latin/ContactsDictionary;
+OLD_CONTACTS = """    .line 706
+    new-instance v8, Lcom/android/inputmethod/latin/ContactsDictionary;
 
     .line 707
     const/4 v9, 0x4
@@ -36,6 +37,7 @@ NEW_CONTACTS = """    # Contacts are optional. Never request permission from the
     goto :cond_3
 
     :cond_contacts_permission_granted
+    .line 706
     :try_start_contacts_dictionary
     new-instance v8, Lcom/android/inputmethod/latin/ContactsDictionary;
 
