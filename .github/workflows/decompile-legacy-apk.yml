@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq jq curl unzip zip
+          sudo apt-get install -y -qq jq curl unzip zip cmake
 
       - name: Download and reconstruct the original APK
         shell: bash
@@ -220,10 +220,19 @@ jobs:
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            build-tools;36.1.0
-            ndk;27.2.12479018
-            cmake;3.22.1
+          packages: 'build-tools;36.1.0'
+
+      - name: Install Android NDK separately
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          command -v cmake
+          cmake --version
+          sdkmanager --install "ndk;27.2.12479018" --verbose
+          test -f "$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Verify Android SDK Build Tools installation
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
