@@ -665,7 +665,7 @@ def validate(project: Path, report: list[str]) -> None:
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـודי".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
+    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
     legacy_link_tokens = tuple(token.encode("utf-8") for token in (
         "https://www.princefahd.com/2022/12/blog-post.html?m=1",
         "https://www.princefahd.com/?m=1",
