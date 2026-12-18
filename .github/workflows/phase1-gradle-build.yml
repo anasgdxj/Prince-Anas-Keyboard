@@ -412,6 +412,37 @@ jobs:
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
+          python3 - work/output/apktool-full <<'PY'
+          import struct
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          manifest = ET.parse(root / "AndroidManifest.xml").getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          app = manifest.find("application")
+          if app is None or app.get(android + "icon") != "@mipmap/ic_launcher":
+              raise SystemExit("FAILED: application launcher icon reference is missing")
+          launcher = False
+          for component in list(app):
+              if component.tag not in ("activity", "activity-alias"):
+                  continue
+              for intent_filter in component.findall("intent-filter"):
+                  actions = {e.get(android + "name") for e in intent_filter.findall("action")}
+                  categories = {e.get(android + "name") for e in intent_filter.findall("category")}
+                  if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                      launcher = True
+          if not launcher:
+              raise SystemExit("FAILED: MAIN/LAUNCHER entry point was removed")
+          expected = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          for density, size in expected.items():
+              icon = root / "res" / f"mipmap-{density}" / "ic_launcher.png"
+              data = icon.read_bytes()
+              if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != (size, size):
+                  raise SystemExit(f"FAILED: invalid launcher icon asset {icon}")
+          print("LAUNCHER_ICON_AND_ENTRYPOINT_VALIDATION=PASS")
+          PY
 
 
       - name: Build matching LatinIME native library for device ABIs and remove obsolete clone hooks
