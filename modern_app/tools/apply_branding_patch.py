@@ -49,7 +49,7 @@ def smali_escape(value: str) -> str:
     for ch in value:
         code = ord(ch)
         if ch == "\\":
-            out.append("\\\\")
+            out.append("\\")
         elif ch == '"':
             out.append('\\"')
         elif ch == "\n":
@@ -182,9 +182,9 @@ def update_resources(project: Path, report: list[str]) -> None:
             ("Prince Fahd keyboard V8", EN_NAME),
         ):
             resource_text = resource_text.replace(old, new)
-        resource_text = re.sub(r"(?i)Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, resource_text)
+        resource_text = re.sub(r"(?i)Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, resource_text)
         resource_text = resource_text.replace("SIM ELHATTAP", "ANAS GDXJ")
-        resource_text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", resource_text, flags=re.I)
+        resource_text = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", resource_text, flags=re.I)
         strings.write_text(resource_text, encoding="utf-8")
         is_arabic = folder.name in {"values-ar", "values-wl"}
         if replace_string_entry(strings, "english_ime_name", lambda _: AR_NAME if is_arabic else EN_NAME):
@@ -226,8 +226,8 @@ def update_smali(project: Path, report: list[str]) -> None:
             original = text
             for old, new in OLD_LINKS.items():
                 text = text.replace(old, new)
-            text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", text, flags=re.I)
-            text = re.sub(r"Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, text, flags=re.I)
+            text = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", text, flags=re.I)
+            text = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, text, flags=re.I)
             text = text.replace("SIM ELHATTAP", "ANAS GDXJ")
 
             # Sweep all app-facing legacy labels across every Smali class.
@@ -520,7 +520,7 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         text = text.replace("Prince Fahd V8", "Prince Anas Keyboard")
         text = text.replace("Prince Fahd", "Prince Anas")
         text = text.replace("SIM ELHATTAP", "ANAS GDXJ")
-        text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", text, flags=re.I)
+        text = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", text, flags=re.I)
         if text != original:
             path.write_text(text, encoding="utf-8")
             changed += 1
@@ -547,9 +547,9 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         value = value.replace("البرنس فهودي", "البرنس أنس")
         value = value.replace("فهودي", "أنس")
         value = value.replace("فـهـهـودي", "أنـس")
-        value = re.sub(r"Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, value, flags=re.I)
+        value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
         value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
-        value = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", value, flags=re.I)
+        value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
         return value
 
     changed_files = changed_strings = skipped = 0
