@@ -409,6 +409,7 @@ jobs:
           PY
           echo "AAPT2 resource-table inspection completed (diagnostic only)."
           python3 modern_app/tools/apply_branding_patch.py work/output/apktool-full
+          python3 modern_app/tools/patch_keyboard_theme.py --project work/output/apktool-full
           python3 modern_app/tools/patch_legacy_crash_paths.py work/output/apktool-full
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
