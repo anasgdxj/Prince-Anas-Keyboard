@@ -458,8 +458,30 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         try:
             rewritten, count = rewrite_compiled_xml_strings(data, transform)
         except (ValueError, UnicodeDecodeError, IndexError, OverflowError):
-            # Two legacy keyboard XML blobs contain malformed/oversized pool
-            # entries. Do not guess their offsets or rewrite them unsafely.
+            # Two known malformed keyboard XML blobs have an oversized final
+            # string entry. Only perform exact, byte-length-preserving edits
+            # in those two files; never alter offsets or unrelated resources.
+            if path.name in {"۟ۤۥۨ.xml", "۟ۤۦ۠.xml"}:
+                replacements = (
+                    ("فهودي".encode("utf-8"), "أنس    ".encode("utf-8")),
+                    ("فـهـهـودي".encode("utf-8"), "أنس            ".encode("utf-8")),
+                )
+                patched = data
+                local_changes = 0
+                for old_token, new_token in replacements:
+                    if len(old_token) != len(new_token):
+                        raise RuntimeError("Fallback brand replacement must preserve byte length")
+                    local_changes += patched.count(old_token)
+                    patched = patched.replace(old_token, new_token)
+                if local_changes:
+                    path.write_bytes(patched)
+                    changed_files += 1
+                    changed_strings += local_changes
+                    report.append(
+                        f"Applied length-preserving brand fallback to {path.relative_to(project)} "
+                        f"({local_changes} exact tokens)"
+                    )
+                    continue
             skipped += 1
             continue
         if rewritten is not None:
