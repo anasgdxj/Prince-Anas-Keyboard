@@ -762,18 +762,18 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             mkdir -p work/output
             adb install -r work/output/Prince-Anas-Keyboard-phase1-release.apk
             adb logcat -c
             adb shell monkey -p com.anasgdxj.princekeyboard 1
             sleep 10
             adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
-            if grep -E "FATAL EXCEPTION|Resources\$NotFoundException|FileNotFoundException" work/output/emulator-startup-logcat.txt; then
+            if grep -E 'FATAL EXCEPTION|Resources.NotFoundException|FileNotFoundException' work/output/emulator-startup-logcat.txt; then
               echo "Runtime startup smoke test found a fatal/resource exception" >&2
               exit 1
             fi
-            if ! adb shell pidof com.anasgdxj.princekeyboard >/dev/null; then
+            if ! adb shell pidof com.anasgdxj.princekeyboard >/dev/null 2>&1; then
               echo "Application process did not remain alive after launch" >&2
               tail -n 160 work/output/emulator-startup-logcat.txt
               exit 1
