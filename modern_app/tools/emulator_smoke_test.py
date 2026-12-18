@@ -21,6 +21,10 @@ def adb(*args, check=True, timeout=45):
         if check:
             raise RuntimeError(message) from exc
         return message
+    except subprocess.CalledProcessError as exc:
+        output = exc.stdout or ""
+        message = f"ADB_COMMAND_FAILED exit={exc.returncode}: adb {' '.join(args)}\\n{output}"
+        raise RuntimeError(message) from exc
 
 def save(name, value):
     (OUT / name).write_text(value, encoding="utf-8", errors="replace")
