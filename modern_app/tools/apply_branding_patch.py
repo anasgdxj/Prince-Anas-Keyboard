@@ -332,7 +332,9 @@ def update_smali(project: Path, report: list[str]) -> None:
     # No approved website URL was supplied; hide the obsolete Blogger row.
     const/16 v2, 0x8
 
-    invoke-virtual {v18, v2}, Landroid/view/View;->setVisibility(I)V
+    move-object/from16 v3, v18
+
+    invoke-virtual {v3, v2}, Landroid/view/View;->setVisibility(I)V
 
     .line 399
 """
