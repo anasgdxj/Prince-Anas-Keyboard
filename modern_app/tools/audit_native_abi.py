@@ -116,7 +116,7 @@ def main() -> int:
             pointer_contract_ok = pointer_contract_ok and valid
             lines.append(
                 f"- {file_name} {method}: {descriptor or 'missing'} "
-                f"({'64-bit handle contract OK' if valid else 'NOT ported to 64-bit handles'})"
+                f"({'64-bit-safe JNI handle signature' if valid else 'legacy 32-bit handle or unexpected JNI signature'})"
             )
 
     ready = bool(arm64_valid and pointer_contract_ok)
@@ -125,7 +125,7 @@ def main() -> int:
         "## Release decision",
         f"- ARM64 engine library present: {'yes' if arm64_present else 'no'}",
         f"- ARM64 ELF class/machine valid: {'yes' if arm64_valid else 'no'}",
-        f"- JNI native pointer handles converted to 64-bit: {'yes' if pointer_contract_ok else 'no'}",
+        f"- JNI handle declarations are 64-bit-safe: {'yes' if pointer_contract_ok else 'no'}",
         f"- Release-ready by static ABI checks: {'yes' if ready else 'NO'}",
         "",
         "A 64-bit library must be compiled from the matching engine source and use the same JNI "
