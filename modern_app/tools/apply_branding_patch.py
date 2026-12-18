@@ -312,7 +312,7 @@ def update_smali(project: Path, report: list[str]) -> None:
 
             # Replace the AES-encrypted legacy setup video with the approved channel URL.
             if path.as_posix().endswith("/com/Prince/Fahd/SwitchLangActivity$3.smali"):
-                text = text.replace("hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
+                text = text.replace(r"hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
                 if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in text:
                     raise RuntimeError("Old encrypted setup video destination remains")
 
