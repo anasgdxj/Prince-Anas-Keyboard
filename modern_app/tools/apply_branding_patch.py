@@ -37,11 +37,11 @@ OLD_LINKS = {
 # Old social destinations were AES-encrypted in the home contact dialog.
 # Replace the ciphertext while retaining the original AES key and click flow.
 ENCRYPTED_SOCIAL_REPLACEMENTS = {
-    "HomeActivity$5$1.smali": (r"dljOZdzsA9CLAp36cAbpQ5VcM2bQlFuj9Zxu+do6XLUnu5chhlKGhRvWtFhROGniSy//iCIsR17G\\nblQhW8FY5Q==\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
-    "HomeActivity$5$2.smali": (r"CRtJ022lWHx7Jk3CwVPTLyWXgb80LxNwol7MuDXyND4=\\n", r"SXFbOXS/hV+EfaTeJlT1wjbBXXjbPEpjchDxvTgzOoQ=\\n"),
-    "HomeActivity$5$3.smali": (r"lowrQ+Vz/WomsdmnhA8Qa5fGmFKpaDpU8U2m4KhNS6y/Z/glxwQCnQhGFeDgxGhnTG5QJ+O8KL82\\nlkXH7tw0mQ==\\n", r"nZkwJFMDfQh5ZzoNmH1WTLb+bvdhMH2SX9/k0h8ciCNFZM6uZl9xwxdSUAUEHihf\\nnhCQDzHEGXPstlOlVwmA6g==\\n"),
-    "HomeActivity$5$4.smali": (r"572AxXqrtSkbgNWgxDWjnVFdYJ+oRk+vsGjp7rPi3GE=\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
-    "HomeActivity$5$5.smali": (r"OlT9wfopfPc58DaSbLRG5J3td5mtnlxPhD61Edaid44=\\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\\nin2GRMp2cLwacRc6xocG+Q==\\n"),
+    "HomeActivity$5$1.smali": (r"dljOZdzsA9CLAp36cAbpQ5VcM2bQlFuj9Zxu+do6XLUnu5chhlKGhRvWtFhROGniSy//iCIsR17G\nblQhW8FY5Q==\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\nin2GRMp2cLwacRc6xocG+Q==\n"),
+    "HomeActivity$5$2.smali": (r"CRtJ022lWHx7Jk3CwVPTLyWXgb80LxNwol7MuDXyND4=\n", r"SXFbOXS/hV+EfaTeJlT1wjbBXXjbPEpjchDxvTgzOoQ=\n"),
+    "HomeActivity$5$3.smali": (r"lowrQ+Vz/WomsdmnhA8Qa5fGmFKpaDpU8U2m4KhNS6y/Z/glxwQCnQhGFeDgxGhnTG5QJ+O8KL82\nlkXH7tw0mQ==\n", r"nZkwJFMDfQh5ZzoNmH1WTLb+bvdhMH2SX9/k0h8ciCNFZM6uZl9xwxdSUAUEHihf\nnhCQDzHEGXPstlOlVwmA6g==\n"),
+    "HomeActivity$5$4.smali": (r"572AxXqrtSkbgNWgxDWjnVFdYJ+oRk+vsGjp7rPi3GE=\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\nin2GRMp2cLwacRc6xocG+Q==\n"),
+    "HomeActivity$5$5.smali": (r"OlT9wfopfPc58DaSbLRG5J3td5mtnlxPhD61Edaid44=\n", r"572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSV\nin2GRMp2cLwacRc6xocG+Q==\n"),
 }
 
 
@@ -71,7 +71,7 @@ def smali_escape(value: str) -> str:
         elif ch == '"':
             out.append('\\"')
         elif ch == "\n":
-            out.append("\\n")
+            out.append("\n")
         elif ch == "\r":
             out.append("\\r")
         elif code < 0x20 or code > 0x7E:
@@ -312,8 +312,8 @@ def update_smali(project: Path, report: list[str]) -> None:
 
             # Replace the AES-encrypted legacy setup video with the approved channel URL.
             if path.as_posix().endswith("/com/Prince/Fahd/SwitchLangActivity$3.smali"):
-                text = text.replace("hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
-                if "hyR7Or2yoOD6M39nv//WUlW7" in text:
+                text = text.replace("hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=\n", "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==")
+                if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in text:
                     raise RuntimeError("Old encrypted setup video destination remains")
 
             text = apply_encrypted_social_replacement(path, text)
