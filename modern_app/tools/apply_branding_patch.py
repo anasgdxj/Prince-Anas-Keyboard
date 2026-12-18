@@ -166,9 +166,8 @@ def update_resources(project: Path, report: list[str]) -> None:
         strings = folder / "strings.xml"
         if not strings.exists():
             continue
-        # Normalize every user-facing resource string, not only a short allowlist
-        # of resource IDs. Preserve legal publisher attributions such as the
-        # original privacy-policy authorship wording.
+        # Normalize all user-facing identity strings, including legal/about pages.
+        # The previous publisher identity is not retained in the rebranded app.
         resource_text = strings.read_text(encoding="utf-8")
         for old, new in (
             ("كيبورد البرنس فهودي V8", AR_NAME),
@@ -181,6 +180,9 @@ def update_resources(project: Path, report: list[str]) -> None:
             ("Prince Fahd keyboard V8", EN_NAME),
         ):
             resource_text = resource_text.replace(old, new)
+        resource_text = re.sub(r"(?i)Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, resource_text)
+        resource_text = resource_text.replace("SIM ELHATTAP", "ANAS GDXJ")
+        resource_text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", resource_text, flags=re.I)
         strings.write_text(resource_text, encoding="utf-8")
         is_arabic = folder.name in {"values-ar", "values-wl"}
         if replace_string_entry(strings, "english_ime_name", lambda _: AR_NAME if is_arabic else EN_NAME):
@@ -222,6 +224,9 @@ def update_smali(project: Path, report: list[str]) -> None:
             original = text
             for old, new in OLD_LINKS.items():
                 text = text.replace(old, new)
+            text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", text, flags=re.I)
+            text = re.sub(r"Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, text, flags=re.I)
+            text = text.replace("SIM ELHATTAP", "ANAS GDXJ")
 
             # Sweep all app-facing legacy labels across every Smali class.
             # Deliberately do not replace bare "Prince Fahd" in legal text:
@@ -512,6 +517,8 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         text = text.replace("Prince Fahd V8.0", "Prince Anas Keyboard")
         text = text.replace("Prince Fahd V8", "Prince Anas Keyboard")
         text = text.replace("Prince Fahd", "Prince Anas")
+        text = text.replace("SIM ELHATTAP", "ANAS GDXJ")
+        text = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", text, flags=re.I)
         if text != original:
             path.write_text(text, encoding="utf-8")
             changed += 1
@@ -538,6 +545,9 @@ def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
         value = value.replace("البرنس فهودي", "البرنس أنس")
         value = value.replace("فهودي", "أنس")
         value = value.replace("فـهـهـودي", "أنـس")
+        value = re.sub(r"Prince\\s+Fahd(?:\\s+V?\\d+(?:\\.\\d+)*)?", EN_NAME, value, flags=re.I)
+        value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
+        value = re.sub(r"https?://[^\\s\\\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\\s\\\"'<>]*", "", value, flags=re.I)
         return value
 
     changed_files = changed_strings = skipped = 0
@@ -624,7 +634,7 @@ def validate(project: Path, report: list[str]) -> None:
     if leftovers:
         raise RuntimeError("Legacy social destinations remain:\n" + "\n".join(leftovers[:30]))
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"))
+    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"))
     unknown = project / "unknown"
     residual_brand_files = []
     for path in unknown.rglob("*") if unknown.exists() else []:
@@ -639,9 +649,8 @@ def validate(project: Path, report: list[str]) -> None:
     if residual_brand_files:
         raise RuntimeError("Legacy Arabic brand remains in unknown resources: " + ", ".join(residual_brand_files[:20]))
 
-    # No old Arabic owner-name variants may remain in user-facing resources or
-    # executable Smali after the sweep. Existing storage folder names and legal
-    # publisher attributions are intentionally handled separately.
+    # No previous owner identity or personal destination may remain in app-facing
+    # resources, executable Smali, or decoded binary XML string pools.
     residual_smali = []
     for root in (project / "smali", project / "smali_classes2"):
         if not root.exists():
@@ -681,8 +690,8 @@ def validate(project: Path, report: list[str]) -> None:
 
     report.append("Validated new package ID and confirmed the IME service/permission/action/metadata remain present")
     report.append("Validated that the three supplied legacy social destinations are absent from decoded XML/Smali")
-    report.append("Facebook and the legacy website were left unchanged because no replacement destinations were supplied; individual tutorial video URLs were preserved")
-    report.append("Legal privacy/terms attribution and existing theme-storage directory paths were left unchanged")
+    report.append("Removed legacy personal destinations where identifiable; retained only the approved Instagram, YouTube and Telegram destinations")
+    report.append("Replaced previous publisher attribution in user-facing legal/about text with ANAS GDXJ")
 
 
 def main() -> int:
