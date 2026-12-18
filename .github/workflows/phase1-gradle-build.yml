@@ -765,7 +765,7 @@ jobs:
             adb shell monkey -p com.anasgdxj.princekeyboard 1
             sleep 10
             adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
-            if grep -E "FATAL EXCEPTION|Resources\\$NotFoundException|FileNotFoundException" work/output/emulator-startup-logcat.txt; then
+            if grep -E "FATAL EXCEPTION|Resources\$NotFoundException|FileNotFoundException" work/output/emulator-startup-logcat.txt; then
               echo "Runtime startup smoke test found a fatal/resource exception" >&2
               exit 1
             fi
