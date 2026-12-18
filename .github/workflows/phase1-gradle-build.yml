@@ -767,9 +767,49 @@ jobs:
             adb install -r work/output/Prince-Anas-Keyboard-phase1-release.apk
             adb logcat -c
             adb shell monkey -p com.anasgdxj.princekeyboard 1
-            sleep 10
+            sleep 20
             adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
-            python3 -c 'import pathlib,re,subprocess,sys; pkg="com.anasgdxj.princekeyboard"; alive=subprocess.run(["adb","shell","pidof",pkg],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); pids=alive.stdout.split(); logs="\n".join(subprocess.run(["adb","logcat","-d","-v","threadtime","--pid="+pid],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout for pid in pids); pathlib.Path("work/output/app-process-logcat.txt").write_text(logs,encoding="utf-8"); bad=re.search(r"FATAL EXCEPTION|NotFoundException|FileNotFoundException",logs); acts=subprocess.run(["adb","shell","dumpsys","activity","activities"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout; win=subprocess.run(["adb","shell","dumpsys","window","windows"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout; active=[line.strip() for line in (acts+"\n"+win).splitlines() if any(k in line for k in ["mResumedActivity","topResumedActivity","mCurrentFocus","mFocusedApp"])]; foreground=any(pkg in line for line in active); print("APP_PIDS="+",".join(pids)); print("FOREGROUND_ACTIVITY="+("YES" if foreground else "NO")); print("APP_FATAL_EXCEPTION="+("YES" if bad else "NO")); print("\n".join(active[-12:])); print("\n".join([line for line in logs.splitlines() if re.search(r"FATAL EXCEPTION|NotFoundException|FileNotFoundException",line)][:40])); print("ANDROID_EMULATOR_STARTUP=PASS" if pids and not bad and foreground else logs[-12000:]); sys.exit(0 if pids and not bad and foreground else 1)'
+            adb shell dumpsys activity activities > work/output/activity-state.txt
+            adb shell ime list -a -s > work/output/installed-input-methods.txt
+            adb shell uiautomator dump --compressed /sdcard/window.xml > work/output/uiautomator-dump-command.txt 2>&1 || true
+            adb pull /sdcard/window.xml work/output/window-hierarchy.xml >/dev/null 2>&1 || true
+            adb exec-out screencap -p > work/output/runtime-screen.png
+            python3 - <<'PY'
+            import pathlib, re, subprocess, sys
+            pkg = "com.anasgdxj.princekeyboard"
+            alive = subprocess.run(["adb", "shell", "pidof", pkg], capture_output=True, text=True)
+            pids = alive.stdout.split()
+            logs = "\\n".join(
+                subprocess.run(["adb", "logcat", "-d", "-v", "threadtime", "--pid=" + pid],
+                               capture_output=True, text=True).stdout for pid in pids
+            )
+            pathlib.Path("work/output/app-process-logcat.txt").write_text(logs, encoding="utf-8")
+            activities = pathlib.Path("work/output/activity-state.txt").read_text(encoding="utf-8", errors="replace")
+            resumed = [line.strip() for line in activities.splitlines()
+                       if "mResumedActivity" in line or "topResumedActivity" in line]
+            hierarchy_path = pathlib.Path("work/output/window-hierarchy.xml")
+            hierarchy = hierarchy_path.read_text(encoding="utf-8", errors="replace") if hierarchy_path.exists() else ""
+            ime_path = pathlib.Path("work/output/installed-input-methods.txt")
+            ime_list = ime_path.read_text(encoding="utf-8", errors="replace")
+            bad = re.search(r"FATAL EXCEPTION|Resources\\$NotFoundException|ActivityNotFoundException|FileNotFoundException", logs)
+            expected_activity = any("com.Prince.Fahd.SwitchLangActivity" in line for line in resumed)
+            expected_ui = all(label in hierarchy for label in ("إعداد الكيبورد للعمل", "تفعيل الكيبورد", "إختيار الكيبورد"))
+            ime_registered = pkg + "/" in ime_list
+            print("APP_PIDS=" + ",".join(pids))
+            print("RESUMED_ACTIVITY=" + (" | ".join(resumed) if resumed else "NOT_FOUND"))
+            print("SETUP_SCREEN_ACTIVITY=" + ("PASS" if expected_activity else "FAIL"))
+            print("SETUP_SCREEN_WIDGETS=" + ("PASS" if expected_ui else "FAIL"))
+            print("INPUT_METHOD_REGISTERED=" + ("PASS" if ime_registered else "FAIL"))
+            print("APP_FATAL_EXCEPTION=" + ("YES" if bad else "NO"))
+            print("UI_HIERARCHY_CAPTURED=" + ("YES" if hierarchy else "NO"))
+            print("SCREENSHOT_CAPTURED=" + str(pathlib.Path("work/output/runtime-screen.png").stat().st_size > 0))
+            if bad:
+                print("\\n".join(line for line in logs.splitlines()
+                                  if re.search(r"FATAL EXCEPTION|Resources\\$NotFoundException|ActivityNotFoundException|FileNotFoundException", line)))
+            ok = bool(pids) and not bad and expected_activity and expected_ui and ime_registered
+            print("ANDROID_SETUP_AND_IME_SMOKE_TEST=" + ("PASS" if ok else "FAIL"))
+            sys.exit(0 if ok else 1)
+            PY
 
       - name: Publish phase 1 build report
         if: always()
