@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
-"""Audit the native ABI and JNI pointer width of a rebuilt keyboard APK.
+"""Audit the rebuilt keyboard APK against the original legacy LatinIME JNI ABI.
 
-The legacy LatinIME engine exposes native pointers through Java int handles.
-A 64-bit .so alone is not sufficient: the Java/JNI contract must also be
-ported to 64-bit handles (or a separately tested handle-table bridge).
+The original app deliberately exposes native handles as jint/int. That API must
+remain unchanged for binary/Smali compatibility. On 64-bit builds, native
+pointers must therefore be hidden behind a tested 32-bit handle registry;
+casting a pointer to jint is never acceptable.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
-import re
 import sys
 import zipfile
 from pathlib import Path
 
 ENGINE = "libjni_latinime_pt2_new.so"
-EXPECTED_POINTER_METHODS = {
+
+# Exact descriptors extracted from the original APK's ProximityInfo.smali and
+# BinaryDictionary.smali. These are legacy API compatibility checks only;
+# they do NOT by themselves prove that jint handles are safe on a 64-bit ABI.
+EXPECTED_LEGACY_METHODS = {
     "ProximityInfo.smali": {
-        "setProximityInfoNative": ("(IIIII[II[I[I[I[I[I[F[F[F)", "J"),
-        "releaseProximityInfoNative": ("(J)", "V"),
+        "setProximityInfoNative": "(IIIII[II[I[I[I[I[I[F[F[F)I",
+        "releaseProximityInfoNative": "(I)V",
     },
     "BinaryDictionary.smali": {
-        "openNative": ("(Ljava/lang/String;JJIIIII)", "J"),
-        "closeNative": ("(J)", "V"),
-        "getSuggestionsNative": ("(JJ[I[I[III[C[I)", "I"),
-        "getBigramsNative": ("(J[CI[II[C[IIII)", "I"),
-        "isValidWordNative": ("(J[CI)", "Z"),
+        "openNative": "(Ljava/lang/String;JJIIIII)I",
+        "closeNative": "(I)V",
+        "getSuggestionsNative": "(II[I[I[III[C[I)I",
+        "getBigramsNative": "(I[CI[II[C[IIII)I",
+        "isValidWordNative": "(I[CI)Z",
     },
 }
 
@@ -62,10 +66,36 @@ def native_methods(path: Path) -> dict[str, str]:
     return found
 
 
+def handle_bridge_source_present(root: Path) -> tuple[bool, list[str]]:
+    """Require the planned bridge implementation, build file and test source."""
+    required = [
+        root / "CMakeLists.txt",
+        root / "legacy_handle_registry.h",
+        root / "jni_bridge.cpp",
+        root / "tests" / "handle_registry_test.cpp",
+    ]
+    missing = [str(p) for p in required if not p.is_file()]
+    if missing:
+        return False, missing
+
+    header = required[1].read_text(encoding="utf-8", errors="replace")
+    bridge = required[2].read_text(encoding="utf-8", errors="replace")
+    test = required[3].read_text(encoding="utf-8", errors="replace")
+    markers_ok = (
+        "LegacyHandleRegistry" in header
+        and "legacy_handle_registry.h" in bridge
+        and "LegacyHandleRegistry" in test
+    )
+    if not markers_ok:
+        missing.append("registry implementation markers not found in header/bridge/test")
+    return markers_ok, missing
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("apk", type=Path)
     parser.add_argument("--smali-root", type=Path, required=True)
+    parser.add_argument("--bridge-source-root", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
 
@@ -96,41 +126,52 @@ def main() -> int:
         print(f"Invalid APK ZIP: {exc}", file=sys.stderr)
         return 2
 
-    lines.extend(["", "## JNI handle contract"])
+    lines.extend(["", "## Original JNI API compatibility"])
     smali_files = {
         "ProximityInfo.smali": next(args.smali_root.rglob("ProximityInfo.smali"), None),
         "BinaryDictionary.smali": next(args.smali_root.rglob("BinaryDictionary.smali"), None),
     }
-    pointer_contract_ok = True
-    for file_name, expected_methods in EXPECTED_POINTER_METHODS.items():
+    legacy_contract_ok = True
+    for file_name, expected_methods in EXPECTED_LEGACY_METHODS.items():
         path = smali_files[file_name]
         if path is None:
-            pointer_contract_ok = False
+            legacy_contract_ok = False
             lines.append(f"- {file_name}: missing")
             continue
         found = native_methods(path)
-        for method, (expected_prefix, expected_return) in expected_methods.items():
-            descriptor = found.get(method)
-            valid = bool(descriptor and descriptor.startswith(expected_prefix)
-                         and descriptor.endswith(expected_return))
-            pointer_contract_ok = pointer_contract_ok and valid
+        for method, expected in expected_methods.items():
+            actual = found.get(method)
+            valid = actual == expected
+            legacy_contract_ok = legacy_contract_ok and valid
             lines.append(
-                f"- {file_name} {method}: {descriptor or 'missing'} "
-                f"({'64-bit-safe JNI handle signature' if valid else 'legacy 32-bit handle or unexpected JNI signature'})"
+                f"- {file_name} {method}: {actual or 'missing'} "
+                f"({'matches original JNI contract' if valid else f'EXPECTED {expected}'})"
             )
 
-    ready = bool(arm64_valid and pointer_contract_ok)
+    bridge_present, bridge_missing = handle_bridge_source_present(args.bridge_source_root)
+    lines.extend([
+        "",
+        "## 64-bit handle bridge",
+        "- Legacy JNI handles are 32-bit jint values and must stay API-compatible.",
+        f"- Handle registry bridge source and test present: {'yes' if bridge_present else 'no'}",
+    ])
+    if bridge_missing:
+        lines.extend(f"- Missing/incomplete: {item}" for item in bridge_missing)
+
+    ready = bool(arm64_valid and legacy_contract_ok and bridge_present)
     lines.extend([
         "",
         "## Release decision",
         f"- ARM64 engine library present: {'yes' if arm64_present else 'no'}",
         f"- ARM64 ELF class/machine valid: {'yes' if arm64_valid else 'no'}",
-        f"- JNI handle declarations are 64-bit-safe: {'yes' if pointer_contract_ok else 'no'}",
+        f"- Original JNI API signatures match Smali: {'yes' if legacy_contract_ok else 'no'}",
+        f"- Tested 64-bit-safe handle bridge source present: {'yes' if bridge_present else 'no'}",
         f"- Release-ready by static ABI checks: {'yes' if ready else 'NO'}",
         "",
-        "A 64-bit library must be compiled from the matching engine source and use the same JNI "
-        "contract as the app. Do not copy a different LatinIME library or merely rename a .so. "
-        "Static checks do not replace runtime keyboard tests on a 64-bit-only device.",
+        "The original jint JNI API is not itself 64-bit-safe when used as a raw pointer. "
+        "The ARM64 implementation must map opaque jint IDs to native objects through a "
+        "tested handle registry. Never cast native pointers to jint, rename another .so, "
+        "or sign an APK without the matching engine. Static checks do not replace device tests.",
     ])
 
     args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -138,8 +179,8 @@ def main() -> int:
     print("\n".join(lines))
     if not ready:
         print(
-            "::error::Release blocked: ARM64 engine/JNI ABI is not ready. "
-            "The unsigned APK remains available for diagnostics only.",
+            "::error::Release blocked: ARM64 engine or tested 64-bit-safe handle bridge is missing. "
+            "The unsigned APK remains for diagnostics only.",
             file=sys.stderr,
         )
         return 1
