@@ -779,7 +779,7 @@ jobs:
             pkg = "com.anasgdxj.princekeyboard"
             alive = subprocess.run(["adb", "shell", "pidof", pkg], capture_output=True, text=True)
             pids = alive.stdout.split()
-            logs = "\\n".join(
+            logs = "\n".join(
                 subprocess.run(["adb", "logcat", "-d", "-v", "threadtime", "--pid=" + pid],
                                capture_output=True, text=True).stdout for pid in pids
             )
