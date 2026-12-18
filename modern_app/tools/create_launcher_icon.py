@@ -18,29 +18,70 @@ def rounded(x, y, n, radius):
     return (x-cx)**2 + (y-cy)**2 <= radius**2
 
 def png(n):
-    scale=n/48
-    rows=[]
-    keys=[(10,16,16,22),(18,16,24,22),(26,16,32,22),(34,16,40,22),
-          (14,24,20,30),(22,24,28,30),(30,24,36,30)]
-    for y in range(n):
-        row=bytearray([0])
-        for x in range(n):
-            xx,yy=(x+.5)/scale,(y+.5)/scale
-            if rounded(x+.5,y+.5,n,n*.22):
-                t=(x+y)/(2*n)
-                color=(int(29+22*t),int(34+8*t),int(82+72*t),255)
-                if any(a<=xx<c and b<=yy<d for a,b,c,d in keys):
-                    color=(241,220,171,255)
-                if 17<=xx<31 and 34<=yy<39:
-                    color=(255,255,255,255)
-            else:
-                color=(0,0,0,0)
+    """Draw a distinct Prince Anas monogram: gold A on a midnight-blue keycap."""
+    import math
+    scale = 4
+    side = n * scale
+    rows = []
+    # Supersampling keeps the diagonal monogram clean at every density.
+    for y in range(side):
+        row = bytearray([0])
+        for x in range(side):
+            xx = (x + 0.5) / scale
+            yy = (y + 0.5) / scale
+            radius = n * 0.20
+            cx = min(max(xx, radius), n - radius)
+            cy = min(max(yy, radius), n - radius)
+            inside = (xx - cx) ** 2 + (yy - cy) ** 2 <= radius ** 2
+            if not inside:
+                row.extend((0, 0, 0, 0))
+                continue
+            t = (xx + yy) / (2 * n)
+            color = [int(18 + 13 * t), int(23 + 14 * t), int(61 + 39 * t), 255]
+
+            # A geometric capital A built from two thick strokes and a crossbar.
+            def near_segment(px, py, ax, ay, bx, by, thickness):
+                dx, dy = bx - ax, by - ay
+                denom = dx * dx + dy * dy
+                u = 0 if denom == 0 else max(0, min(1, ((px-ax)*dx + (py-ay)*dy) / denom))
+                qx, qy = ax + u*dx, ay + u*dy
+                return (px-qx)**2 + (py-qy)**2 <= thickness**2
+
+            gold = (
+                near_segment(xx, yy, n*0.22, n*0.72, n*0.49, n*0.20, n*0.075)
+                or near_segment(xx, yy, n*0.49, n*0.20, n*0.78, n*0.72, n*0.075)
+                or near_segment(xx, yy, n*0.34, n*0.53, n*0.66, n*0.53, n*0.060)
+            )
+            if gold:
+                color = [244, 218, 164, 255]
+
+            # Three subtle keycaps anchor the mark to the keyboard identity.
+            for kx in (0.36, 0.50, 0.64):
+                if n*0.80 <= yy <= n*0.86 and abs(xx - n*kx) <= n*0.045:
+                    color = [235, 231, 220, 255]
             row.extend(color)
         rows.append(bytes(row))
-    return (b"\x89PNG\r\n\x1a\n"
-      +chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,6,0,0,0))
-      +chunk(b"IDAT",zlib.compress(b"".join(rows),9))
-      +chunk(b"IEND",b""))
+    raw = b"".join(rows)
+    # Downsample by averaging each 4x4 block with alpha-aware RGB values.
+    pixels = bytearray()
+    for y in range(n):
+        for x in range(n):
+            block = []
+            for sy in range(scale):
+                off = (y*scale+sy)*side*4 + x*scale*4
+                for sx in range(scale):
+                    block.append(raw[off+sx*4:off+sx*4+4])
+            alpha = sum(p[3] for p in block) // 16
+            if alpha:
+                rgb = [sum(p[i] for p in block) // 16 for i in range(3)]
+            else:
+                rgb = [0, 0, 0]
+            pixels.extend((*rgb, alpha))
+    scanlines = b"".join(b"\0" + bytes(pixels[y*n*4:(y+1)*n*4]) for y in range(n))
+    return (b"\\x89PNG\\r\\n\\x1a\\n"
+      + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
+      + chunk(b"IDAT", zlib.compress(scanlines, 9))
+      + chunk(b"IEND", b""))
 
 def main():
     parser = argparse.ArgumentParser()
