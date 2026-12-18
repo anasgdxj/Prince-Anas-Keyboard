@@ -769,16 +769,7 @@ jobs:
             adb shell monkey -p com.anasgdxj.princekeyboard 1
             sleep 10
             adb logcat -d -v threadtime > work/output/emulator-startup-logcat.txt
-            grep -E 'FATAL EXCEPTION|Resources.NotFoundException|FileNotFoundException' work/output/emulator-startup-logcat.txt >/dev/null 2>&1 && {
-              echo "Runtime startup smoke test found a fatal/resource exception" >&2
-              exit 1
-            }
-            adb shell pidof com.anasgdxj.princekeyboard >/dev/null 2>&1 || {
-              echo "Application process did not remain alive after launch" >&2
-              tail -n 160 work/output/emulator-startup-logcat.txt
-              exit 1
-            }
-            echo "ANDROID_EMULATOR_STARTUP=PASS"
+            python3 -c 'import pathlib,re,subprocess,sys; p=pathlib.Path("work/output/emulator-startup-logcat.txt"); s=p.read_text(errors="replace"); bad=re.search(r"FATAL EXCEPTION|Resources.NotFoundException|FileNotFoundException",s); alive=subprocess.run(["adb","shell","pidof","com.anasgdxj.princekeyboard"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); print("APP_PID="+alive.stdout.strip()); print("FATAL_RESOURCE_EXCEPTION="+("YES" if bad else "NO")); print(s[-12000:] if bad or alive.returncode else "ANDROID_EMULATOR_STARTUP=PASS"); sys.exit(1 if bad or alive.returncode else 0)'
 
       - name: Publish phase 1 build report
         if: always()
