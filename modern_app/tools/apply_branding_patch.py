@@ -39,18 +39,32 @@ OLD_LINKS = {
 BRAND_REPLACEMENTS: list[tuple[str, str]] = [
     ("كيبورد البرنس فهودي الإصدار الثامن", AR_NAME),
     ("كيبورد البرنس فهودي الاصدار الثامن", AR_NAME),
+    ("كيبورد البرنس فهودى الإصدار الثامن", AR_NAME),
     ("كيبورد البرنس فهودي V8", AR_NAME),
     ("كيبورد البرنس فهودي v8", AR_NAME),
+    ("كيبورد البرنس فهودى V8", AR_NAME),
     ("كيبورد البرنس فهودي", AR_NAME),
+    ("كيبورد البرنس فهودى", AR_NAME),
+    ("كيبورد البرنس فهدي", AR_NAME),
     ("قناة البرنس فهودي", "قناة البرنس أنس"),
+    ("قناة البرنس فهودى", "قناة البرنس أنس"),
     ("البرنس فهودي الإصدار الثامن", "البرنس أنس"),
     ("البرنس فهودي الاصدار الثامن", "البرنس أنس"),
     ("البرنس فهودي V8", "البرنس أنس"),
     ("البرنس فهودي v8", "البرنس أنس"),
     ("#البرنس_فهودي", "#البرنس_أنس"),
+    ("#البرنس_فهودى", "#البرنس_أنس"),
     ("البرنس_فهودي", "البرنس_أنس"),
     ("البرنس فهودي", "البرنس أنس"),
+    ("البرنس فهودى", "البرنس أنس"),
+    ("البرنس فهدي", "البرنس أنس"),
     ("فهودي", "أنس"),
+    ("فهودى", "أنس"),
+    ("فهدي", "أنس"),
+    ("مالجديد في الإصدار 8.0", "مالجديد في كيبورد البرنس أنس"),
+    ("ما الجديد في الإصدار 8.0", "ما الجديد في كيبورد البرنس أنس"),
+    ("الإصدار الثامن", "الإصدار الموحّد"),
+    ("الاصدار الثامن", "الإصدار الموحّد"),
     ("Prince Fahd keyboard V8", EN_NAME),
     ("Prince Fahd Keyboard V8", EN_NAME),
     ("Prince Fahd keyboard", EN_NAME),
@@ -73,7 +87,7 @@ LEGAL_MARKERS = ("SIM ELHATTAP", "ELHATTAP")
 STORAGE_PATH_MARKERS = (".fahd", "/fahd", "fahd/")
 
 RESIDUAL_PATTERN = re.compile(
-    r"(فهودي|fahoodi|fahood|prince\s+fahd|البرنس\s+فهودي|الإصدار\s+الثامن|الاصدار\s+الثامن)",
+    r"(فهودي|فهودى|فهدي|fahoodi|fahood|prince\s+fahd|البرنس\s+فهود|الإصدار\s+الثامن|الاصدار\s+الثامن)",
     re.IGNORECASE,
 )
 
@@ -212,6 +226,23 @@ def update_manifest(project: Path, report: list[str]) -> None:
     if round_count:
         report.append("Updated android:roundIcon to @mipmap/ic_launcher_round")
 
+    # Clean any hardcoded legacy brand text inside android:label attributes
+    label_updates = 0
+
+    def _rewrite_label(match: re.Match[str]) -> str:
+        nonlocal label_updates
+        prefix, val, suffix = match.group(1), match.group(2), match.group(3)
+        if val.startswith("@"):
+            return match.group(0)
+        updated_val, changed = replace_brand_text(val)
+        if changed:
+            label_updates += 1
+        return prefix + updated_val + suffix
+
+    text = re.sub(r'(android:label=")([^"]*)(")', _rewrite_label, text)
+    if label_updates:
+        report.append(f"Updated {label_updates} hardcoded android:label values in AndroidManifest.xml")
+
     old_authority = f"{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider"
     text = text.replace(
         old_authority, f"{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider"
@@ -323,9 +354,34 @@ def update_resources(project: Path, report: list[str]) -> None:
             strings.write_text(new_raw, encoding="utf-8")
     report.append(f"Updated {updated_strings} resource string entries across values*/strings.xml")
 
+    # 1b. arrays.xml and plurals.xml across all values* qualifiers
+    updated_items = 0
+    for xml_name in ("arrays.xml", "plurals.xml"):
+        for res_file in sorted(res.glob(f"values*/{xml_name}")):
+            raw = res_file.read_text(encoding="utf-8")
+
+            def _rewrite_item(match: re.Match[str]) -> str:
+                nonlocal updated_items
+                open_tag, body, close_tag = match.group(1), match.group(2), match.group(3)
+                replaced, count = replace_brand_text(body)
+                if count:
+                    updated_items += 1
+                return open_tag + replaced + close_tag
+
+            new_raw = re.sub(
+                r"(<item\b[^>]*>)(.*?)(</item>)",
+                _rewrite_item,
+                raw,
+                flags=re.DOTALL,
+            )
+            if new_raw != raw:
+                res_file.write_text(new_raw, encoding="utf-8")
+    if updated_items:
+        report.append(f"Updated {updated_items} entries across values*/arrays.xml and plurals.xml")
+
     # 2. Layout XMLs & Keyboard/Preference XMLs (only UI text attributes, never IDs/codes)
     ui_attr_re = re.compile(
-        r'(android:(?:text|hint|contentDescription|title|summary|keyLabel|keyOutputText)=")([^"]*)(")'
+        r'(android:(?:text|hint|contentDescription|title|summary|keyLabel|keyOutputText|dialogTitle|dialogMessage)=")([^"]*)(")'
     )
     xml_files_changed = 0
     for sub in ("layout*", "xml*", "menu*"):
@@ -397,8 +453,25 @@ def update_smali(project: Path, report: list[str]) -> None:
                             return match.group(0)
                         if decoded == "com.prince_fahd08" or decoded == OLD_PACKAGE:
                             return match.group(0)
-                        updated, count = replace_brand_text(decoded)
-                        if count:
+                        updated = decoded
+                        changed_here = False
+                        for old_store in (
+                            "market://details?id=free.com.prince_fahd08",
+                            "market://details?id=com.prince_fahd08",
+                            f"market://details?id={OLD_PACKAGE}",
+                            "https://play.google.com/store/apps/details?id=free.com.prince_fahd08",
+                            "https://play.google.com/store/apps/details?id=com.prince_fahd08",
+                            f"https://play.google.com/store/apps/details?id={OLD_PACKAGE}",
+                            "http://play.google.com/store/apps/details?id=free.com.prince_fahd08",
+                            "http://play.google.com/store/apps/details?id=com.prince_fahd08",
+                            f"http://play.google.com/store/apps/details?id={OLD_PACKAGE}",
+                        ):
+                            if old_store in updated:
+                                prefix = old_store.split("?id=")[0] + "?id="
+                                updated = updated.replace(old_store, prefix + NEW_PACKAGE)
+                                changed_here = True
+                        updated, count = replace_brand_text(updated)
+                        if count or changed_here:
                             replaced_literals += 1
                             return '"' + smali_escape(updated) + '"'
                         return match.group(0)

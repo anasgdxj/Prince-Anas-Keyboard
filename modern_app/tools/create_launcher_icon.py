@@ -154,6 +154,75 @@ def render_png(size: int, circular: bool = False) -> bytes:
     )
 
 
+ADAPTIVE_BG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="315"
+        android:startColor="#0F1533"
+        android:centerColor="#19214D"
+        android:endColor="#252E69" />
+</shape>
+"""
+
+ADAPTIVE_FG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle inner gold emblem matching create_launcher_icon.py PNGs -->
+    <path
+        android:fillColor="#F3E2B3"
+        android:pathData="M54,24 L57.2,27.6 L54,31.2 L50.8,27.6 Z" />
+    <path
+        android:strokeColor="#DFBA68"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,33.5 L36.5,72.5 M54,33.5 L71.5,72.5 M42.8,59 L65.2,59 M32.5,72.8 L40.8,72.8 M67.2,72.8 L75.5,72.8" />
+    <path
+        android:fillColor="#F3E2B3"
+        android:pathData="M41.5,79.5 L66.5,79.5 A2.1,2.1 0 0 1 66.5,83.7 L41.5,83.7 A2.1,2.1 0 0 1 41.5,79.5 Z" />
+</vector>
+"""
+
+ADAPTIVE_LAUNCHER_XML = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_prince_anas_bg" />
+    <foreground android:drawable="@drawable/ic_launcher_prince_anas_fg" />
+</adaptive-icon>
+"""
+
+
+def write_adaptive_icons(root: Path) -> None:
+    """Replace any legacy adaptive icon XMLs so Android 8+ shows the golden 'A'."""
+    anydpi_dir = root / "res/mipmap-anydpi-v26"
+    if not anydpi_dir.is_dir():
+        return
+    has_adaptive = any(
+        (anydpi_dir / name).is_file()
+        for name in ("ic_launcher.xml", "ic_launcher_round.xml")
+    )
+    if not has_adaptive:
+        return
+
+    drawable_dir = root / "res/drawable"
+    drawable_dir.mkdir(parents=True, exist_ok=True)
+    bg_path = drawable_dir / "ic_launcher_prince_anas_bg.xml"
+    fg_path = drawable_dir / "ic_launcher_prince_anas_fg.xml"
+    bg_path.write_text(ADAPTIVE_BG_XML, encoding="utf-8")
+    fg_path.write_text(ADAPTIVE_FG_XML, encoding="utf-8")
+    print(bg_path.relative_to(root))
+    print(fg_path.relative_to(root))
+
+    for xml_name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        target = anydpi_dir / xml_name
+        if target.is_file():
+            target.write_text(ADAPTIVE_LAUNCHER_XML, encoding="utf-8")
+            print(target.relative_to(root))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate Prince Anas Keyboard launcher icons.")
     parser.add_argument(
@@ -180,6 +249,8 @@ def main() -> int:
         round_path.write_bytes(render_png(size, circular=True))
         print(f"{square_path.relative_to(root)} ({size}x{size})")
         print(f"{round_path.relative_to(root)} ({size}x{size})")
+
+    write_adaptive_icons(root)
 
     if args.with_brand_logo:
         logo_path = root / "res/drawable/prince_anas_logo.png"

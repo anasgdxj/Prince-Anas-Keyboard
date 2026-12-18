@@ -142,7 +142,8 @@ jobs:
             unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
             echo "Unsigned APK build succeeded: $(stat -c%s work/output/Prince-Anas-Keyboard-unsigned.apk) bytes"
           else
-            echo "Unsigned APK build failed with exit code $BUILD_STATUS; see apktool-build.log"
+            echo "Unsigned APK build failed with exit code $BUILD_STATUS; see apktool-build.log" >&2
+            exit "$BUILD_STATUS"
           fi
 
       - name: Verify rebuilt APK package and IME registration
@@ -189,7 +190,26 @@ jobs:
           arabic = ET.parse(root_dir / 'res/values-ar/strings.xml').getroot()
           ar_values = {e.attrib.get('name'): (e.text or '') for e in arabic.findall('string')}
           assert ar_values.get('english_ime_name') == 'كيبورد البرنس أنس', ar_values.get('english_ime_name')
-          print('Verified package ID, target SDK, launcher icon/activity, labels, IME service, permission, action and metadata.')
+          if 'app_name' in values:
+              assert values.get('app_name') == 'Prince Anas Keyboard', values.get('app_name')
+          adaptive = root_dir / 'res/mipmap-anydpi-v26/ic_launcher.xml'
+          if adaptive.is_file():
+              assert 'ic_launcher_prince_anas_fg' in adaptive.read_text(encoding='utf-8'), 'adaptive icon was not updated'
+          for old_url in (
+              'pr_fh_1',
+              'Prince_fahd7',
+              'UCHrqkpR_5ICCwX1alAtapZA',
+              'pr_fh_2',
+          ):
+              for sxml in (root_dir / 'res').glob('values*/strings.xml'):
+                  assert old_url not in sxml.read_text(encoding='utf-8'), f'{old_url} remained in {sxml}'
+          ar_raw = (root_dir / 'res/values-ar/strings.xml').read_text(encoding='utf-8')
+          for line in ar_raw.splitlines():
+              if 'SIM ELHATTAP' in line.upper():
+                  continue
+              for bad in ('فهودي', 'فهودى', 'الإصدار الثامن'):
+                  assert bad not in line, f'Legacy brand string remained in values-ar: {line}'
+          print('Verified package ID, target SDK, launcher/adaptive icon, labels, zero legacy links/Fahoodi strings, IME service, permission, action and metadata.')
           PY
           unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
           sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
