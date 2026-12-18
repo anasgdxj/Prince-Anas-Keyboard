@@ -564,7 +564,7 @@ jobs:
             --gradle-apk modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
             --legacy-apk work/output/legacy-bytecode.apk \
             --output work/output/prince-anas-phase1-unsigned.apk \
-            --required-class Lcom/anasgdxj/princekeyboard/ui/HomeUi \
+            --required-class 'Lcom/anasgdxj/princekeyboard/ui/HomeUi;' \
             2>&1 | tee work/output/dex-injection.log
 
           # Remove obfuscated Unicode ZIP names and update the matching global
