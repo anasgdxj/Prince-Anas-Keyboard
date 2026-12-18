@@ -253,6 +253,7 @@ jobs:
           python3 modern_app/tools/audit_native_abi.py \
             work/output/Prince-Anas-Keyboard-unsigned.apk \
             --smali-root work/output/apktool-full/smali \
+            --bridge-source-root modern_app/native/latinime_legacy \\
             --report work/output/native-abi-audit.txt
 
       - name: Sign APK with the persistent Prince Anas release key (when configured)
