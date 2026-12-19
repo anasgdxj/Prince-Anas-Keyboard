@@ -97,3 +97,41 @@ adb shell dumpsys input_method | grep -E "mInputShown" | head -2 > "$OUT/ime-sta
 adb logcat -d -v threadtime > "$OUT/logcat-full.txt"
 grep -nE "FATAL EXCEPTION|UnsatisfiedLink|InflateException|NotFoundException|Process: com.anasgdxj|compressed" "$OUT/logcat-full.txt" | head -40 > "$OUT/crash-summary2.txt"
 cat "$OUT/crash-summary2.txt"
+
+# ---- Theme system test: select each Prince Anas theme in the real skin selector, then render the keyboard ----
+adb shell input keyevent KEYCODE_HOME
+THEMES="Royal Gold|Midnight Navy|Pure Black|Silver Luxury|Warm Sand|Classic Light"
+n=0
+IFS='|' read -ra TL <<< "$THEMES"
+for T in "${TL[@]}"; do
+  n=$((n+1))
+  adb shell am start -a com.android.inputmethod.latin.INPUT_SKIN_SELECTOR > "$OUT/skin-start-$n.txt" 2>&1
+  sleep 3; dump skin_ui_$n
+  shot skin_list_$n
+  python3 "$OUT/uitap.py" "$OUT/skin_ui_$n.xml" "text:$T" > "$OUT/skin-tap-$n.txt"
+  read TX TY < "$OUT/skin-tap-$n.txt" || TX=""
+  if [ -z "${TX:-}" ]; then adb shell input swipe 160 500 160 100 300; sleep 1; dump skin_ui_$n; python3 "$OUT/uitap.py" "$OUT/skin_ui_$n.xml" "text:$T" > "$OUT/skin-tap-$n.txt"; read TX TY < "$OUT/skin-tap-$n.txt" || TX=""; fi
+  [ -n "${TX:-}" ] && adb shell input tap $TX $TY
+  sleep 2
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1; sleep 4
+  dump th_ui_a; python3 "$OUT/uitap.py" "$OUT/th_ui_a.xml" "text:search" > "$OUT/th-search.txt"; read SX SY < "$OUT/th-search.txt" || true
+  [ -n "${SX:-}" ] && adb shell input tap $SX $SY; sleep 3
+  dump th_ui_b; python3 "$OUT/uitap.py" "$OUT/th_ui_b.xml" edit > "$OUT/th-edit.txt"; read EX EY < "$OUT/th-edit.txt" || true
+  [ -n "${EX:-}" ] && adb shell input tap $EX $EY; sleep 3
+  tap 102 495; tap 132 495; tap 161 495
+  shot theme_$n
+  adb shell dumpsys input_method | grep -E "mInputShown" | head -1 > "$OUT/theme-$n-ime-state.txt"
+  adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
+  adb shell input keyevent KEYCODE_HOME
+done
+# persistence: kill the IME process, reopen a text field, the last theme must still be active
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1; sleep 4
+dump th_ui_a; python3 "$OUT/uitap.py" "$OUT/th_ui_a.xml" "text:search" > "$OUT/th-search.txt"; read SX SY < "$OUT/th-search.txt" || true
+[ -n "${SX:-}" ] && adb shell input tap $SX $SY; sleep 3
+dump th_ui_b; python3 "$OUT/uitap.py" "$OUT/th_ui_b.xml" edit > "$OUT/th-edit.txt"; read EX EY < "$OUT/th-edit.txt" || true
+[ -n "${EX:-}" ] && adb shell input tap $EX $EY; sleep 4
+shot theme_persist
+adb logcat -d -v threadtime > "$OUT/logcat-full.txt"
+grep -nE "FATAL EXCEPTION|Process: com.anasgdxj|InflateException|NotFoundException" "$OUT/logcat-full.txt" | head -20 > "$OUT/crash-summary3.txt"; cat "$OUT/crash-summary3.txt"
