@@ -83,6 +83,15 @@ def main() -> int:
                     f.write_bytes(cache[size])
                     replaced += 1
     report.append(f"Replaced {replaced} legacy brand/portrait images with the Prince Anas mark")
+    assets = Path(__file__).resolve().parents[1] / "assets" / "spacebar"
+    space_icons = 0
+    for d in res.glob("drawable*"):
+        for name, asset in (("y1", "200x50"), ("y4", "200x50"), ("y5", "200x50"), ("y3", "160x35")):
+            f = d / name
+            if f.is_file() and f.read_bytes()[:4] == b"\x89PNG":
+                f.write_bytes((assets / f"space_label_{asset}.png").read_bytes())
+                space_icons += 1
+    report.append(f"Replaced {space_icons} spacebar label images (old brand text) with 'Prince Anas'")
     smali_changed = 0
     for f in (project / "smali").glob("com/Prince/Fahd/*Activity.smali"):
         t = f.read_text(encoding="utf-8")

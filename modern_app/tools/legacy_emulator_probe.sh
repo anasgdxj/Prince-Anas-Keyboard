@@ -57,3 +57,31 @@ cat "$OUT/ime-state.txt"
 adb shell wm size > "$OUT/wm-size.txt"
 adb logcat -d -v threadtime > "$OUT/logcat-full.txt"
 grep -nE "FATAL EXCEPTION|UnsatisfiedLink|InflateException|NotFoundException|LatinIME|DictionaryEditor|jni_latinime" "$OUT/logcat-full.txt" | head -80 > "$OUT/ime-log-summary.txt"
+
+# ---- Typing test (coordinates from the 320x640 emulator screenshot of the Arabic layout) ----
+shot() { adb shell screencap -p /sdcard/$1.png; adb pull /sdcard/$1.png "$OUT/$1.png" >/dev/null 2>&1; }
+edit_text() { dump $1; python3 - "$OUT/$1.xml" <<'PY'
+import re,sys
+x=open(sys.argv[1],encoding='utf-8').read()
+m=re.search(r'<node [^>]*class="android.widget.EditText"[^>]*>',x)
+print(re.search(r'text="([^"]*)"',m.group(0)).group(1) if m else "NO_EDITTEXT")
+PY
+}
+tap() { adb shell input tap $1 $2; sleep 0.7; }
+tap 102 495; tap 132 495; tap 161 495      # ب ل ا
+edit_text ui_t1 > "$OUT/typed-1-letters.txt"; shot type1
+tap 165 607                                # space
+tap 190 495; tap 220 495                   # ت ن
+edit_text ui_t2 > "$OUT/typed-2-space.txt"; shot type2
+tap 290 552                                # delete
+edit_text ui_t3 > "$OUT/typed-3-delete.txt"; shot type3
+tap 120 607                                # language / mode key left of space
+sleep 1; shot type4; dump ui_t4
+tap 165 607; tap 60 495
+edit_text ui_t5 > "$OUT/typed-5-after-switch.txt"; shot type5
+tap 292 607                                # action key
+sleep 1; shot type6
+for f in typed-*.txt; do :; done; head -v -n1 "$OUT"/typed-*.txt
+adb logcat -d -v threadtime > "$OUT/logcat-full.txt"
+grep -nE "FATAL EXCEPTION|UnsatisfiedLink|InflateException|NotFoundException|Process: com.anasgdxj" "$OUT/logcat-full.txt" | head -40 > "$OUT/crash-summary2.txt"
+cat "$OUT/crash-summary2.txt"
