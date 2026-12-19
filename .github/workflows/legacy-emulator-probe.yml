@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/legacy-emulator-probe.yml", ".github/scripts/**", "modern_app/tools/legacy_emulator_probe.sh"]
 env:
   # Run of "Decompile legacy keyboard APK" whose release APK is probed.
-  APK_RUN_ID: "50463864588"
+  APK_RUN_ID: "50464320778"
 permissions:
   contents: read
   actions: read
@@ -18,7 +18,9 @@ jobs:
       - name: Download APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "${{ env.APK_RUN_ID }}" -R "$GITHUB_REPOSITORY" -n prince-anas-release-apk -D work/apk
+        run: |
+          gh run watch "${{ env.APK_RUN_ID }}" --exit-status -R "$GITHUB_REPOSITORY"
+          gh run download "${{ env.APK_RUN_ID }}" -R "$GITHUB_REPOSITORY" -n prince-anas-release-apk -D work/apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
