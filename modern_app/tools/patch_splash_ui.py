@@ -45,8 +45,8 @@ def main() -> None:
     }
     for field, value in default_palette.items():
         pattern = re.compile(
-            r'(const-string\\s+(v\\d+),\\s+)"#[0-9a-fA-F]{6}"'
-            r'(\\s+iput-object\\s+\\2,\\s+p0,\\s+Lcom/Prince/Fahd/MainActivity;->'
+            r'(const-string\s+(v\d+),\s+)"#[0-9a-fA-F]{6}"'
+            r'(\s+iput-object\s+\2,\s+p0,\s+Lcom/Prince/Fahd/MainActivity;->'
             + re.escape(field) + r':Ljava/lang/String;)'
         )
         logic, count = pattern.subn(
