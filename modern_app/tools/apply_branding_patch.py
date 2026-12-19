@@ -567,9 +567,9 @@ ANAS_LOGO_PNG_B64 = """iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAQAAAAhxq+mAAAJi0lEQVR4n
 
 
 def replace_legacy_logo(project: Path, report: list[str]) -> None:
-    unknown = project / "unknown"
-    if not unknown.is_dir():
-        raise RuntimeError("Unknown resource directory missing; cannot patch legacy keyboard logo")
+    search_roots = [r for r in (project / "unknown", project / "res") if r.is_dir()]
+    if not search_roots:
+        raise RuntimeError("No resource directory found; cannot patch legacy keyboard logo")
     replacement = base64.b64decode(ANAS_LOGO_PNG_B64, validate=True)
     if hashlib.sha256(replacement).hexdigest() != ANAS_LOGO_SHA256:
         raise RuntimeError("Embedded Prince Anas logo checksum mismatch")
@@ -581,7 +581,7 @@ def replace_legacy_logo(project: Path, report: list[str]) -> None:
 
     old_matches = []
     new_matches = []
-    for path in unknown.rglob("*"):
+    for path in (p for root in search_roots for p in root.rglob("*")):
         if not path.is_file():
             continue
         if path.stat().st_size not in (3480, 2500):
@@ -648,35 +648,56 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         report.append(f"Updated legacy brand/link text in {changed} decoded unknown/text files")
 
 
+def brand_transform(value: str) -> str:
+    for old, new in OLD_LINKS.items():
+        value = value.replace(old, new)
+    # These are display strings and promotional key labels inside compiled
+    # keyboard/layout XML. Resource names, IDs and key codes are untouched.
+    value = value.replace("Keyboard Prince Fahd V8.0", "Prince Anas Keyboard")
+    value = value.replace("KeyBoards Prince Fahd", "Keyboards Prince Anas")
+    value = value.replace("Keyboards Prince Fahd", "Keyboards Prince Anas")
+    value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
+    value = value.replace("Prince Fahd", "Prince Anas")
+    value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
+    value = value.replace("البرنس فهودي", "البرنس أنس")
+    value = value.replace("فهودي", "أنس")
+    value = value.replace("فـهـهـودي", "أنـس")
+    value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
+    value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
+    value = value.replace("pr_fh_1", "anasgdxj")
+    value = value.replace("Prince_fahd7", "Lightforever0")
+    value = value.replace("@Prince_fahd7", "@Lightforever0")
+    value = value.replace("مدونتي على بلوجر (موقعي)", "قناتي الرسمية")
+    value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
+    value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
+    return value
+
+
+def update_decoded_res_xml(project: Path, report: list[str]) -> None:
+    """Brand/link rewrite for resource XML that APKTool decodes to text (layouts, keyboards, menus)."""
+    res = project / "res"
+    changed = 0
+    for path in res.rglob("*.xml") if res.is_dir() else []:
+        if path.parent.name.startswith("values"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        updated = brand_transform(text)
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+            changed += 1
+    report.append(f"Updated legacy brand/link text in {changed} decoded resource XML files")
+
+
 def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
     unknown = project / "unknown"
     if not unknown.is_dir():
         return
 
-    def transform(value: str) -> str:
-        for old, new in OLD_LINKS.items():
-            value = value.replace(old, new)
-        # These are display strings and promotional key labels inside compiled
-        # keyboard/layout XML. Resource names, IDs and key codes are untouched.
-        value = value.replace("Keyboard Prince Fahd V8.0", "Prince Anas Keyboard")
-        value = value.replace("KeyBoards Prince Fahd", "Keyboards Prince Anas")
-        value = value.replace("Keyboards Prince Fahd", "Keyboards Prince Anas")
-        value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
-        value = value.replace("Prince Fahd", "Prince Anas")
-        value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
-        value = value.replace("البرنس فهودي", "البرنس أنس")
-        value = value.replace("فهودي", "أنس")
-        value = value.replace("فـهـهـودي", "أنـس")
-        value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
-        value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
-        value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
-        value = value.replace("pr_fh_1", "anasgdxj")
-        value = value.replace("Prince_fahd7", "Lightforever0")
-        value = value.replace("@Prince_fahd7", "@Lightforever0")
-        value = value.replace("مدونتي على بلوجر (موقعي)", "قناتي الرسمية")
-        value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
-        value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
-        return value
+    transform = brand_transform
 
     changed_files = changed_strings = skipped = 0
     for path in unknown.rglob("*"):
@@ -870,7 +891,7 @@ def validate(project: Path, report: list[str]) -> None:
             raise RuntimeError(f"Legacy Arabic brand remains in {strings_file.relative_to(project)}")
 
     image_hashes = []
-    for path in unknown.rglob("*") if unknown.exists() else []:
+    for path in [p for root in (unknown, project / "res") if root.exists() for p in root.rglob("*")]:
         if path.is_file() and path.stat().st_size in (3480, 2500):
             image_hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
     if LEGACY_LOGO_SHA256 in image_hashes or image_hashes.count(ANAS_LOGO_SHA256) < 3:
@@ -912,6 +933,7 @@ def main() -> int:
     replace_legacy_logo(project, report)
     update_unknown_text(project, report)
     update_unknown_binary_xml(project, report)
+    update_decoded_res_xml(project, report)
     validate(project, report)
 
     output = project / "PRINCE_ANAS_PATCH_REPORT.txt"
