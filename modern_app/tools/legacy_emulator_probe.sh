@@ -100,7 +100,7 @@ cat "$OUT/crash-summary2.txt"
 
 # ---- Theme system test: select each Prince Anas theme in the real skin selector, then render the keyboard ----
 adb shell input keyevent KEYCODE_HOME
-THEMES="Royal Gold|Midnight Navy|Pure Black|Silver Luxury|Warm Sand|Classic Light"
+THEMES="الذهبي الملكي|الليل الكحلي|الأسود النقي|الفضي الفاخر|الرملي الدافئ|الفاتح الكلاسيكي"
 n=0
 IFS='|' read -ra TL <<< "$THEMES"
 for T in "${TL[@]}"; do
@@ -108,10 +108,20 @@ for T in "${TL[@]}"; do
   adb shell am start -a com.android.inputmethod.latin.INPUT_SKIN_SELECTOR > "$OUT/skin-start-$n.txt" 2>&1
   sleep 3; dump skin_ui_$n
   shot skin_list_$n
+  if [ "$n" -eq 1 ]; then
+    grep -Fq "Prince Anas Themes" "$OUT/skin_ui_$n.xml" || {
+      echo "::error::The selector title was not updated"
+      exit 1
+    }
+  fi
   python3 "$OUT/uitap.py" "$OUT/skin_ui_$n.xml" "text:$T" > "$OUT/skin-tap-$n.txt"
   read TX TY < "$OUT/skin-tap-$n.txt" || TX=""
   if [ -z "${TX:-}" ]; then adb shell input swipe 160 500 160 100 300; sleep 1; dump skin_ui_$n; python3 "$OUT/uitap.py" "$OUT/skin_ui_$n.xml" "text:$T" > "$OUT/skin-tap-$n.txt"; read TX TY < "$OUT/skin-tap-$n.txt" || TX=""; fi
-  [ -n "${TX:-}" ] && adb shell input tap $TX $TY
+  if [ -z "${TX:-}" ]; then
+    echo "::error::Theme label not found in SkinSelector: $T"
+    exit 1
+  fi
+  adb shell input tap "$TX" "$TY"
   sleep 2
   adb shell input keyevent KEYCODE_HOME
   adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1; sleep 4
