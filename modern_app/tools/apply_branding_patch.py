@@ -114,6 +114,19 @@ def update_manifest(project: Path, report: list[str]) -> None:
     )
     report.append(f"Namespaced {font_authorities} unprefixed provider authorities under {NEW_PACKAGE}")
 
+    # Explicit android:exported on every component that has an intent-filter. Required by the
+    # installer when targetSdk >= 31, harmless otherwise.
+    def _explicit_export(m):
+        tag, attrs, body = m.group(1), m.group(2), m.group(3)
+        if 'android:exported' in attrs:
+            return m.group(0)
+        value = 'true' if '<intent-filter' in body else 'false'
+        if tag == 'receiver' and 'FakeCameraReceiver' in attrs:
+            value = 'false'
+        return f'<{tag}{attrs} android:exported="{value}">{body}</{tag}>'
+    text, export_fixed = re.subn(r'<(activity|service|receiver)\b([^>]*?)(?<!/)>(.*?)</\1>', _explicit_export, text, flags=re.DOTALL)
+    report.append(f"Checked explicit android:exported on {export_fixed} components")
+
     # This alias belongs to the AOSP LatinIME source package, not the new app.
     # Remove it so Android does not treat this separate app as a package rename.
     text, removed_original_package = re.subn(
@@ -173,13 +186,13 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
         raise RuntimeError("Could not safely update versionInfo in apktool.yml")
     if not re.search(r"(?m)^sdkInfo:$", text):
         raise RuntimeError("apktool.yml is missing sdkInfo")
-    for key, value in (("minSdkVersion", "24"), ("targetSdkVersion", "36")):
+    for key, value in (("minSdkVersion", "24"), ("targetSdkVersion", "30")):
         pattern = rf"(?m)^  {key}:.*$"
         text, count = re.subn(pattern, f"  {key}: {value}", text, count=1)
         if count == 0:
             text = re.sub(r"(?m)^sdkInfo:$", f"sdkInfo:\n  {key}: {value}", text, count=1)
     path.write_text(text, encoding="utf-8")
-    report.append("Set min SDK to 24 and target SDK to 36 in Apktool metadata")
+    report.append("Set min SDK to 24 and target SDK to 30 in Apktool metadata")
     report.append("Set new-app version metadata to 1 / 1.0.0")
 
 def update_resources(project: Path, report: list[str]) -> None:

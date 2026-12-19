@@ -190,10 +190,13 @@ jobs:
           assert root.attrib.get('package') == 'com.anasgdxj.princekeyboard', root.attrib.get('package')
           yml = (root_dir / 'apktool.yml').read_text()
           assert 'minSdkVersion: 24' in yml, 'min SDK was not raised to 24'
-          assert 'targetSdkVersion: 36' in yml, 'target SDK was not raised to 36'
+          assert 'targetSdkVersion: 30' in yml, 'target SDK was not set to 30'
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
           app = root.find('application')
+          for comp in root.findall('.//activity') + root.findall('.//service') + root.findall('.//receiver'):
+              if comp.find('intent-filter') is not None:
+                  assert comp.attrib.get(android + 'exported') is not None, 'missing android:exported on ' + comp.attrib.get(android + 'name', '?')
           for provider in root.findall('.//provider'):
               authority = provider.attrib.get(android + 'authorities', '')
               for part in authority.split(';'):
