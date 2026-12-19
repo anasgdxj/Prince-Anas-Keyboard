@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/legacy-emulator-probe.yml", "modern_app/tools/legacy_emulator_probe.sh"]
 env:
   # Run of "Decompile legacy keyboard APK" whose release APK is probed.
-  APK_RUN_ID: "50458381468"
+  APK_RUN_ID: "50460496814"
 permissions:
   contents: read
   actions: read
