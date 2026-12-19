@@ -6,6 +6,13 @@ OUT=work/emulator-probe
 PKG=com.anasgdxj.princekeyboard
 mkdir -p "$OUT"
 
+# The legacy keyboard initializes its contacts dictionary and theme downloads
+# during first use. Grant the declared runtime permissions only inside this
+# disposable test emulator so UI navigation is not blocked by system dialogs.
+adb shell pm grant "$PKG" android.permission.READ_CONTACTS >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+
 activity() {
   adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -1 | tr -d '\r'
 }
@@ -151,8 +158,22 @@ activity | tee -a "$OUT/extended-ui-activities.txt"
 dump_ui about-launcher
 shot about-launcher
 
-if grep -q "اعدادات الكيبورد" "$OUT/about-launcher.xml"; then
-  tap_node "$OUT/about-launcher.xml" "اعدادات الكيبورد"
+# Assert the complete redesigned BackupPro launcher is visible before navigating.
+python3 - "$OUT/about-launcher.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+required=("Prince Anas Keyboard","تفعيل الكيبورد","اختيار الكيبورد","الإعدادات","الثيمات","الاختصارات","مشاركة التطبيق","اللغات والزخرفة","حول التطبيق")
+missing=[x for x in required if x not in joined]
+if missing:
+    raise SystemExit("Launcher UI bridge missing labels: "+", ".join(missing))
+print("LAUNCHER_BRIDGE_VISIBLE_LABELS=PASS")
+PY
+echo "LAUNCHER_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+
+if grep -q "الإعدادات" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "الإعدادات"
   sleep 3
   wait_activity "com.android.inputmethod.latin.DomainEditor"
   dump_ui settings-domain-editor
@@ -177,8 +198,8 @@ else
   echo "DOMAIN_EDITOR_SETTINGS=NOT_REACHED" | tee -a "$OUT/extended-ui-results.txt"
 fi
 
-if grep -q "حول الكيبورد" "$OUT/about-launcher.xml"; then
-  tap_node "$OUT/about-launcher.xml" "حول الكيبورد"
+if grep -q "حول التطبيق" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "حول التطبيق"
   sleep 3
   wait_activity "com.BenFadelWa.aboutapp.MainActivity"
   dump_ui about-bridge

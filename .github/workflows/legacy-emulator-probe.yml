@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/legacy-emulator-probe.yml", ".github/scripts/**", "modern_app/tools/legacy_emulator_probe.sh"]
 env:
   # Run of "Decompile legacy keyboard APK" whose release APK is probed.
-  APK_RUN_ID: "50462661325"
+  APK_RUN_ID: "50463864588"
 permissions:
   contents: read
   actions: read
@@ -30,6 +30,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            adb shell pm grant com.anasgdxj.princekeyboard android.permission.READ_CONTACTS || true
+            adb shell pm grant com.anasgdxj.princekeyboard android.permission.READ_EXTERNAL_STORAGE || true
+            adb shell pm grant com.anasgdxj.princekeyboard android.permission.WRITE_EXTERNAL_STORAGE || true
             bash modern_app/tools/legacy_emulator_probe.sh
             bash .github/scripts/extended_ui_probe.sh
       - uses: actions/upload-artifact@v4
