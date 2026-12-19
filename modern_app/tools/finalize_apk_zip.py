@@ -19,6 +19,8 @@ def must_store(name: str, head: bytes) -> str | None:
         return "resources.arsc"
     if name.startswith("lib/") and name.endswith(".so"):
         return "native library"
+    if name.startswith("assets/") and name.endswith((".ogg", ".mp3", ".wav")):
+        return "asset sound (opened via AssetFileDescriptor)"
     if head[:2] == DICT_MAGIC and head[2:4] == b"\x01\x00":
         return "LatinIME dictionary"
     return None

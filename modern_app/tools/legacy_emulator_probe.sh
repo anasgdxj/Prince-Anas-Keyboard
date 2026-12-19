@@ -82,6 +82,13 @@ edit_text ui_t5 > "$OUT/typed-5-after-switch.txt"; shot type5
 tap 292 607                                # action key
 sleep 1; shot type6
 for f in typed-*.txt; do :; done; head -v -n1 "$OUT"/typed-*.txt
+tap 25 607; sleep 1; shot sym1; edit_text ui_s1 > "$OUT/typed-6-symbols-key.txt"
+tap 25 607; sleep 1
+adb shell input swipe 100 607 250 607 300; sleep 2; shot lang1
+tap 102 495; edit_text ui_l1 > "$OUT/typed-7-after-space-swipe.txt"; shot lang2
+adb shell input swipe 250 607 100 607 300; sleep 2; shot lang3
+adb shell input keyevent KEYCODE_BACK; sleep 1; shot hide1
+adb shell dumpsys input_method | grep -E "mInputShown" | head -2 > "$OUT/ime-state-after-back.txt"
 adb logcat -d -v threadtime > "$OUT/logcat-full.txt"
-grep -nE "FATAL EXCEPTION|UnsatisfiedLink|InflateException|NotFoundException|Process: com.anasgdxj" "$OUT/logcat-full.txt" | head -40 > "$OUT/crash-summary2.txt"
+grep -nE "FATAL EXCEPTION|UnsatisfiedLink|InflateException|NotFoundException|Process: com.anasgdxj|compressed" "$OUT/logcat-full.txt" | head -40 > "$OUT/crash-summary2.txt"
 cat "$OUT/crash-summary2.txt"
