@@ -82,6 +82,7 @@ edit_text ui_t5 > "$OUT/typed-5-after-switch.txt"; shot type5
 tap 292 607                                # action key
 sleep 1; shot type6
 for f in typed-*.txt; do :; done; head -v -n1 "$OUT"/typed-*.txt
+adb shell input tap $X $Y; sleep 3; shot reopen; adb shell dumpsys input_method | grep mInputShown | head -1 > "$OUT/ime-state-reopen.txt"
 tap 25 607; sleep 1; shot sym1; edit_text ui_s1 > "$OUT/typed-6-symbols-key.txt"
 tap 25 607; sleep 1
 adb shell input swipe 100 607 250 607 300; sleep 2; shot lang1
