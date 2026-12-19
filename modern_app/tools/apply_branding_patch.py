@@ -324,6 +324,25 @@ def fix_contacts_permission(project: Path, report: list[str]) -> None:
     report.append("Guarded ContactsDictionary against missing READ_CONTACTS runtime permission (IME no longer crashes on create)")
 
 
+def fix_region_op_replace(project: Path, report: list[str]) -> None:
+    """Canvas.clipRect(Rect, Region.Op.REPLACE) throws on API 28+ (checkValidClipOp) and crashed the
+    keyboard on first draw. Reset the buffer canvas to its base state, then apply a normal clip."""
+    f = project / "smali/com/android/inputmethod/latin/LatinKeyboardBaseView.smali"
+    t = f.read_text(encoding="utf-8")
+    old = ("    sget-object v4, Landroid/graphics/Region$Op;->REPLACE:Landroid/graphics/Region$Op;\n\n"
+           "    invoke-virtual {v2, v3, v4}, Landroid/graphics/Canvas;->clipRect(Landroid/graphics/Rect;Landroid/graphics/Region$Op;)Z\n")
+    if "pa_clip_fix" in t:
+        return
+    if t.count(old) != 1:
+        raise RuntimeError("REPLACE clipRect call not found exactly once")
+    new = ("    # pa_clip_fix: REPLACE op removed on API 28+; restore base canvas state then clip normally\n"
+           "    const/4 v4, 0x1\n\n"
+           "    invoke-virtual {v2, v4}, Landroid/graphics/Canvas;->restoreToCount(I)V\n\n"
+           "    invoke-virtual {v2, v3}, Landroid/graphics/Canvas;->clipRect(Landroid/graphics/Rect;)Z\n")
+    f.write_text(t.replace(old, new), encoding="utf-8")
+    report.append("Replaced Region.Op.REPLACE clipRect in LatinKeyboardBaseView.onBufferDraw (crash on API 28+)")
+
+
 def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     pair = ENCRYPTED_SOCIAL_REPLACEMENTS.get(path.name)
     if pair is None:
@@ -967,6 +986,7 @@ def main() -> int:
     update_manifest(project, report)
     strip_appcloner(project, report)
     fix_contacts_permission(project, report)
+    fix_region_op_replace(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
     update_smali(project, report)
