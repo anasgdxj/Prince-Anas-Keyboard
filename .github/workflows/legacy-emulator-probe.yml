@@ -2,10 +2,10 @@ name: Legacy APK emulator probe
 on:
   push:
     branches: [feat/arm64-engine-and-redesign]
-    paths: [".github/workflows/legacy-emulator-probe.yml", "modern_app/tools/legacy_emulator_probe.sh"]
+    paths: [".github/workflows/legacy-emulator-probe.yml", ".github/scripts/**", "modern_app/tools/legacy_emulator_probe.sh"]
 env:
   # Run of "Decompile legacy keyboard APK" whose release APK is probed.
-  APK_RUN_ID: "50461374579"
+  APK_RUN_ID: "50462661325"
 permissions:
   contents: read
   actions: read

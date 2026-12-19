@@ -141,9 +141,8 @@ else
   echo "THEME_SEARCH_CONTROL_NOT_ACTIONABLE_YET_NETWORK_OR_ACTIVITY_STATE=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
 fi
 
-# Return through the existing task stack to the native launcher Activity.
-# BackupPro stays underneath MainActivity and the first-run screens in its original flow.
-for i in 1 2 3 4 5; do
+# Return through the real task stack to BackupPro, then exercise the original settings click.
+for i in 1 2 3 4 5 6; do
   if activity | grep -Fq "com.android.inputmethod.latin.BackupPro"; then break; fi
   adb shell input keyevent KEYCODE_BACK
   sleep 2
@@ -151,6 +150,33 @@ done
 activity | tee -a "$OUT/extended-ui-activities.txt"
 dump_ui about-launcher
 shot about-launcher
+
+if grep -q "اعدادات الكيبورد" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "اعدادات الكيبورد"
+  sleep 3
+  wait_activity "com.android.inputmethod.latin.DomainEditor"
+  dump_ui settings-domain-editor
+  shot settings-domain-editor
+  python3 - "$OUT/settings-domain-editor.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+texts=[n.attrib.get("text","").strip() for n in root.iter("node") if n.attrib.get("text","").strip()]
+if len(texts) < 2:
+    raise SystemExit("DomainEditor settings screen rendered without its preference rows")
+print("DOMAIN_EDITOR_PREFERENCE_ROWS=PASS ("+str(len(texts))+" text nodes)")
+PY
+  echo "DOMAIN_EDITOR_SETTINGS=PASS" | tee -a "$OUT/extended-ui-results.txt"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  dump_ui about-launcher-after-settings
+  if [ -s "$OUT/about-launcher-after-settings.xml" ]; then
+    cp "$OUT/about-launcher-after-settings.xml" "$OUT/about-launcher.xml"
+  fi
+else
+  echo "::warning::Could not navigate to the native launcher settings item."
+  echo "DOMAIN_EDITOR_SETTINGS=NOT_REACHED" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
 if grep -q "حول الكيبورد" "$OUT/about-launcher.xml"; then
   tap_node "$OUT/about-launcher.xml" "حول الكيبورد"
   sleep 3
