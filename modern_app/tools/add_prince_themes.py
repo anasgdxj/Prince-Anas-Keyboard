@@ -14,7 +14,7 @@ from pathlib import Path
 
 # name, arabic label, keyboard bg, key, key pressed, special/checked key, text, dark?
 THEMES = [
-    ("royal_gold", "Royal Gold \u2013 \u0627\u0644\u0630\u0647\u0628\u064a \u0627\u0644\u0645\u0644\u0643\u064a", "#ff14100a", "#ffc9a227", "#ffe8c866", "#ff8f7418", "#ff1a1305", True),
+    ("royal_gold", "Royal Gold \u2013 \u0627\u0644\u0630\u0647\u0628\u064a \u0627\u0644\u0645\u0644\u0643\u064a", "#ff120d05", "#ff2e2412", "#ff5c4818", "#ff201a0c", "#ffe8c866", True),
     ("midnight_navy", "Midnight Navy \u2013 \u0627\u0644\u0644\u064a\u0644 \u0627\u0644\u0643\u062d\u0644\u064a", "#ff0b1f44", "#ff1c3466", "#ff2e4d8a", "#ff0f2a5c", "#fff4daa4", True),
     ("pure_black", "Pure Black \u2013 \u0627\u0644\u0623\u0633\u0648\u062f", "#ff000000", "#ff1c1c1e", "#ff3a3a3c", "#ff2c2c2e", "#ffffffff", True),
     ("silver_luxury", "Silver Luxury \u2013 \u0627\u0644\u0641\u0636\u064a", "#ffc9cdd3", "#fff4f5f7", "#ffffffff", "#ffaeb4bd", "#ff1b2330", False),
@@ -92,7 +92,19 @@ def main() -> int:
     t = must_sub(t, '.field public static final DEFAULT_LAYOUT_ID:Ljava/lang/String; = "8"', f'.field public static final DEFAULT_LAYOUT_ID:Ljava/lang/String; = "{default}"')
     t = must_sub(t, '    const-string v3, "8"\n\n    .line 266', f'    const-string v3, "{default}"\n\n    .line 266')
     t = must_sub(t, '    const-string v0, "8"\n\n    invoke-interface {p1, p2, v0}, Landroid/content/SharedPreferences;->getString', f'    const-string v0, "{default}"\n\n    invoke-interface {{p1, p2, v0}}, Landroid/content/SharedPreferences;->getString')
+    # Theme flag: modifier-key labels use the theme text color (not hard-coded white) for new themes.
+    t = must_sub(t, "    :cond_3\n    sget-boolean v5, Lcom/android/inputmethod/latin/DictionaryEditor;->mUseCustomBackgrounColors:Z",
+                 "    :cond_3\n    const/4 v5, 0x0\n\n    const/16 v6, 0x9\n\n    if-lt p1, v6, :pa_old_skin\n\n    const/4 v5, 0x1\n\n    :pa_old_skin\n    sput-boolean v5, Lcom/android/inputmethod/latin/LatinKeyboard;->mPaTheme:Z\n\n    sget-boolean v5, Lcom/android/inputmethod/latin/DictionaryEditor;->mUseCustomBackgrounColors:Z")
     cal.write_text(t, encoding="utf-8")
+    lk = project / "smali/com/android/inputmethod/latin/LatinKeyboard.smali"
+    k = lk.read_text(encoding="utf-8")
+    k = must_sub(k, ".field public static mHintColor:I", ".field public static mHintColor:I\n\n.field public static mPaTheme:Z")
+    lk.write_text(k, encoding="utf-8")
+    bv = project / "smali/com/android/inputmethod/latin/LatinKeyboardBaseView.smali"
+    b = bv.read_text(encoding="utf-8")
+    b = must_sub(b, "    if-eqz v3, :cond_1e\n\n    .line 968\n    const/4 v3, -0x1\n",
+                 "    if-eqz v3, :cond_1e\n\n    sget-boolean v3, Lcom/android/inputmethod/latin/LatinKeyboard;->mPaTheme:Z\n\n    if-nez v3, :cond_1e\n\n    .line 968\n    const/4 v3, -0x1\n")
+    bv.write_text(b, encoding="utf-8")
 
     sk = project / "smali/com/android/inputmethod/latin/SkinSelector.smali"
     s = sk.read_text(encoding="utf-8")

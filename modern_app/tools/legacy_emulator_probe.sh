@@ -127,6 +127,7 @@ for T in "${TL[@]}"; do
 done
 # persistence: kill the IME process, reopen a text field, the last theme must still be active
 adb shell am force-stop $PKG; sleep 2
+adb shell ime enable $IME; adb shell ime set $IME; sleep 2
 adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1; sleep 4
 dump th_ui_a; python3 "$OUT/uitap.py" "$OUT/th_ui_a.xml" "text:search" > "$OUT/th-search.txt"; read SX SY < "$OUT/th-search.txt" || true
 [ -n "${SX:-}" ] && adb shell input tap $SX $SY; sleep 3
