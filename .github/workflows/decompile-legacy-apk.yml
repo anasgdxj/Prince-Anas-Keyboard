@@ -178,6 +178,7 @@ jobs:
           python3 modern_app/tools/restyle_preferences.py work/output/apktool-full | tee work/output/settings-redesign.log
           python3 modern_app/tools/restyle_candidate_ui.py work/output/apktool-full | tee work/output/candidate-ui-redesign.log
           python3 modern_app/tools/restyle_dialogs.py work/output/apktool-full | tee work/output/dialog-redesign.log
+          python3 modern_app/tools/restyle_keyboard_popups.py work/output/apktool-full | tee work/output/keyboard-popup-redesign.log
           python3 modern_app/tools/add_prince_themes.py work/output/apktool-full | tee work/output/themes.log
 
           # Replace the original splash, setup and home view hierarchies with the
