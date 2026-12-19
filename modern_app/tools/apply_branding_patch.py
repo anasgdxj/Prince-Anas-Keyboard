@@ -678,6 +678,7 @@ def update_decoded_res_xml(project: Path, report: list[str]) -> None:
     """Brand/link rewrite for resource XML that APKTool decodes to text (layouts, keyboards, menus)."""
     res = project / "res"
     changed = 0
+    empty_ns = 0
     for path in res.rglob("*.xml") if res.is_dir() else []:
         if path.parent.name.startswith("values"):
             continue
@@ -686,10 +687,14 @@ def update_decoded_res_xml(project: Path, report: list[str]) -> None:
         except (UnicodeDecodeError, OSError):
             continue
         updated = brand_transform(text)
+        # APKTool decodes the app's custom attribute namespace as an empty URI, which aapt2 rejects
+        # ("must not undeclare prefix"). res-auto resolves to the app's own attributes.
+        updated, ns_fixed = re.subn(r'xmlns:([A-Za-z][\w-]*)=""', r'xmlns:\1="http://schemas.android.com/apk/res-auto"', updated)
+        empty_ns += ns_fixed
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             changed += 1
-    report.append(f"Updated legacy brand/link text in {changed} decoded resource XML files")
+    report.append(f"Updated legacy brand/link text in {changed} decoded resource XML files; repaired {empty_ns} empty namespace declarations")
 
 
 def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
