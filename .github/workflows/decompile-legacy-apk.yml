@@ -175,6 +175,7 @@ jobs:
           python3 modern_app/tools/apply_branding_patch.py "$PROJECT_DIR" | tee work/output/branding-patch.log
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
           python3 modern_app/tools/redesign_legacy_ui.py work/output/apktool-full | tee work/output/ui-redesign.log
+          python3 modern_app/tools/restyle_preferences.py work/output/apktool-full | tee work/output/settings-redesign.log
           python3 modern_app/tools/add_prince_themes.py work/output/apktool-full | tee work/output/themes.log
 
           # Replace the original splash, setup and home view hierarchies with the
