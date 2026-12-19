@@ -29,6 +29,21 @@ def elf_info(data: bytes) -> str:
     machine = {3:"x86", 8:"MIPS", 40:"ARM", 62:"x86_64", 183:"AArch64"}.get(machine_num, f"e_machine={machine_num}")
     return f"{elf_class} {machine}"
 
+def min_load_alignment(data: bytes) -> int:
+    """Smallest p_align of PT_LOAD segments in an ELF64 little-endian file (0 if none)."""
+    import struct
+    if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return 0
+    phoff = struct.unpack_from("<Q", data, 32)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 54)
+    aligns = []
+    for i in range(phnum):
+        off = phoff + i * phentsize
+        p_type = struct.unpack_from("<I", data, off)[0]
+        if p_type == 1:
+            aligns.append(struct.unpack_from("<Q", data, off + 48)[0])
+    return min(aligns) if aligns else 0
+
 def native_methods(path: Path) -> dict[str, str]:
     found = {}
     if not path.exists(): return found
@@ -86,6 +101,34 @@ def main() -> int:
             arm64_path = f"lib/arm64-v8a/{ENGINE}"
             arm64_present = arm64_path in names
             arm64_valid = arm64_present and elf_info(apk.read(arm64_path)) == "ELF64 AArch64"
+            arm64_align_ok = arm64_present and min_load_alignment(apk.read(arm64_path)) >= 16384
+            lines.append(f"- {arm64_path} minimum LOAD alignment: {min_load_alignment(apk.read(arm64_path)) if arm64_present else 'n/a'} (16 KB pages require >= 16384)")
+            v7a_path = f"lib/armeabi-v7a/{ENGINE}"
+            v7a_valid = v7a_path in names and elf_info(apk.read(v7a_path)) == "ELF32 ARM"
+            x64_path = f"lib/x86_64/{ENGINE}"
+            x64_valid = x64_path in names and elf_info(apk.read(x64_path)) == "ELF64 x86_64"
+            unexpected_abis = [a for a in abi_dirs if a not in ("arm64-v8a", "armeabi-v7a", "x86_64")]
+            lines.append(f"- ARMv7 engine valid (ELF32 ARM): {'yes' if v7a_valid else 'no'}; x86_64 engine valid: {'yes' if x64_valid else 'no'}; unexpected legacy ABI dirs: {unexpected_abis or 'none'}")
+            infos = {i.filename: i for i in apk.infolist()}
+            storage_problems = []
+            if "resources.arsc" in infos and infos["resources.arsc"].compress_type != zipfile.ZIP_STORED:
+                storage_problems.append("resources.arsc is compressed")
+            for n in libs:
+                if infos[n].compress_type != zipfile.ZIP_STORED:
+                    storage_problems.append(f"{n} is compressed")
+            dict_count = 0
+            for i in apk.infolist():
+                if i.file_size > 4096 and not i.filename.startswith(("lib/", "classes")):
+                    head = apk.read(i.filename)[:4]
+                    if head[:2] == b"\x78\xb1" and head[2:4] == b"\x01\x00":
+                        dict_count += 1
+                        if i.compress_type != zipfile.ZIP_STORED:
+                            storage_problems.append(f"dictionary {i.filename.encode('unicode_escape').decode()} is compressed")
+            lines.append(f"- LatinIME dictionaries found: {dict_count}")
+            if dict_count == 0:
+                storage_problems.append("no LatinIME dictionary found")
+            storage_ok = not storage_problems
+            lines.extend(f"- STORAGE PROBLEM: {p}" for p in storage_problems)
     except zipfile.BadZipFile as exc:
         print(f"Invalid APK ZIP: {exc}", file=sys.stderr); return 2
     lines.extend(["", "## Original JNI API compatibility"])
@@ -108,10 +151,13 @@ def main() -> int:
         "- The legacy Smali API uses jint handles; native pointers must remain native pointers.",
         f"- Registry/JNI adapter static checks: {'passed' if bridge_ok else 'failed'}"])
     if bridge_missing: lines.extend(f"- Incomplete: {item}" for item in bridge_missing)
-    ready = bool(arm64_valid and contract_ok and bridge_ok)
+    ready = bool(v7a_valid and x64_valid and not unexpected_abis and arm64_valid and arm64_align_ok and storage_ok and contract_ok and bridge_ok)
     lines.extend(["", "## Release decision",
         f"- ARM64 engine library present: {'yes' if arm64_present else 'no'}",
         f"- ARM64 ELF class/machine valid: {'yes' if arm64_valid else 'no'}",
+        f"- ARMv7 / x86_64 engine libraries valid, no stale legacy ABIs: {'yes' if (v7a_valid and x64_valid and not unexpected_abis) else 'no'}",
+        f"- ARM64 library 16 KB page aligned: {'yes' if arm64_align_ok else 'no'}",
+        f"- resources.arsc, native libraries and dictionaries stored uncompressed: {'yes' if storage_ok else 'no'}",
         f"- Original JNI descriptors match Smali: {'yes' if contract_ok else 'no'}",
         f"- 64-bit-safe handle bridge static checks: {'yes' if bridge_ok else 'no'}",
         f"- Release-ready by static ABI checks: {'yes' if ready else 'NO'}",
