@@ -43,8 +43,9 @@ def main() -> None:
         if value not in source:
             raise SystemExit("BackupPro lost a required legacy findViewById contract: " + value)
     for callback in REQUIRED_CALLBACKS:
-        if f"->{callback}(Landroid/view/View;)V" not in source:
-            raise SystemExit("BackupPro callback method missing: " + callback)
+        declaration = f".method public {callback}(Landroid/view/View;)V"
+        if declaration not in source:
+            raise SystemExit("BackupPro callback method declaration missing: " + callback)
 
     for value in (
         marker,
