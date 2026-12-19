@@ -8,6 +8,10 @@ on:
       - "modern_app/tools/**"
       - "modern_app/native/**"
       - "modern_app/ui_src/**"
+      - "modern_app/gradle/**"
+      - "modern_app/prepare_gradle_from_smali.py"
+      - "modern_app/add_crash_diagnostics.py"
+      - "modern_app/inject_legacy_dex.py"
       - "NOTICE.md"
       - "LICENSES/**"
 
@@ -21,6 +25,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up JDK 17 for the native UI bridge
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 9.6.0 for the native UI bridge
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Install Android SDK platform and build tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36.1 build-tools;36.1.0'
 
       - name: Install required utilities
         shell: bash
@@ -156,6 +176,36 @@ jobs:
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
           python3 modern_app/tools/redesign_legacy_ui.py work/output/apktool-full | tee work/output/ui-redesign.log
           python3 modern_app/tools/add_prince_themes.py work/output/apktool-full | tee work/output/themes.log
+
+          # Replace the original splash, setup and home view hierarchies with the
+          # compiled native Java UI while retaining their legacy Activities and callbacks.
+          python3 modern_app/tools/patch_splash_ui.py --project work/output/apktool-full | tee work/output/splash-ui-bridge.log
+          python3 modern_app/tools/patch_home_ui.py --project work/output/apktool-full | tee work/output/home-ui-bridge.log
+          python3 modern_app/tools/patch_setup_ui.py --project work/output/apktool-full | tee work/output/setup-ui-bridge.log
+
+          # Prepare a separate Gradle DEX source. The Apktool project remains the owner
+          # of the final manifest, resources, dictionaries, assets and native libraries.
+          python3 modern_app/prepare_gradle_from_smali.py \
+            --apktool-project work/output/apktool-full \
+            --bytecode-project work/output/apktool-gradle \
+            --project-root modern_app/gradle | tee work/output/ui-bridge-prepare.log
+          python3 modern_app/add_crash_diagnostics.py work/output/apktool-full work/output/apktool-gradle | tee work/output/crash-diagnostics-bridge.log
+
+          # Assert all three legacy Activity entry points now call the matching new UI.
+          grep -q 'SplashUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/MainActivity.smali
+          grep -q 'HomeUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/HomeActivity.smali
+          grep -q 'SetupUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/SwitchLangActivity.smali
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SplashUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/HomeUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SetupUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/CrashCaptureApplication.java
+
+          # Compile Java bridge classes into an application-owned DEX. No Android
+          # runtime or legacy engine classes are replaced by this Gradle APK.
+          gradle --no-daemon --stacktrace --project-dir modern_app/gradle :app:assembleDebug \
+            2>&1 | tee work/output/ui-bridge-gradle-build.log
+          test -s modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk
+
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
           if grep -q '<original-package' work/output/apktool-full/AndroidManifest.xml; then
@@ -169,6 +219,21 @@ jobs:
           echo "$BUILD_STATUS" > work/output/apktool-build.exit-code
           if [ "$BUILD_STATUS" -eq 0 ]; then
             test -s work/output/Prince-Anas-Keyboard-unsigned.apk
+
+            # Merge only the app-owned Java bridge DEX into the Apktool-built APK.
+            # The injector rejects duplicate/platform classes and requires every UI bridge.
+            python3 modern_app/inject_legacy_dex.py \
+              --gradle-apk modern_app/gradle/app/build/outputs/apk/debug/app-debug.apk \
+              --legacy-apk work/output/Prince-Anas-Keyboard-unsigned.apk \
+              --output work/output/Prince-Anas-Keyboard-bridged-unsigned.apk \
+              --required-class 'Lcom/anasgdxj/princekeyboard/BuildMarker;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/CrashCaptureApplication;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/SplashUi;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/HomeUi;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/SetupUi;' \
+              2>&1 | tee work/output/ui-bridge-dex-injection.log
+            mv work/output/Prince-Anas-Keyboard-bridged-unsigned.apk work/output/Prince-Anas-Keyboard-unsigned.apk
+
             unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
             echo "Unsigned APK build succeeded: $(stat -c%s work/output/Prince-Anas-Keyboard-unsigned.apk) bytes"
           else
@@ -228,13 +293,28 @@ jobs:
           print('Verified package ID, min/target SDK, launcher icon/activity, labels, IME service, permission, action and metadata.')
           PY
           unzip -tq work/output/Prince-Anas-Keyboard-unsigned.apk
+          python3 - <<'PY'
+          import sys, zipfile
+          sys.path.insert(0, "modern_app")
+          from inject_legacy_dex import dex_defined_classes, list_dex
+          apk = "work/output/Prince-Anas-Keyboard-unsigned.apk"
+          required = {
+              "Lcom/anasgdxj/princekeyboard/BuildMarker;",
+              "Lcom/anasgdxj/princekeyboard/CrashCaptureApplication;",
+              "Lcom/anasgdxj/princekeyboard/ui/SplashUi;",
+              "Lcom/anasgdxj/princekeyboard/ui/HomeUi;",
+              "Lcom/anasgdxj/princekeyboard/ui/SetupUi;",
+          }
+          with zipfile.ZipFile(apk) as archive:
+              defined = set()
+              for name in list_dex(archive.namelist()):
+                  defined.update(dex_defined_classes(archive.read(name)))
+          missing = sorted(required - defined)
+          if missing:
+              raise SystemExit("Final APK is missing UI bridge DEX classes: " + ", ".join(missing))
+          print("FINAL_UI_BRIDGE_CLASSES_PRESENT=" + ", ".join(sorted(required)))
+          PY
           sha256sum work/output/Prince-Anas-Keyboard-unsigned.apk | tee work/output/unsigned-apk.sha256
-      - name: Install official Android SDK Build Tools
-        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'build-tools;36.1.0'
-
       - name: Install Android NDK separately
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         shell: bash
