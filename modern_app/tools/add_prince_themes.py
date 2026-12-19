@@ -14,12 +14,12 @@ from pathlib import Path
 
 # name, arabic label, keyboard bg, key, key pressed, special/checked key, text, dark?
 THEMES = [
-    ("royal_gold", "Royal Gold \u2013 \u0627\u0644\u0630\u0647\u0628\u064a \u0627\u0644\u0645\u0644\u0643\u064a", "#ff120d05", "#ff2e2412", "#ff5c4818", "#ff201a0c", "#ffe8c866", True),
-    ("midnight_navy", "Midnight Navy \u2013 \u0627\u0644\u0644\u064a\u0644 \u0627\u0644\u0643\u062d\u0644\u064a", "#ff0b1f44", "#ff1c3466", "#ff2e4d8a", "#ff0f2a5c", "#fff4daa4", True),
-    ("pure_black", "Pure Black \u2013 \u0627\u0644\u0623\u0633\u0648\u062f", "#ff000000", "#ff1c1c1e", "#ff3a3a3c", "#ff2c2c2e", "#ffffffff", True),
-    ("silver_luxury", "Silver Luxury \u2013 \u0627\u0644\u0641\u0636\u064a", "#ffc9cdd3", "#fff4f5f7", "#ffffffff", "#ffaeb4bd", "#ff1b2330", False),
-    ("warm_sand", "Warm Sand \u2013 \u0627\u0644\u0631\u0645\u0644\u064a \u0627\u0644\u062f\u0627\u0641\u0626", "#ffd9c7a3", "#fffaf1de", "#ffffffff", "#ffc3a971", "#ff4a3719", False),
-    ("classic_light", "Classic Light \u2013 \u0627\u0644\u0641\u0627\u062a\u062d \u0627\u0644\u0643\u0644\u0627\u0633\u064a\u0643\u064a", "#ffe4e6ea", "#ffffffff", "#ffd0d4db", "#ffbfc4cd", "#ff202124", False),
+    ("royal_gold", "\u0627\u0644\u0630\u0647\u0628\u064a \u0627\u0644\u0645\u0644\u0643\u064a", "#ff120d05", "#ff2e2412", "#ff5c4818", "#ff201a0c", "#ffe8c866", True),
+    ("midnight_navy", "\u0627\u0644\u0644\u064a\u0644 \u0627\u0644\u0643\u062d\u0644\u064a", "#ff0b1f44", "#ff1c3466", "#ff2e4d8a", "#ff0f2a5c", "#fff4daa4", True),
+    ("pure_black", "\u0627\u0644\u0623\u0633\u0648\u062f \u0627\u0644\u0646\u0642\u064a", "#ff000000", "#ff1c1c1e", "#ff3a3a3c", "#ff2c2c2e", "#ffffffff", True),
+    ("silver_luxury", "\u0627\u0644\u0641\u0636\u064a \u0627\u0644\u0641\u0627\u062e\u0631", "#ffc9cdd3", "#fff4f5f7", "#ffffffff", "#ffaeb4bd", "#ff1b2330", False),
+    ("warm_sand", "\u0627\u0644\u0631\u0645\u0644\u064a \u0627\u0644\u062f\u0627\u0641\u0626", "#ffd9c7a3", "#fffaf1de", "#ffffffff", "#ffc3a971", "#ff4a3719", False),
+    ("classic_light", "\u0627\u0644\u0641\u0627\u062a\u062d \u0627\u0644\u0643\u0644\u0627\u0633\u064a\u0643\u064a", "#ffe4e6ea", "#ffffffff", "#ffd0d4db", "#ffbfc4cd", "#ff202124", False),
 ]
 BASE_INDEX = 9  # original skins use 0-8
 
@@ -57,6 +57,104 @@ def must_sub(text: str, old: str, new: str, count: int = 1) -> str:
     return text.replace(old, new)
 
 
+
+def apply_selector_branding(project: Path) -> None:
+    """Brand the legacy ListActivity theme picker without changing selection behavior."""
+    manifest = project / "AndroidManifest.xml"
+    xml = manifest.read_text(encoding="utf-8")
+    selector = re.compile(
+        r'<activity\\b(?=[^>]*android:name="com\\.android\\.inputmethod\\.latin\\.SkinSelector")[^>]*>',
+        re.DOTALL,
+    )
+    matches = list(selector.finditer(xml))
+    if len(matches) != 1:
+        raise RuntimeError(f"Expected one SkinSelector activity in manifest, found {len(matches)}")
+    tag = matches[0].group(0)
+    if 'android:theme="@style/PrinceAnasSkinSelector"' not in tag:
+        if 'android:theme="' in tag:
+            tag = re.sub(
+                r'android:theme="[^"]+"',
+                'android:theme="@style/PrinceAnasSkinSelector"',
+                tag,
+                count=1,
+            )
+        else:
+            tag = tag[:-1] + ' android:theme="@style/PrinceAnasSkinSelector">'
+        xml = xml[:matches[0].start()] + tag + xml[matches[0].end():]
+        manifest.write_text(xml, encoding="utf-8")
+
+    values = project / "res" / "values"
+    values.mkdir(parents=True, exist_ok=True)
+    styles_path = values / "styles.xml"
+    styles = styles_path.read_text(encoding="utf-8")
+    if 'name="PrinceAnasSkinSelector"' not in styles:
+        style_block = """
+    <style name="PrinceAnasSkinSelector" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">#121D30</item>
+        <item name="android:colorPrimaryDark">#0B1220</item>
+        <item name="android:colorAccent">#D5B56D</item>
+        <item name="android:colorControlActivated">#D5B56D</item>
+        <item name="android:colorControlHighlight">#33D5B56D</item>
+        <item name="android:windowBackground">#0B1220</item>
+        <item name="android:colorBackground">#0B1220</item>
+        <item name="android:textColorPrimary">#F4F0E6</item>
+        <item name="android:textColorSecondary">#AEB8C8</item>
+        <item name="android:statusBarColor">#0B1220</item>
+        <item name="android:navigationBarColor">#0B1220</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:listDivider">@drawable/pa_theme_divider</item>
+        <item name="android:actionBarStyle">@style/PrinceAnasSkinSelector.ActionBar</item>
+    </style>
+    <style name="PrinceAnasSkinSelector.ActionBar" parent="@android:style/Widget.Material.ActionBar.Solid">
+        <item name="android:background">#121D30</item>
+        <item name="android:titleTextStyle">@style/PrinceAnasSkinSelector.ActionBarTitle</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+    <style name="PrinceAnasSkinSelector.ActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
+        <item name="android:textColor">#D5B56D</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+"""
+        if "</resources>" not in styles:
+            raise RuntimeError("Could not locate resources closing tag in values/styles.xml")
+        styles_path.write_text(styles.replace("</resources>", style_block + "</resources>", 1), encoding="utf-8")
+
+    divider = project / "res" / "drawable" / "pa_theme_divider.xml"
+    divider.parent.mkdir(parents=True, exist_ok=True)
+    if not divider.exists():
+        divider.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\\n'
+            '<shape xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+            '    <size android:height="1dp" />\\n'
+            '    <solid android:color="#33415A" />\\n'
+            '</shape>\\n',
+            encoding="utf-8",
+        )
+
+    for relative, label in (
+        ("values/strings.xml", "Prince Anas Themes"),
+        ("values-ar/strings.xml", "ثيمات البرنس أنس"),
+    ):
+        string_file = project / "res" / relative
+        if not string_file.is_file():
+            raise FileNotFoundError(string_file)
+        text = string_file.read_text(encoding="utf-8")
+        updated, count = re.subn(
+            r'(<string\\s+name="skins_title"\\s*>).*?(</string>)',
+            lambda m: m.group(1) + label + m.group(2),
+            text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        if count != 1:
+            raise RuntimeError(f"Expected skins_title in {relative}, found {count}")
+        string_file.write_text(updated, encoding="utf-8")
+
+    assert 'android:name="com.android.inputmethod.latin.SkinSelector"' in manifest.read_text(encoding="utf-8")
+    print("Branded the original SkinSelector with the navy/gold theme; selection and preference logic unchanged.")
+
+
 def main() -> int:
     project = Path(sys.argv[1])
     res = project / "res"
@@ -64,6 +162,7 @@ def main() -> int:
     ptext = pub.read_text(encoding="utf-8")
     if "input_pa_royal_gold" in ptext:
         print("themes already present")
+        apply_selector_branding(project)
         return 0
     ids = [int(x, 16) for x in re.findall(r'type="layout"[^>]*id="(0x[0-9a-f]+)"', ptext)]
     next_id = max(ids) + 1
@@ -114,6 +213,7 @@ def main() -> int:
         puts += f'    const/16 v1, 0x{BASE_INDEX + i:x}\n\n    const-string v2, "{smali_escape(th[1])}"\n\n    aput-object v2, v0, v1\n\n'
     s = must_sub(s, "    iput-object v0, p0, Lcom/android/inputmethod/latin/SkinSelector;->names:[Ljava/lang/String;", puts + "    iput-object v0, p0, Lcom/android/inputmethod/latin/SkinSelector;->names:[Ljava/lang/String;")
     sk.write_text(s, encoding="utf-8")
+    apply_selector_branding(project)
     print(f"Added {len(THEMES)} themes at skin indices {BASE_INDEX}-{total-1}; default skin {default}")
     return 0
 
