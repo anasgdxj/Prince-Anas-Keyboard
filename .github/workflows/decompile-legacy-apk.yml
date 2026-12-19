@@ -154,6 +154,7 @@ jobs:
           echo "Eligible original source tree: $SMALI_COUNT Smali files; core IME classes present."
           python3 modern_app/tools/apply_branding_patch.py "$PROJECT_DIR" | tee work/output/branding-patch.log
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
+          python3 modern_app/tools/redesign_legacy_ui.py work/output/apktool-full | tee work/output/ui-redesign.log
           test -s work/output/apktool-full/res/mipmap-mdpi/ic_launcher.png
           test -s work/output/apktool-full/res/mipmap-xxxhdpi/ic_launcher.png
           if grep -q '<original-package' work/output/apktool-full/AndroidManifest.xml; then
@@ -291,24 +292,26 @@ jobs:
           cmake --build work/engine-test --parallel 2 --target engine_dictionary_test
           for d in work/dicts/*.bin; do work/engine-test/engine_dictionary_test "$d" | tee -a work/output/engine-dictionary-test.txt; done
 
-      - name: Build ARM64 legacy LatinIME engine
+      - name: Build legacy LatinIME engine (arm64-v8a, armeabi-v7a, x86_64)
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''
         shell: bash
         run: |
           set -euo pipefail
           NDK_DIR="$ANDROID_HOME/ndk/27.2.12479018"
           test -f "$NDK_DIR/build/cmake/android.toolchain.cmake"
-          cmake -S modern_app/native/latinime_legacy -B work/native-arm64 \
-            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-24 \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build work/native-arm64 --parallel 2 --verbose
-          test -s work/native-arm64/libjni_latinime_pt2_new.so
-          mkdir -p work/native-inject/lib/arm64-v8a
-          cp work/native-arm64/libjni_latinime_pt2_new.so work/native-inject/lib/arm64-v8a/
-          (cd work/native-inject && zip -0 -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/arm64-v8a/libjni_latinime_pt2_new.so)
-          unzip -l work/output/Prince-Anas-Keyboard-unsigned.apk | grep 'lib/arm64-v8a/libjni_latinime_pt2_new.so'
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            cmake -S modern_app/native/latinime_legacy -B work/native-$ABI \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=$ABI \
+              -DANDROID_PLATFORM=android-24 \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build work/native-$ABI --parallel 2
+            test -s work/native-$ABI/libjni_latinime_pt2_new.so
+            mkdir -p work/native-inject/lib/$ABI
+            cp work/native-$ABI/libjni_latinime_pt2_new.so work/native-inject/lib/$ABI/
+            (cd work/native-inject && zip -0 -q -u "$GITHUB_WORKSPACE/work/output/Prince-Anas-Keyboard-unsigned.apk" lib/$ABI/libjni_latinime_pt2_new.so)
+          done
+          unzip -l work/output/Prince-Anas-Keyboard-unsigned.apk | grep 'lib/.*libjni_latinime_pt2_new.so'
 
       - name: Store resources, native libraries and dictionaries uncompressed
         if: success() && hashFiles('work/output/Prince-Anas-Keyboard-unsigned.apk') != ''

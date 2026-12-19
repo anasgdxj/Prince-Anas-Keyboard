@@ -284,6 +284,12 @@ def strip_appcloner(project: Path, report: list[str]) -> None:
             if "Lcom/applisto" in t or "Lcom/swift/sandhook" in t or "Landhook/" in t:
                 raise RuntimeError(f"Dangling reference to removed AppCloner/SandHook layer: {f}")
     removed_libs = 0
+    # Legacy mips/armeabi/x86 engine binaries are obsolete (no such devices on supported Android);
+    # arm64-v8a, armeabi-v7a and x86_64 engines are rebuilt from source in CI.
+    for abi in ("mips", "mips64", "armeabi", "x86"):
+        if (project / "lib" / abi).is_dir():
+            shutil.rmtree(project / "lib" / abi)
+            removed_libs += 1
     for lib in list((project / "lib").glob("*/libsandhook*.so")) + list((project / "lib").glob("*/libappcloner.so")):
         lib.unlink()
         removed_libs += 1
