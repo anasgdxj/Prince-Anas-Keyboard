@@ -254,6 +254,42 @@ def update_resources(project: Path, report: list[str]) -> None:
                 report.append(f"Updated approved brand/link details in {strings.relative_to(project)}:{key}")
 
 
+def strip_appcloner(project: Path, report: list[str]) -> None:
+    """Remove the injected AppCloner/SandHook runtime-modding layer.
+
+    It is not part of the keyboard engine: no keyboard smali references it (verified by grep in
+    the decompiled project). On modern Android it shows "modding options are no longer
+    supported" and terminates the app at start-up.
+    """
+    import shutil
+    path = project / "AndroidManifest.xml"
+    text = path.read_text(encoding="utf-8")
+    name = r'android:name="com\.applisto\.appcloner[^"]*"'
+    text, a = re.subn(r'\s*<(provider|service|receiver|activity)\b[^>]*?' + name + r'[^>]*?/>', '', text, flags=re.DOTALL)
+    text, b = re.subn(r'\s*<(provider|service|receiver|activity)\b[^>]*?' + name + r'[^>]*?(?<!/)>.*?</\1>', '', text, flags=re.DOTALL)
+    text, c = re.subn(r'\s*<meta-data\b[^>]*?' + name + r'[^>]*?/>', '', text)
+    if 'applisto' in text:
+        raise RuntimeError("AppCloner references remain in manifest")
+    path.write_text(text, encoding="utf-8")
+    removed_dirs = 0
+    for smali in project.glob("smali*"):
+        for rel in ("com/applisto", "com/swift/sandhook", "andhook"):
+            target = smali / rel
+            if target.is_dir():
+                shutil.rmtree(target)
+                removed_dirs += 1
+    for root in project.glob("smali*"):
+        for f in root.rglob("*.smali"):
+            t = f.read_text(encoding="utf-8", errors="ignore")
+            if "Lcom/applisto" in t or "Lcom/swift/sandhook" in t or "Landhook/" in t:
+                raise RuntimeError(f"Dangling reference to removed AppCloner/SandHook layer: {f}")
+    removed_libs = 0
+    for lib in list((project / "lib").glob("*/libsandhook*.so")) + list((project / "lib").glob("*/libappcloner.so")):
+        lib.unlink()
+        removed_libs += 1
+    report.append(f"Removed AppCloner/SandHook layer: {a + b} manifest components, {c} meta-data, {removed_dirs} smali packages, {removed_libs} native libs")
+
+
 def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     pair = ENCRYPTED_SOCIAL_REPLACEMENTS.get(path.name)
     if pair is None:
@@ -869,6 +905,7 @@ def main() -> int:
 
     report: list[str] = []
     update_manifest(project, report)
+    strip_appcloner(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
     update_smali(project, report)
