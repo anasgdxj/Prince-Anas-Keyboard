@@ -58,29 +58,26 @@ def must_sub(text: str, old: str, new: str, count: int = 1) -> str:
 
 
 
+
 def apply_selector_branding(project: Path) -> None:
     """Brand the legacy ListActivity theme picker without changing selection behavior."""
     manifest = project / "AndroidManifest.xml"
     xml = manifest.read_text(encoding="utf-8")
-    selector = re.compile(
-        r'<activity\\b(?=[^>]*android:name="com\\.android\\.inputmethod\\.latin\\.SkinSelector")[^>]*>',
-        re.DOTALL,
-    )
-    matches = list(selector.finditer(xml))
-    if len(matches) != 1:
-        raise RuntimeError(f"Expected one SkinSelector activity in manifest, found {len(matches)}")
-    tag = matches[0].group(0)
+    target = 'android:name="com.android.inputmethod.latin.SkinSelector"'
+    if xml.count(target) != 1:
+        raise RuntimeError(f"Expected one SkinSelector activity in manifest, found {xml.count(target)}")
+    name_at = xml.index(target)
+    tag_start = xml.rfind("<activity", 0, name_at)
+    tag_end = xml.find(">", name_at)
+    if tag_start < 0 or tag_end < 0:
+        raise RuntimeError("Could not isolate SkinSelector activity tag")
+    tag = xml[tag_start:tag_end + 1]
     if 'android:theme="@style/PrinceAnasSkinSelector"' not in tag:
         if 'android:theme="' in tag:
-            tag = re.sub(
-                r'android:theme="[^"]+"',
-                'android:theme="@style/PrinceAnasSkinSelector"',
-                tag,
-                count=1,
-            )
+            tag = re.sub(r'android:theme="[^"]+"', 'android:theme="@style/PrinceAnasSkinSelector"', tag, count=1)
         else:
             tag = tag[:-1] + ' android:theme="@style/PrinceAnasSkinSelector">'
-        xml = xml[:matches[0].start()] + tag + xml[matches[0].end():]
+        xml = xml[:tag_start] + tag + xml[tag_end + 1:]
         manifest.write_text(xml, encoding="utf-8")
 
     values = project / "res" / "values"
@@ -123,37 +120,30 @@ def apply_selector_branding(project: Path) -> None:
     divider = project / "res" / "drawable" / "pa_theme_divider.xml"
     divider.parent.mkdir(parents=True, exist_ok=True)
     if not divider.exists():
-        divider.write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\\n'
-            '<shape xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-            '    <size android:height="1dp" />\\n'
-            '    <solid android:color="#33415A" />\\n'
-            '</shape>\\n',
-            encoding="utf-8",
-        )
+        divider.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <size android:height="1dp" />
+    <solid android:color="#33415A" />
+</shape>
+""", encoding="utf-8")
 
-    for relative, label in (
-        ("values/strings.xml", "Prince Anas Themes"),
-        ("values-ar/strings.xml", "ثيمات البرنس أنس"),
+    for relative, old_value, label in (
+        ("values/strings.xml", "Keyboard Themes", "Prince Anas Themes"),
+        ("values-ar/strings.xml", "الثيمات", "ثيمات البرنس أنس"),
     ):
         string_file = project / "res" / relative
         if not string_file.is_file():
             raise FileNotFoundError(string_file)
         text = string_file.read_text(encoding="utf-8")
-        updated, count = re.subn(
-            r'(<string\\s+name="skins_title"\\s*>).*?(</string>)',
-            lambda m: m.group(1) + label + m.group(2),
-            text,
-            count=1,
-            flags=re.DOTALL,
-        )
-        if count != 1:
-            raise RuntimeError(f"Expected skins_title in {relative}, found {count}")
-        string_file.write_text(updated, encoding="utf-8")
+        old_tag = f'<string name="skins_title">{old_value}</string>'
+        new_tag = f'<string name="skins_title">{label}</string>'
+        if old_tag in text:
+            text = text.replace(old_tag, new_tag, 1)
+        elif new_tag not in text:
+            raise RuntimeError(f"Could not find skins_title in {relative}")
+        string_file.write_text(text, encoding="utf-8")
 
-    assert 'android:name="com.android.inputmethod.latin.SkinSelector"' in manifest.read_text(encoding="utf-8")
     print("Branded the original SkinSelector with the navy/gold theme; selection and preference logic unchanged.")
-
 
 def main() -> int:
     project = Path(sys.argv[1])
