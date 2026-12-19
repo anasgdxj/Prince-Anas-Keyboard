@@ -25,19 +25,29 @@ adb shell ime set $IME >> "$OUT/ime-enable.txt" 2>&1
 adb shell settings get secure default_input_method > "$OUT/ime-default.txt"
 adb shell ime list -s >> "$OUT/ime-default.txt"
 adb shell input keyevent KEYCODE_HOME
-adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > "$OUT/contact-start.txt" 2>&1
-sleep 8
-adb shell uiautomator dump /sdcard/ui0.xml >/dev/null 2>&1; adb pull /sdcard/ui0.xml "$OUT/ui0.xml" >/dev/null 2>&1
-adb shell screencap -p /sdcard/t0.png && adb pull /sdcard/t0.png "$OUT/ime0.png" >/dev/null 2>&1
-# tap the first EditText found in the UI dump
-python3 - "$OUT/ui0.xml" > "$OUT/edit-tap.txt" <<'PY'
+cat > "$OUT/uitap.py" <<'PY'
 import re,sys
-x=open(sys.argv[1],encoding='utf-8').read()
-for m in re.finditer(r'<node[^>]*class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
-    a,b,c,d=map(int,m.groups()); print((a+c)//2,(b+d)//2); break
+# usage: uitap.py ui.xml edit|text:<substr>   -> prints "x y" center of first match
+x=open(sys.argv[1],encoding='utf-8').read(); mode=sys.argv[2]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not b: continue
+    ok = ('class="android.widget.EditText"' in n) if mode=='edit' else (mode[5:].lower() in (re.search(r'text="([^"]*)"',n).group(1)+' '+re.search(r'content-desc="([^"]*)"',n).group(1)).lower())
+    if ok:
+        a,bb,c,d=map(int,b.groups()); print((a+c)//2,(bb+d)//2); break
 PY
-cat "$OUT/edit-tap.txt"
+dump() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /sdcard/$1.xml "$OUT/$1.xml" >/dev/null 2>&1; }
+adb shell am start -n com.android.settings/.Settings > "$OUT/contact-start.txt" 2>&1
+sleep 6; dump ui0
+adb shell screencap -p /sdcard/t0.png && adb pull /sdcard/t0.png "$OUT/ime0.png" >/dev/null 2>&1
+python3 "$OUT/uitap.py" "$OUT/ui0.xml" "text:search" > "$OUT/search-tap.txt"
+read SX SY < "$OUT/search-tap.txt" || true
+[ -n "${SX:-}" ] && adb shell input tap $SX $SY
+sleep 4; dump ui1
+python3 "$OUT/uitap.py" "$OUT/ui1.xml" edit > "$OUT/edit-tap.txt"
 read X Y < "$OUT/edit-tap.txt" || true
+cat "$OUT/edit-tap.txt"
 [ -n "${X:-}" ] && adb shell input tap $X $Y
 sleep 5
 adb shell screencap -p /sdcard/t1.png && adb pull /sdcard/t1.png "$OUT/ime1.png" >/dev/null 2>&1
