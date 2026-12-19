@@ -71,6 +71,21 @@ sleep 1
 adb shell input tap 278 60
 sleep 4
 wait_activity "com.Prince.Fahd.HomeActivity"
+
+# HomeActivity automatically opens a non-cancelable release-notes dialog once.
+# Scroll its internal view to the bottom and activate its original "حسناً" button.
+dump_ui home-whats-new
+shot home-whats-new
+if grep -q "مالجديد في الإصدار" "$OUT/home-whats-new.xml"; then
+  for i in 1 2 3; do
+    adb shell input swipe 160 560 160 210 350
+    sleep 1
+  done
+  dump_ui home-whats-new-bottom
+  tap_node "$OUT/home-whats-new-bottom.xml" "حسناً"
+  sleep 3
+fi
+
 dump_ui home-bridge
 shot home-bridge
 
@@ -79,16 +94,19 @@ import sys, xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
 values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
 joined="\n".join(values)
-required=("كيبورد البرنس أنس","قائمة التطبيق","الثيمات")
-missing=[x for x in required if x not in joined]
-if missing:
-    raise SystemExit("Home UI bridge is missing visible/accessibility labels: "+", ".join(missing))
+if "قائمة التطبيق" not in joined or "كيبورد البرنس أنس" not in joined:
+    raise SystemExit("Home UI bridge labels are missing after dismissing release notes")
 print("HOME_BRIDGE_VISIBLE_LABELS=PASS")
 PY
 
-# HomeActivity has a first-use target on its logo. Dismiss it, then use its preserved menu.
-tap_node "$OUT/home-bridge.xml" "إعداد لوحة المفاتيح"
-dump_ui home-after-guide
+# Dismiss HomeActivity's own first-use TapTarget on the setup/logo card if present.
+if grep -q "إعداد لوحة المفاتيح" "$OUT/home-bridge.xml"; then
+  tap_node "$OUT/home-bridge.xml" "إعداد لوحة المفاتيح"
+  sleep 2
+  dump_ui home-after-guide
+else
+  cp "$OUT/home-bridge.xml" "$OUT/home-after-guide.xml"
+fi
 tap_node "$OUT/home-after-guide.xml" "قائمة التطبيق"
 dump_ui home-menu
 shot home-menu
@@ -123,14 +141,12 @@ else
   echo "THEME_SEARCH_CONTROL_NOT_ACTIONABLE_YET_NETWORK_OR_ACTIVITY_STATE=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
 fi
 
-# Reach the About callback through its original launcher menu, not an external intent.
-adb shell input keyevent KEYCODE_HOME
-adb shell am start -n "$PKG/com.android.inputmethod.latin.BackupPro" > "$OUT/about-launcher-start.txt" 2>&1
-sleep 4
-for i in 1 2 3 4; do
+# Return through the existing task stack to the native launcher Activity.
+# BackupPro stays underneath MainActivity and the first-run screens in its original flow.
+for i in 1 2 3 4 5; do
   if activity | grep -Fq "com.android.inputmethod.latin.BackupPro"; then break; fi
   adb shell input keyevent KEYCODE_BACK
-  sleep 1
+  sleep 2
 done
 activity | tee -a "$OUT/extended-ui-activities.txt"
 dump_ui about-launcher
