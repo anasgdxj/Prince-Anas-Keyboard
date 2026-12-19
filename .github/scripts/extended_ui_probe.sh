@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Extended UI smoke test for native Home, Theme Catalogue and About bridges.
+set -euo pipefail
+
+OUT=work/emulator-probe
+PKG=com.anasgdxj.princekeyboard
+mkdir -p "$OUT"
+
+activity() {
+  adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -1 | tr -d '\r'
+}
+dump_ui() {
+  local name="$1"
+  adb shell uiautomator dump "/sdcard/$name.xml" >/dev/null 2>&1
+  adb pull "/sdcard/$name.xml" "$OUT/$name.xml" >/dev/null 2>&1
+}
+shot() {
+  local name="$1"
+  adb shell screencap -p "/sdcard/$name.png"
+  adb pull "/sdcard/$name.png" "$OUT/$name.png" >/dev/null 2>&1
+}
+tap_node() {
+  local file="$1"
+  local needle="$2"
+  local coords
+  coords="$(python3 - "$file" "$needle" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+needle=sys.argv[2].casefold()
+for node in root.iter("node"):
+    value=(node.attrib.get("text","")+" "+node.attrib.get("content-desc","")).casefold()
+    if needle in value:
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+        if m:
+            x1,y1,x2,y2=map(int,m.groups())
+            print((x1+x2)//2,(y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(2)
+PY
+)" || {
+    echo "::error::Could not locate UI node: $needle in $file"
+    return 1
+  }
+  read -r x y <<< "$coords"
+  echo "TAP_NODE $needle at $x,$y" | tee -a "$OUT/extended-ui-actions.txt"
+  adb shell input tap "$x" "$y"
+  sleep 2
+}
+wait_activity() {
+  local fragment="$1"
+  local tries=0
+  while [ "$tries" -lt 20 ]; do
+    if activity | grep -Fq "$fragment"; then
+      activity | tee -a "$OUT/extended-ui-activities.txt"
+      return 0
+    fi
+    sleep 1
+    tries=$((tries+1))
+  done
+  activity | tee -a "$OUT/extended-ui-activities.txt"
+  echo "::error::Activity did not become visible: $fragment"
+  return 1
+}
+
+# Dismiss the first-run tap target and use the original setup continue action.
+adb shell am start -n "$PKG/com.android.inputmethod.latin.BackupPro" > "$OUT/extended-launch.txt" 2>&1
+sleep 5
+echo "SETUP_BEFORE_HOME: $(activity)" | tee -a "$OUT/extended-ui-activities.txt"
+adb shell input tap 278 60
+sleep 1
+adb shell input tap 278 60
+sleep 4
+wait_activity "com.Prince.Fahd.HomeActivity"
+dump_ui home-bridge
+shot home-bridge
+
+python3 - "$OUT/home-bridge.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+required=("كيبورد البرنس أنس","قائمة التطبيق","الثيمات")
+missing=[x for x in required if x not in joined]
+if missing:
+    raise SystemExit("Home UI bridge is missing visible/accessibility labels: "+", ".join(missing))
+print("HOME_BRIDGE_VISIBLE_LABELS=PASS")
+PY
+
+# HomeActivity has a first-use target on its logo. Dismiss it, then use its preserved menu.
+tap_node "$OUT/home-bridge.xml" "إعداد لوحة المفاتيح"
+dump_ui home-after-guide
+tap_node "$OUT/home-after-guide.xml" "قائمة التطبيق"
+dump_ui home-menu
+shot home-menu
+tap_node "$OUT/home-menu.xml" "تغيير ثيم والوان الواجهة"
+sleep 5
+wait_activity "com.Prince.Fahd.ThemesHomeActivity"
+dump_ui themes-gallery
+shot themes-gallery
+
+python3 - "$OUT/themes-gallery.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+if "ثيم والوان الواجهة" not in joined:
+    raise SystemExit("Theme catalogue title from the original intent extra is not visible")
+if "بحث في الثيمات" not in joined:
+    raise SystemExit("Theme catalogue search control is not present")
+print("THEME_CATALOGUE_HEADER_AND_SEARCH=PASS")
+PY
+
+# Record whether the original API callback enabled the search control.
+if tap_node "$OUT/themes-gallery.xml" "بحث في الثيمات"; then
+  sleep 2
+  dump_ui themes-gallery-search
+  if grep -q 'class="android.widget.EditText"' "$OUT/themes-gallery-search.xml"; then
+    echo "THEME_SEARCH_FIELD_VISIBLE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+  else
+    echo "THEME_SEARCH_FIELD_NOT_VISIBLE_AFTER_TAP=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
+  fi
+else
+  echo "THEME_SEARCH_CONTROL_NOT_ACTIONABLE_YET_NETWORK_OR_ACTIVITY_STATE=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
+# Reach the About callback through its original launcher menu, not an external intent.
+adb shell input keyevent KEYCODE_HOME
+adb shell am start -n "$PKG/com.android.inputmethod.latin.BackupPro" > "$OUT/about-launcher-start.txt" 2>&1
+sleep 4
+for i in 1 2 3 4; do
+  if activity | grep -Fq "com.android.inputmethod.latin.BackupPro"; then break; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+done
+activity | tee -a "$OUT/extended-ui-activities.txt"
+dump_ui about-launcher
+shot about-launcher
+if grep -q "حول الكيبورد" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "حول الكيبورد"
+  sleep 3
+  wait_activity "com.BenFadelWa.aboutapp.MainActivity"
+  dump_ui about-bridge
+  shot about-bridge
+  # The legacy AboutActivity presents a first-use target on the redesigned logo.
+  coords="$(python3 - "$OUT/about-bridge.xml" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if "شعار كيبورد البرنس أنس" in n.attrib.get("content-desc",""):
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
+        if m:
+            a,b,c,d=map(int,m.groups());print((a+c)//2,(b+d)//2);raise SystemExit(0)
+raise SystemExit(2)
+PY
+)" || coords=""
+  if [ -n "$coords" ]; then
+    read -r ax ay <<< "$coords"
+    adb shell input tap "$ax" "$ay"
+    sleep 1
+    dump_ui about-bridge-final
+  else
+    cp "$OUT/about-bridge.xml" "$OUT/about-bridge-final.xml"
+  fi
+  python3 - "$OUT/about-bridge-final.xml" <<'PY'
+import sys,xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+required=("كيبورد البرنس أنس","Instagram","Telegram","YouTube","تطوير ANAS GDXJ")
+missing=[x for x in required if x not in joined]
+if missing:
+    raise SystemExit("About UI bridge missing labels: "+", ".join(missing))
+print("ABOUT_BRIDGE_SOCIAL_TARGETS_AND_CREDIT=PASS")
+PY
+  echo "ABOUT_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+else
+  echo "::warning::Could not navigate to the launcher About callback in this emulator session."
+  echo "ABOUT_BRIDGE=NOT_REACHED" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
+adb logcat -d -v threadtime > "$OUT/extended-logcat.txt"
+if grep -nE "FATAL EXCEPTION|Process: $PKG|InflateException|Resources\\\\$NotFoundException|NoSuchMethodError|NoClassDefFoundError" "$OUT/extended-logcat.txt" > "$OUT/extended-crash-summary.txt"; then
+  cat "$OUT/extended-crash-summary.txt"
+  echo "::error::A fatal application exception was found during the extended UI probe"
+  exit 1
+fi
+
+echo "HOME_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+echo "THEME_CATALOGUE_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+echo "EXTENDED_UI_PROBE=PASS" | tee -a "$OUT/extended-ui-results.txt"

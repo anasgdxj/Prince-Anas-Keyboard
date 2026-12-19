@@ -5,7 +5,7 @@ on:
     paths: [".github/workflows/legacy-emulator-probe.yml", "modern_app/tools/legacy_emulator_probe.sh"]
 env:
   # Run of "Decompile legacy keyboard APK" whose release APK is probed.
-  APK_RUN_ID: "50460496814"
+  APK_RUN_ID: "50461374579"
 permissions:
   contents: read
   actions: read
@@ -29,7 +29,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash modern_app/tools/legacy_emulator_probe.sh
+          script: |
+            bash modern_app/tools/legacy_emulator_probe.sh
+            bash .github/scripts/extended_ui_probe.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
