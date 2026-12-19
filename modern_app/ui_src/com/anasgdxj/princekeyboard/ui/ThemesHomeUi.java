@@ -63,13 +63,24 @@ public final class ThemesHomeUi {
         frameParams.setMargins(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 8));
         root.addView(headerFrame, frameParams);
 
-        LinearLayout header = linear(activity, ID_LINEAR1, LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
+        // Two-level responsive header: title/navigation above, search controls below.
+        // Keep every legacy view ID and widget type so ThemesHomeActivity callbacks remain intact.
+        LinearLayout header = linear(activity, ID_LINEAR1, LinearLayout.VERTICAL);
         header.setPadding(dp(activity, 4), dp(activity, 3), dp(activity, 4), dp(activity, 3));
         header.setBackgroundColor(SURFACE);
-        ImageView back = image(activity, ID_BACK, android.R.drawable.ic_media_previous, "رجوع");
-        header.addView(back, iconParams(activity));
 
+        LinearLayout titleRow = linear(activity, View.NO_ID, LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView back = image(activity, ID_BACK, android.R.drawable.ic_media_previous, "رجوع");
+        titleRow.addView(back, iconParams(activity));
+
+        TextView title = text(activity, ID_TITLE, "معرض الثيمات", 19, GOLD, true);
+        title.setGravity(Gravity.CENTER);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, dp(activity, 44), 1f));
+        header.addView(titleRow, new LinearLayout.LayoutParams(-1, dp(activity, 46)));
+
+        LinearLayout searchRow = linear(activity, View.NO_ID, LinearLayout.HORIZONTAL);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
         EditText search = new EditText(activity);
         search.setId(ID_SEARCH);
         search.setSingleLine(true);
@@ -82,21 +93,18 @@ public final class ThemesHomeUi {
         search.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
         search.setBackground(round(RAISED, dp(activity, 12)));
         LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(0, dp(activity, 46), 1f);
-        searchParams.setMargins(dp(activity, 7), 0, dp(activity, 7), 0);
-        header.addView(search, searchParams);
-
-        TextView title = text(activity, ID_TITLE, "معرض الثيمات", 18, GOLD, true);
-        title.setGravity(Gravity.CENTER);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        searchParams.setMargins(dp(activity, 5), dp(activity, 5), dp(activity, 5), dp(activity, 3));
+        searchRow.addView(search, searchParams);
 
         ImageView clear = image(activity, ID_CLEAR,
                 android.R.drawable.ic_menu_close_clear_cancel, "مسح البحث");
-        header.addView(clear, iconParams(activity));
+        searchRow.addView(clear, iconParams(activity));
         ImageView searchAction = image(activity, ID_SEARCH_ACTION,
                 android.R.drawable.ic_menu_search, "بحث في الثيمات");
-        header.addView(searchAction, iconParams(activity));
+        LinearLayout.LayoutParams actionParams = iconParams(activity);
+        actionParams.leftMargin = dp(activity, 5);
+        searchRow.addView(searchAction, actionParams);
+        header.addView(searchRow, new LinearLayout.LayoutParams(-1, dp(activity, 52)));
         headerFrame.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout divider = linear(activity, ID_LINEAR2, LinearLayout.HORIZONTAL);
