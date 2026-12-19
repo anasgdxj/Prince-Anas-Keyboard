@@ -296,6 +296,34 @@ def strip_appcloner(project: Path, report: list[str]) -> None:
     report.append(f"Removed AppCloner/SandHook layer: {a + b} manifest components, {c} meta-data, {removed_dirs} smali packages, {removed_libs} native libs")
 
 
+def fix_contacts_permission(project: Path, report: list[str]) -> None:
+    """READ_CONTACTS is a runtime permission at targetSdk 30; without it the IME service crashed in
+    onCreate (SecurityException from ContactsDictionary). Contact-name suggestions become optional."""
+    f = project / "smali/com/android/inputmethod/latin/ContactsDictionary.smali"
+    if not f.is_file():
+        raise RuntimeError("ContactsDictionary.smali missing")
+    t = f.read_text(encoding="utf-8")
+    if "pa_contacts_guard" in t:
+        return
+    old_reg = "    invoke-virtual {v0, v1, v2, v3}, Landroid/content/ContentResolver;->registerContentObserver(Landroid/net/Uri;ZLandroid/database/ContentObserver;)V\n"
+    if t.count(old_reg) != 1:
+        raise RuntimeError("registerContentObserver call not found exactly once")
+    new_reg = ("    :try_start_pa_contacts_guard\n" + old_reg +
+               "    :try_end_pa_contacts_guard\n"
+               "    .catch Ljava/lang/SecurityException; {:try_start_pa_contacts_guard .. :try_end_pa_contacts_guard} :catch_pa_contacts_guard\n"
+               "    goto :goto_pa_contacts_guard\n"
+               "    :catch_pa_contacts_guard\n"
+               "    move-exception v1\n"
+               "    :goto_pa_contacts_guard\n")
+    t = t.replace(old_reg, new_reg)
+    old_catch = "    .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0\n\n    .line 94"
+    if t.count(old_catch) != 1:
+        raise RuntimeError("loadDictionaryAsync catch not found exactly once")
+    t = t.replace(old_catch, "    .catch Ljava/lang/RuntimeException; {:try_start_0 .. :try_end_0} :catch_0\n\n    .line 94")
+    f.write_text(t, encoding="utf-8")
+    report.append("Guarded ContactsDictionary against missing READ_CONTACTS runtime permission (IME no longer crashes on create)")
+
+
 def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     pair = ENCRYPTED_SOCIAL_REPLACEMENTS.get(path.name)
     if pair is None:
@@ -938,6 +966,7 @@ def main() -> int:
     report: list[str] = []
     update_manifest(project, report)
     strip_appcloner(project, report)
+    fix_contacts_permission(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
     update_smali(project, report)
