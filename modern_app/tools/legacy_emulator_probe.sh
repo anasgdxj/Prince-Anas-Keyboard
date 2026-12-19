@@ -18,6 +18,10 @@ grep -nE "FATAL EXCEPTION|AndroidRuntime|Process: |ANR|Caused by|UnsatisfiedLink
 adb shell ime list -a -s > "$OUT/ime-list.txt" 2>&1
 cat "$OUT/crash-summary.txt" | head -60
 
+# ---- Dismiss the legacy tap-target tutorial overlay and capture the redesigned screens ----
+for i in 1 2 3; do adb shell input tap 160 290; sleep 2; adb shell screencap -p /sdcard/d$i.png; adb pull /sdcard/d$i.png "$OUT/after-tutorial$i.png" >/dev/null 2>&1; done
+adb shell dumpsys activity activities | grep -E "mResumedActivity" > "$OUT/resumed-after-tutorial.txt"
+
 # ---- IME runtime test ----
 IME=$PKG/com.android.inputmethod.latin.DictionaryEditor
 adb shell ime enable $IME > "$OUT/ime-enable.txt" 2>&1
