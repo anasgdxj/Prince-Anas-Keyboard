@@ -186,6 +186,7 @@ jobs:
           python3 modern_app/tools/patch_setup_ui.py --project work/output/apktool-full | tee work/output/setup-ui-bridge.log
           python3 modern_app/tools/patch_themes_home_ui.py --project work/output/apktool-full | tee work/output/themes-home-ui-bridge.log
           python3 modern_app/tools/patch_about_ui.py --project work/output/apktool-full | tee work/output/about-ui-bridge.log
+          python3 modern_app/tools/patch_launcher_ui.py --project work/output/apktool-full | tee work/output/launcher-ui-bridge.log
 
           # Prepare a separate Gradle DEX source. The Apktool project remains the owner
           # of the final manifest, resources, dictionaries, assets and native libraries.
@@ -201,11 +202,13 @@ jobs:
           grep -q 'SetupUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/SwitchLangActivity.smali
           grep -q 'ThemesHomeUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/ThemesHomeActivity.smali
           grep -q 'AboutUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/BenFadelWa/aboutapp/MainActivity.smali
+          grep -q 'LauncherUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/android/inputmethod/latin/BackupPro.smali
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SplashUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/HomeUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SetupUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/ThemesHomeUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/AboutUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/LauncherUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/CrashCaptureApplication.java
 
           # Compile Java bridge classes into an application-owned DEX. No Android
@@ -241,6 +244,7 @@ jobs:
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/SetupUi;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/ThemesHomeUi;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/AboutUi;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/LauncherUi;' \
               2>&1 | tee work/output/ui-bridge-dex-injection.log
             mv work/output/Prince-Anas-Keyboard-bridged-unsigned.apk work/output/Prince-Anas-Keyboard-unsigned.apk
 
@@ -316,6 +320,7 @@ jobs:
               "Lcom/anasgdxj/princekeyboard/ui/SetupUi;",
               "Lcom/anasgdxj/princekeyboard/ui/ThemesHomeUi;",
               "Lcom/anasgdxj/princekeyboard/ui/AboutUi;",
+              "Lcom/anasgdxj/princekeyboard/ui/LauncherUi;",
           }
           with zipfile.ZipFile(apk) as archive:
               defined = set()
