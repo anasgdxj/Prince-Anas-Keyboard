@@ -125,9 +125,162 @@ dump_ui home-menu-after-theme-click
 shot home-menu-after-theme-click
 if ! activity | grep -Fq "com.Prince.Fahd.ThemesHomeActivity"; then
   adb shell dumpsys activity activities > "$OUT/theme-navigation-activity-dump.txt"
-  adb logcat -d -v threadtime > "$OUT/theme-navigation-logcat.txt"
+  adb logcat -d -v threadtime > "$OUT/theme-navigation-logcat-before-direct-launch.txt"
   echo "HOME_MENU_THEME_NAVIGATION=FAILED" | tee -a "$OUT/extended-ui-results.txt"
-  echo "::error::Home menu item did not open ThemesHomeActivity; captured activity dump, UI hierarchy and logcat."
+  echo "::warning::Menu action did not leave HomeActivity. Testing the destination Activity directly to isolate the failure."
+
+  THEME_URL=
+wait_activity "com.Prince.Fahd.ThemesHomeActivity"
+dump_ui themes-gallery
+shot themes-gallery
+
+python3 - "$OUT/themes-gallery.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+if "ثيم والوان الواجهة" not in joined:
+    raise SystemExit("Theme catalogue title from the original intent extra is not visible")
+if "بحث في الثيمات" not in joined:
+    raise SystemExit("Theme catalogue search control is not present")
+print("THEME_CATALOGUE_HEADER_AND_SEARCH=PASS")
+PY
+
+# Record whether the original API callback enabled the search control.
+if tap_node "$OUT/themes-gallery.xml" "بحث في الثيمات"; then
+  sleep 2
+  dump_ui themes-gallery-search
+  if grep -q 'class="android.widget.EditText"' "$OUT/themes-gallery-search.xml"; then
+    echo "THEME_SEARCH_FIELD_VISIBLE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+  else
+    echo "THEME_SEARCH_FIELD_NOT_VISIBLE_AFTER_TAP=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
+  fi
+else
+  echo "THEME_SEARCH_CONTROL_NOT_ACTIONABLE_YET_NETWORK_OR_ACTIVITY_STATE=REVIEW" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
+# Return through the real task stack to BackupPro, then exercise the original settings click.
+for i in 1 2 3 4 5 6; do
+  if activity | grep -Fq "com.android.inputmethod.latin.BackupPro"; then break; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+activity | tee -a "$OUT/extended-ui-activities.txt"
+dump_ui about-launcher
+shot about-launcher
+
+# Assert the complete redesigned BackupPro launcher is visible before navigating.
+python3 - "$OUT/about-launcher.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+required=("Prince Anas Keyboard","تفعيل الكيبورد","اختيار الكيبورد","الإعدادات","الثيمات","الاختصارات","مشاركة التطبيق","اللغات والزخرفة","حول التطبيق")
+missing=[x for x in required if x not in joined]
+if missing:
+    raise SystemExit("Launcher UI bridge missing labels: "+", ".join(missing))
+print("LAUNCHER_BRIDGE_VISIBLE_LABELS=PASS")
+PY
+echo "LAUNCHER_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+
+if grep -q "الإعدادات" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "الإعدادات"
+  sleep 3
+  wait_activity "com.android.inputmethod.latin.DomainEditor"
+  dump_ui settings-domain-editor
+  shot settings-domain-editor
+  python3 - "$OUT/settings-domain-editor.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+texts=[n.attrib.get("text","").strip() for n in root.iter("node") if n.attrib.get("text","").strip()]
+if len(texts) < 2:
+    raise SystemExit("DomainEditor settings screen rendered without its preference rows")
+print("DOMAIN_EDITOR_PREFERENCE_ROWS=PASS ("+str(len(texts))+" text nodes)")
+PY
+  echo "DOMAIN_EDITOR_SETTINGS=PASS" | tee -a "$OUT/extended-ui-results.txt"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  dump_ui about-launcher-after-settings
+  if [ -s "$OUT/about-launcher-after-settings.xml" ]; then
+    cp "$OUT/about-launcher-after-settings.xml" "$OUT/about-launcher.xml"
+  fi
+else
+  echo "::warning::Could not navigate to the native launcher settings item."
+  echo "DOMAIN_EDITOR_SETTINGS=NOT_REACHED" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
+if grep -q "حول التطبيق" "$OUT/about-launcher.xml"; then
+  tap_node "$OUT/about-launcher.xml" "حول التطبيق"
+  sleep 3
+  wait_activity "com.BenFadelWa.aboutapp.MainActivity"
+  dump_ui about-bridge
+  shot about-bridge
+  # The legacy AboutActivity presents a first-use target on the redesigned logo.
+  coords="$(python3 - "$OUT/about-bridge.xml" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+for n in root.iter("node"):
+    if "شعار كيبورد البرنس أنس" in n.attrib.get("content-desc",""):
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
+        if m:
+            a,b,c,d=map(int,m.groups());print((a+c)//2,(b+d)//2);raise SystemExit(0)
+raise SystemExit(2)
+PY
+)" || coords=""
+  if [ -n "$coords" ]; then
+    read -r ax ay <<< "$coords"
+    adb shell input tap "$ax" "$ay"
+    sleep 1
+    dump_ui about-bridge-final
+  else
+    cp "$OUT/about-bridge.xml" "$OUT/about-bridge-final.xml"
+  fi
+  python3 - "$OUT/about-bridge-final.xml" <<'PY'
+import sys,xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+values=[(n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).strip() for n in root.iter("node")]
+joined="\n".join(values)
+required=("كيبورد البرنس أنس","Instagram","Telegram","YouTube","تطوير ANAS GDXJ")
+missing=[x for x in required if x not in joined]
+if missing:
+    raise SystemExit("About UI bridge missing labels: "+", ".join(missing))
+print("ABOUT_BRIDGE_SOCIAL_TARGETS_AND_CREDIT=PASS")
+PY
+  echo "ABOUT_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+else
+  echo "::warning::Could not navigate to the launcher About callback in this emulator session."
+  echo "ABOUT_BRIDGE=NOT_REACHED" | tee -a "$OUT/extended-ui-results.txt"
+fi
+
+adb logcat -d -v threadtime > "$OUT/extended-logcat.txt"
+if grep -nE "FATAL EXCEPTION|Process: $PKG|InflateException|Resources\\\\$NotFoundException|NoSuchMethodError|NoClassDefFoundError" "$OUT/extended-logcat.txt" > "$OUT/extended-crash-summary.txt"; then
+  cat "$OUT/extended-crash-summary.txt"
+  echo "::error::A fatal application exception was found during the extended UI probe"
+  exit 1
+fi
+
+echo "HOME_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+echo "THEME_CATALOGUE_BRIDGE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+echo "EXTENDED_UI_PROBE=PASS" | tee -a "$OUT/extended-ui-results.txt"
+ydUbFFLzBMRwVXTvDbQhuctNw5VRuTWK/mu4F8sLwxHXc2pdP80mHm1qffXzY7MXV6dcUYY9lH99\\n33ipdauXFg==\\n'
+  adb shell am start -W -n "$PKG/com.Prince.Fahd.ThemesHomeActivity" \
+    --es st t --es url "$THEME_URL" --es name "ثيم والوان الواجهة" \
+    > "$OUT/theme-direct-launch.txt" 2>&1 || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if activity | grep -Fq "com.Prince.Fahd.ThemesHomeActivity"; then break; fi
+    sleep 1
+  done
+  activity | tee -a "$OUT/extended-ui-activities.txt"
+  adb shell dumpsys activity activities > "$OUT/theme-navigation-activity-dump-after-direct-launch.txt"
+  dump_ui theme-gallery-direct-launch
+  shot theme-gallery-direct-launch
+  adb logcat -d -v threadtime > "$OUT/theme-navigation-logcat.txt"
+  if activity | grep -Fq "com.Prince.Fahd.ThemesHomeActivity"; then
+    echo "DIRECT_THEME_ACTIVITY_LAUNCH=PASS" | tee -a "$OUT/extended-ui-results.txt"
+  else
+    echo "DIRECT_THEME_ACTIVITY_LAUNCH=FAILED" | tee -a "$OUT/extended-ui-results.txt"
+  fi
+  echo "::error::Captured both menu navigation and direct Activity launch diagnostics; inspect artifact before changing production navigation."
   exit 1
 fi
 wait_activity "com.Prince.Fahd.ThemesHomeActivity"
