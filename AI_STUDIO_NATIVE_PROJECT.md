@@ -22,10 +22,11 @@
 - Autotext database and editor integration.
 - Legacy home/setup/about/shortcuts screens and dialogs.
 - Remote theme catalogue, comments, rating and related server contracts.
-- Runtime wiring from the active keyboard service to the JNI engine, dictionary asset extraction/loading, ABI packaging verification and real-dictionary suggestion tests.
+- The Kotlin `LegacyLatinImeEngine` facade now manages dictionary/proximity handles, suggestions, bigrams and word validation, but is not yet called by the live IME service.
+- Copying the verified original dictionary payloads into the editable app resources, loading them into app storage, connecting candidate UI to the engine and physical-device suggestion tests.
 
 ## Release safety
-The original JNI engine is now being compiled as part of the editable Android module; CI must confirm all four ABI libraries are packaged before this milestone is considered build-verified. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
+The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
 
 
 ## Legacy dictionary asset inventory (verified 2026-12-20)
