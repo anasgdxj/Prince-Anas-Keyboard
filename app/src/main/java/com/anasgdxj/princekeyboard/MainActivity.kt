@@ -404,10 +404,7 @@ private fun ShortcutsScreen(repository: AutotextRepository, onBack: () -> Unit) 
             confirmButton = {
                 TextButton(onClick = {
                     runCatching {
-                        if (editingKey != null && !editingKey.equals(keyText.trim(), true)) {
-                            repository.delete(editingKey!!)
-                        }
-                        repository.save(keyText, valueText)
+                        repository.save(keyText, valueText, editingKey)
                     }.onSuccess {
                         reload()
                         editorVisible = false

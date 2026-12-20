@@ -60,7 +60,7 @@ class AutotextRepository(context: Context) {
     }
 
     @Synchronized
-    fun save(key: String, value: String) {
+    fun save(key: String, value: String, previousKey: String? = null) {
         val cleanKey = key.trim()
         require(cleanKey.isNotEmpty()) { "اكتب اختصاراً قبل الحفظ." }
         require(cleanKey.length <= MAX_KEY_LENGTH) { "الاختصار أطول من الحد المسموح." }
@@ -71,6 +71,9 @@ class AutotextRepository(context: Context) {
         try {
             database.beginTransaction()
             try {
+                if (!previousKey.isNullOrBlank() && !previousKey.trim().equals(cleanKey, ignoreCase = true)) {
+                    database.delete(TABLE_NAME, "key = ? COLLATE NOCASE", arrayOf(previousKey.trim()))
+                }
                 val update = ContentValues().apply { put("value", value) }
                 val changed = database.update(
                     TABLE_NAME,
@@ -111,7 +114,7 @@ class AutotextRepository(context: Context) {
         check(parent == null || parent.isDirectory || parent.mkdirs()) {
             "تعذر إنشاء مجلد قاعدة الاختصارات."
         }
-        val database = SQLiteDatabase.openOrCreateDatabase(file, null)
+        val database = SQLiteDatabase.openOrCreateDatabase(file.absolutePath, null)
         try {
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS $TABLE_NAME (" +

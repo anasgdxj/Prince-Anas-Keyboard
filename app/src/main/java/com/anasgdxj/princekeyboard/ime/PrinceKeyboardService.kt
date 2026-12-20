@@ -38,7 +38,7 @@ class PrinceKeyboardService : InputMethodService() {
 
                 fun playKeySound() {
                     if (soundEnabled) {
-                        runCatching { audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS) }
+                        runCatching { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK) }
                     }
                 }
 
