@@ -39,9 +39,9 @@ def main() -> None:
     # have changed the old hex values. Target the default assignments by field,
     # so both the untouched and intermediate navy/white palette are accepted.
     default_palette = {
-        "colour": "#D5B56D",
-        "colourBackgrund": "#0B1220",
-        "colourText": "#F4F0E6",
+        "colour": "#F5B742",
+        "colourBackgrund": "#161922",
+        "colourText": "#FFFFFF",
     }
     for field, value in default_palette.items():
         pattern = re.compile(
