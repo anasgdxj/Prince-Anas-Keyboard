@@ -2,26 +2,29 @@
 
 ## Project status
 
-The repository now contains a conventional root-level Android Gradle project:
-- `settings.gradle.kts`, root `build.gradle.kts`, and `gradle.properties`
-- `app/build.gradle.kts`
-- `app/src/main/AndroidManifest.xml`
-- Kotlin source under `app/src/main/java`
-- Jetpack Compose UI and an actual Android `InputMethodService`
-- Input-method metadata under `app/src/main/res/xml/method.xml`
+The repository contains an editable root-level Android Gradle project using Kotlin and Jetpack Compose:
 
-This is a **first native source migration slice**, not a complete source-level port of every legacy feature. It implements the Arabic/English keyboard path, setup screen, both verified original English dictionary assets, the original C++ LatinIME JNI engine, live English keystroke correction candidates and an English next-word candidate strip. Host tests pass on the original dictionaries; bigram data is sparse, and live behavior has not yet been tested on a physical phone. Arabic prediction, user dictionary, theme catalogue, complete settings, autotext database/editor, auxiliary activities and remote services still need migration. Do not claim full feature parity.
+- Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`
+- Android module: `app/build.gradle.kts`
+- Manifest: `app/src/main/AndroidManifest.xml`
+- Kotlin app, IME service and UI: `app/src/main/java`
+- IME metadata: `app/src/main/res/xml/method.xml`
+- Original JNI/C++ engine: `modern_app/native/latinime_legacy`
+- Original dictionaries: `app/src/main/assets/dictionaries`
 
-The legacy APK pipeline remains under `.github/workflows/decompile-legacy-apk.yml`. It is intentionally preserved as the production reference while source parity is developed.
+The native source includes an actual Android `InputMethodService`, Arabic/English entry, English proximity suggestions, a local settings page, four built-in keyboard appearances and basic shortcut CRUD/expansion. Both original English dictionaries are opened through separate native handles. CI builds the project and runs host C++ dictionary tests under ASan/UBSan.
+
+This is a working native migration milestone, **not full source-level feature parity**. See `AI_STUDIO_NATIVE_PROJECT.md` for verified results and remaining work. Arabic prediction, raw touch-coordinate tracking, swipe typing, the complete remote theme catalogue, all legacy screens/actions, advanced shortcut import/export, legacy preference migration and physical-device validation remain pending.
 
 ## Import into Google AI Studio
 
 1. Open Google AI Studio Build.
-2. Select **Android** as the platform (not Web).
-3. Use **Add files (+) → Import from GitHub**.
+2. Select **Android** as the platform, not Web.
+3. Choose **Add files (+) → Import from GitHub**.
 4. Select `anasgdxj/Prince-Anas-Keyboard` and branch `feat/official-update-center`.
-5. Verify that Code view opens the root `settings.gradle.kts` and the `app/` Android module.
-6. Keep the project in Android mode. Reject React, Vite, HTML, PWA or WebView substitutions.
+5. Confirm that Code view opens the root `settings.gradle.kts` and the `app/` module.
+6. Keep the project in Android mode. Do not replace it with React, Vite, HTML, PWA or WebView.
+7. Make edits in Kotlin/Compose and native Android layers; retain the application ID and IME registration contracts below.
 
 ## Native app contract
 
@@ -29,21 +32,19 @@ The legacy APK pipeline remains under `.github/workflows/decompile-legacy-apk.ym
 - Application ID: `com.anasgdxj.princekeyboard`
 - Language/UI: Kotlin + Jetpack Compose
 - IME: `com.anasgdxj.princekeyboard.ime.PrinceKeyboardService`
-- Input-method permission: `android.permission.BIND_INPUT_METHOD`
-- Official updates: https://t.me/PrinceAnasApp_Official
-
-## Source migration rules
-
-1. Continue porting actual behavior from `modern_app/UI_FUNCTION_MAP.md` and `GEMINI.md`; do not make screens that only look functional.
-2. Preserve the keyboard service lifecycle, `InputConnection` operations, Arabic/English key mapping, dictionaries, suggestions, user dictionary and language switching.
-3. Port settings and theme persistence with compatible data migrations.
-4. Keep the existing autotext database schema and connect shortcut editing to the actual suggestion/input engine.
-5. Rebuild the original native dictionary/JNI functionality or replace it only after equivalent behavior and ABI tests.
-6. Preserve the existing APK reconstruction pipeline until the new source project has passed feature parity, signature and physical-device tests.
-7. Never commit keystores, signing passwords, API tokens or user data.
+- Permission: `android.permission.BIND_INPUT_METHOD`
+- Official update channel: https://t.me/PrinceAnasApp_Official
 
 ## Build and validation
 
-Run `gradle assembleDebug` with JDK 17 and Android SDK 36. The CI workflow `.github/workflows/native-android-source.yml` builds the project and validates the IME manifest without launching an emulator.
+The source CI workflow `.github/workflows/native-android-source.yml` uses JDK 17, Android SDK 36, NDK 27.2 and Gradle 8.13. It builds the debug APK, checks four native ABIs and 16 KB ELF alignment, verifies dictionary hashes/JNI descriptors/IME manifest and runs host dictionary tests. It does not launch an emulator.
 
-The debug APK is for source validation only. Do not use it to overwrite an installed release because debug signing is not the release signing identity. Do not publish an update until the release key and package compatibility are verified.
+The debug APK is not signed with the release identity and must not overwrite an installed release. The manual workflow `.github/workflows/native-android-release-candidate.yml` is for a signed physical-device upgrade test; it requires the existing release secrets and checks certificate SHA-256, application ID and version before uploading an artifact. It does not publish a GitHub release.
+
+## Migration and safety rules
+
+1. Preserve `com.anasgdxj.princekeyboard` and the `BIND_INPUT_METHOD` service contract.
+2. Do not commit keystores, signing passwords, API tokens or personal data.
+3. Keep the legacy APK reconstruction workflow until source parity, signing continuity and physical-device behavior are verified.
+4. Never describe a successful CI build as proof of real-device input behavior.
+5. Keep migration gaps documented; do not substitute UI-only mockups for keyboard/database behavior.

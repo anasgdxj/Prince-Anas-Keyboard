@@ -26,19 +26,40 @@
 - Bigram sampling: 0 results for 500 sampled words from dictionary A and 1 result for dictionary B. Do not depend on next-word suggestions as the primary prediction experience.
 - JNI descriptors, IME manifest, packaged native libraries and 16 KB ELF LOAD alignment: **passed**.
 
+## Implemented in the editable Kotlin project
+
+- Native Jetpack Compose dashboard with activation and IME picker actions.
+- Arabic and English typing, symbols panel, optional number row, shift, space, delete and editor-action/newline handling.
+- Original LatinIME JNI engine, both hash-verified English dictionaries and four ABI builds.
+- English keystroke suggestions using a proximity grid derived from key geometry. Current input supplies the centre of the activated key; raw touch-point tracking and swipe typing are not implemented.
+- Next-word bigram lookup after a space. The bundled bigram tables are sparse, so this remains supplementary.
+- Local settings for suggestions, sound, haptic feedback, number row and key height, saved in the new `keyboard_settings` preference file.
+- Four built-in appearances (midnight, carbon, ceramic and twilight), stored in `keyboard_settings`.
+- Basic shortcut editor (add, edit and delete) using the historic `autotext.db` filename and `autotext` table, plus runtime expansion when a shortcut is followed by a space.
+- About page with the official Prince Anas Telegram, Instagram and YouTube destinations.
+- Manual signed device-test workflow. It uploads a candidate only when release secrets are present and the certificate SHA-256 matches the previously verified Prince Anas certificate.
+
+## Verified build and engine results (CI run 50655904152)
+
+- Android Gradle debug build: **passed**.
+- Host LatinIME tests under AddressSanitizer/UndefinedBehaviorSanitizer: **2/2 passed**.
+- Dictionary A: 70,509 words enumerated; 383/387 sampled neighbour-key mistakes corrected to the intended word.
+- Dictionary B: 75,405 words enumerated; 376/378 sampled neighbour-key mistakes corrected to the intended word.
+- JNI descriptors, IME manifest, both dictionary payloads, four packaged ABIs and 16 KB ELF LOAD alignment: **passed**.
+
 ## Not yet migrated from the legacy runtime
 - Full legacy keyboard rendering, gestures, composing behavior, cursor movement and selection handling.
 - True touch-coordinate capture. Current proximity positions are derived from the center of the clicked key; this is not a full touch-tracking implementation.
 - Arabic predictive dictionaries and a user dictionary.
-- Full legacy theme catalogue, skin selection, keyboard height/size settings and complete preference persistence.
-- Autotext database and editor integration.
-- Legacy home/setup/about/shortcuts screens and dialogs.
+- The full remote legacy theme catalogue, remote theme downloads, external skin APK installation and migration of every legacy preference key. The new local appearance catalogue and key-height setting are implemented separately.
+- Advanced legacy AutoText import/export (JSON/CSV), original editor dialogs and migration audit for every stored database variant. Basic CRUD and shortcut expansion are implemented.
+- The complete legacy home action menu, all nine original dialog actions, original setup flow, every auxiliary screen and legacy About interaction layout.
 - Remote theme catalogue, comments, rating and related server contracts.
-- Physical-device validation of typing, suggestions, key geometry, service lifecycle and startup performance.
+- Physical-device validation of typing, suggestions, key geometry, shortcut persistence against an installed legacy version, service lifecycle and startup performance.
 - Complete feature parity with the legacy APK.
 
 ## Release safety
-The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors, both dictionary payloads and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
+The original JNI engine is compiled as part of the editable Android module. CI verifies all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors, both dictionary payloads and the IME manifest. The new manual workflow `.github/workflows/native-android-release-candidate.yml` signs a device-test candidate with existing release secrets and refuses upload unless its certificate fingerprint and package/version contract match. It is not a public release; verify it on a physical device and complete the listed parity work first. The legacy reconstruction pipeline remains available as fallback.
 
 ## Legacy dictionary asset inventory (verified 2026-12-20)
 

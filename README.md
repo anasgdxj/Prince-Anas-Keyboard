@@ -1,33 +1,26 @@
 # Prince Anas Keyboard — كيبورد البرنس أنس
 
-Native Android keyboard project for **Prince Anas Keyboard**.
-
-## Native Android source project
-
-The repository now includes an editable root-level Kotlin/Jetpack Compose Android project in `app/`. It registers a real Android input method service and provides a basic Arabic/English keyboard path.
+Editable native Android keyboard project for **Prince Anas Keyboard**.
 
 - Application ID: `com.anasgdxj.princekeyboard`
 - Display name: `كيبورد البرنس أنس`
 - Native source: `app/src/main/`
-- Google AI Studio instructions: [AI_STUDIO_IMPORT.md](AI_STUDIO_IMPORT.md)
-- Native migration status: [AI_STUDIO_NATIVE_PROJECT.md](AI_STUDIO_NATIVE_PROJECT.md)
+- Google AI Studio import: [AI_STUDIO_IMPORT.md](AI_STUDIO_IMPORT.md)
+- Verified migration status: [AI_STUDIO_NATIVE_PROJECT.md](AI_STUDIO_NATIVE_PROJECT.md)
+- Official updates: https://t.me/PrinceAnasApp_Official
 
-## Important migration boundary
+## Native functionality
 
-The native source project is an initial functional slice, not yet a full source-level port of all features in the legacy APK. The original C++ LatinIME dictionary engine is compiled through CMake and exposed through Kotlin JNI compatibility classes. Both original English dictionaries are committed, hash-verified and opened by the IME. Live English keystroke correction candidates are wired; host ASan/UBSan tests passed with 383/387 and 376/378 neighbour-key corrections on sampled words. Next-word bigram results are sparse (0 and 1 results over 500 sampled words). Arabic prediction, the user dictionary, legacy themes/settings, autotext, auxiliary screens and remote services remain pending, and physical-device typing is not yet verified. Do not treat the debug build as a release update.
+The root project is Kotlin + Jetpack Compose and registers a real Android `InputMethodService`. It includes Arabic/English input, symbols, optional number row, shift, deletion and editor actions. The original LatinIME C++ engine is built through CMake; both original English dictionaries are verified by size, signature and SHA-256, installed into app-private storage and opened through JNI. English proximity candidates are requested while typing and next-word bigrams are queried after a space.
 
-The original APK reconstruction pipeline remains available in `.github/workflows/decompile-legacy-apk.yml` and `modern_app/` until native feature parity and release-signature compatibility are verified.
+The dashboard provides activation, input settings, four bundled keyboard themes, basic shortcut CRUD/expansion against the historic `autotext.db` schema, and official social links. Sound, haptics, key height, number-row visibility, theme selection and suggestion enablement are connected to the keyboard UI.
 
-## Google AI Studio
+## Validation and release boundary
 
-1. Select Android mode in Google AI Studio Build.
-2. Import this GitHub repository and branch `feat/official-update-center`.
-3. Confirm that Code view opens the root `settings.gradle.kts` and `app/` module.
-4. Do not convert the app to a web project.
+- Native source CI: [workflow](.github/workflows/native-android-source.yml)
+- Manual signed device-test candidate: [workflow](.github/workflows/native-android-release-candidate.yml)
+- Legacy APK reconstruction fallback: [workflow](.github/workflows/decompile-legacy-apk.yml)
 
-## CI
+Source CI and host dictionary tests have passed. Host tests do not replace physical-device testing. The candidate workflow checks that the persistent release certificate matches the known Prince Anas identity before uploading an artifact; it does not publish a release.
 
-- `.github/workflows/native-android-source.yml`: compiles the editable native source project and validates the IME manifest. No emulator is used.
-- `.github/workflows/decompile-legacy-apk.yml`: preserves the legacy APK reconstruction/release pipeline.
-
-Official updates: https://t.me/PrinceAnasApp_Official
+**Not yet full parity:** Arabic prediction/user dictionary, raw touch-coordinate processing, swipe typing, the full remote theme catalogue and downloadable skin APKs, all legacy screens and nine home actions, advanced shortcut import/export, full legacy preference migration and real-device verification remain. Do not install the unsigned debug APK over an existing release or publish the native candidate until these gaps and device behavior are reviewed.
