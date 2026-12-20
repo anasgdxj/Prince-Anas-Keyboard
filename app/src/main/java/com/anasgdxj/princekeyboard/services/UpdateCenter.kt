@@ -8,7 +8,6 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
-import kotlin.math.max
 
 object UpdateCenter {
     private const val RELEASE_API =
@@ -40,27 +39,101 @@ object UpdateCenter {
         }
     }
 
-    fun compareReleaseVersions(remote: String, installed: String): Int {
-        fun parts(value: String): List<Int> {
-            val cleaned = value.trimStart('v', 'V')
-            return Regex("[0-9]+")
-                .findAll(cleaned)
-                .take(8)
-                .mapNotNull { it.value.toIntOrNull() }
-                .toList()
+    private data class ParsedVersion(
+        val core: List<Long>,
+        val preRelease: List<String>?,
+    )
+
+    private fun parseVersion(value: String): ParsedVersion? {
+        var normalized = value.trim()
+        if (normalized.startsWith("v", ignoreCase = true)) {
+            normalized = normalized.drop(1)
+        }
+        if (normalized.isEmpty() || normalized.count { it == '+' } > 1) return null
+
+        val buildSeparator = normalized.indexOf('+')
+        val withoutBuild = if (buildSeparator >= 0) normalized.substring(0, buildSeparator) else normalized
+        if (buildSeparator >= 0) {
+            val build = normalized.substring(buildSeparator + 1)
+            if (!isValidIdentifiers(build, allowNumericLeadingZero = true)) return null
         }
 
-        val remoteParts = parts(remote)
-        val installedParts = parts(installed)
-        if (remoteParts.isEmpty() || installedParts.isEmpty()) return 0
+        val preSeparator = withoutBuild.indexOf('-')
+        val coreText = if (preSeparator >= 0) withoutBuild.substring(0, preSeparator) else withoutBuild
+        val preRelease = if (preSeparator >= 0) {
+            val valueAfterDash = withoutBuild.substring(preSeparator + 1)
+            if (!isValidIdentifiers(valueAfterDash, allowNumericLeadingZero = false)) return null
+            valueAfterDash.split('.')
+        } else {
+            null
+        }
 
-        val length = max(remoteParts.size, installedParts.size)
+        val coreTokens = coreText.split('.')
+        if (coreTokens.size !in 1..3) return null
+        val core = coreTokens.map { token ->
+            if (token.isEmpty() || token.any { !it.isDigit() }) return null
+            if (token.length > 1 && token.startsWith('0')) return null
+            token.toLongOrNull() ?: return null
+        }
+        return ParsedVersion(core = core, preRelease = preRelease)
+    }
+
+    private fun isValidIdentifiers(value: String, allowNumericLeadingZero: Boolean): Boolean {
+        if (value.isEmpty()) return false
+        val identifiers = value.split('.')
+        return identifiers.all { identifier ->
+            identifier.isNotEmpty() &&
+                identifier.all { it.isLetterOrDigit() || it == '-' } &&
+                (allowNumericLeadingZero || !identifier.all(Char::isDigit) ||
+                    identifier == "0" || !identifier.startsWith('0'))
+        }
+    }
+
+    private fun comparePreRelease(left: List<String>?, right: List<String>?): Int {
+        if (left == null && right == null) return 0
+        if (left == null) return 1
+        if (right == null) return -1
+
+        val length = minOf(left.size, right.size)
         for (index in 0 until length) {
-            val left = remoteParts.getOrElse(index) { 0 }
-            val right = installedParts.getOrElse(index) { 0 }
-            if (left != right) return if (left < right) -1 else 1
+            val leftIdentifier = left[index]
+            val rightIdentifier = right[index]
+            val leftNumeric = leftIdentifier.all(Char::isDigit)
+            val rightNumeric = rightIdentifier.all(Char::isDigit)
+
+            val result = when {
+                leftNumeric && rightNumeric -> {
+                    when {
+                        leftIdentifier.length < rightIdentifier.length -> -1
+                        leftIdentifier.length > rightIdentifier.length -> 1
+                        else -> leftIdentifier.compareTo(rightIdentifier)
+                    }
+                }
+                leftNumeric -> -1
+                rightNumeric -> 1
+                else -> leftIdentifier.compareTo(rightIdentifier)
+            }
+            if (result != 0) return result.coerceIn(-1, 1)
         }
-        return 0
+
+        return left.size.compareTo(right.size).coerceIn(-1, 1)
+    }
+
+    /**
+     * Compares release tags using SemVer precedence. A stable version sorts after
+     * its prereleases (for example 1.2.0-beta.2 < 1.2.0). Invalid tags return 0.
+     */
+    fun compareReleaseVersions(remote: String, installed: String): Int {
+        val remoteVersion = parseVersion(remote) ?: return 0
+        val installedVersion = parseVersion(installed) ?: return 0
+
+        for (index in 0 until 3) {
+            val left = remoteVersion.core.getOrElse(index) { 0L }
+            val right = installedVersion.core.getOrElse(index) { 0L }
+            if (left < right) return -1
+            if (left > right) return 1
+        }
+        return comparePreRelease(remoteVersion.preRelease, installedVersion.preRelease)
     }
 
     suspend fun fetchLatestRelease(): PublishedRelease? = withContext(Dispatchers.IO) {

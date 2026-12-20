@@ -26,6 +26,7 @@ import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
+import com.anasgdxj.princekeyboard.services.UpdateCenter
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,6 +43,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PrinceAnasVerificationTest {
+
+    @Test
+    fun `release version comparison respects numeric and prerelease ordering`() {
+        assertEquals(1, UpdateCenter.compareReleaseVersions("v1.10.0", "1.9.9"))
+        assertEquals(0, UpdateCenter.compareReleaseVersions("v1.2", "1.2.0"))
+        assertEquals(-1, UpdateCenter.compareReleaseVersions("1.2.0-beta.2", "1.2.0"))
+        assertEquals(1, UpdateCenter.compareReleaseVersions("1.2.0-beta.10", "1.2.0-beta.2"))
+        assertEquals(-1, UpdateCenter.compareReleaseVersions("1.2.0-alpha", "1.2.0-beta"))
+        assertEquals(1, UpdateCenter.compareReleaseVersions("1.2.0", "1.2.0-rc.3"))
+        assertEquals(0, UpdateCenter.compareReleaseVersions("not-a-version", "1.2.0"))
+    }
 
     @Test
     fun `package identity and version match requirements`() {
