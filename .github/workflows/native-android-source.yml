@@ -61,6 +61,32 @@ jobs:
           done
           echo "NATIVE_JNI_ELF_16KB_ALIGNMENT=PASS" | tee native-android-elf-alignment.txt
           sha256sum "$APK" | tee native-android-apk.sha256
+          python3 - <<'PY'
+          import hashlib
+          import zipfile
+
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          expected = {
+              "assets/dictionaries/raw_en_binary.dict": (
+                  469463,
+                  "125b9695260f5c48ea6554ee5a2292ee0c3ff36bf8edc55882a3e5a7903dce6c",
+              ),
+              "assets/dictionaries/raw-en_en_binary.dict": (
+                  777747,
+                  "45d8dba3ef4a08ed417b378ae1f0facb6452a2778c697aa006161fec0221b1d0",
+              ),
+          }
+          with zipfile.ZipFile(apk) as archive:
+              for name, (size, digest) in expected.items():
+                  data = archive.read(name)
+                  if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                      raise SystemExit(f"Dictionary payload verification failed: {name}")
+                  if data[:4] != bytes.fromhex("78B10100"):
+                      raise SystemExit(f"Invalid LatinIME dictionary signature: {name}")
+                  print(f"{name}: {size} bytes SHA-256={digest}")
+          print("NATIVE_LATINIME_DICTIONARY_ASSETS=PASS")
+          PY
+          echo "NATIVE_LATINIME_DICTIONARY_ASSETS=PASS" > native-android-dictionary-assets.txt
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | head -n 8 | tee native-android-badging.txt
@@ -103,6 +129,7 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             native-android-build.log
             native-android-apk.sha256
+            native-android-dictionary-assets.txt
             native-android-badging.txt
             native-android-manifest.txt
             native-android-jni-libraries.txt
