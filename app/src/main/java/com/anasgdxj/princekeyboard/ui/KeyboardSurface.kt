@@ -30,11 +30,13 @@ private val TextColor = Color(0xFFF5F0E6)
 
 @Composable
 fun KeyboardSurface(
+    initialArabic: Boolean,
+    onLanguageChange: (Boolean) -> Unit,
     onCommit: (String) -> Unit,
     onDelete: () -> Unit,
     onEnter: () -> Unit
 ) {
-    var arabic by remember { mutableStateOf(true) }
+    var arabic by remember { mutableStateOf(initialArabic) }
     var shifted by remember { mutableStateOf(false) }
 
     val rows = if (arabic) {
@@ -78,7 +80,11 @@ fun KeyboardSurface(
         ) {
             KeyboardKey("⇧", Modifier.weight(1f), accent = true) { shifted = !shifted }
             KeyboardKey("؟123", Modifier.weight(1.2f)) { onCommit(if (arabic) "؟" else "?") }
-            KeyboardKey("🌐", Modifier.weight(1f), accent = true) { arabic = !arabic }
+            KeyboardKey("🌐", Modifier.weight(1f), accent = true) {
+                arabic = !arabic
+                shifted = false
+                onLanguageChange(arabic)
+            }
             KeyboardKey("مسافة", Modifier.weight(4f)) { onCommit(" ") }
             KeyboardKey("⌫", Modifier.weight(1.2f), accent = true, onClick = onDelete)
             KeyboardKey("↵", Modifier.weight(1.2f), accent = true, onClick = onEnter)
