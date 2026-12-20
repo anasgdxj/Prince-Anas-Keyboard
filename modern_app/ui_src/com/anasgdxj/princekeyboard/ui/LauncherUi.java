@@ -190,6 +190,17 @@ public final class LauncherUi {
         rowThreeParams.bottomMargin = dp(activity, 2);
         content.addView(rowThree, rowThreeParams);
 
+        LinearLayout updates = actionCard(activity, View.NO_ID, View.NO_ID,
+                android.R.drawable.ic_menu_upload, View.NO_ID,
+                "التحديثات والاختصارات", "فحص إصدار جديد ومتابعة القناة الرسمية");
+        LinearLayout.LayoutParams updatesParams = new LinearLayout.LayoutParams(-1, -2);
+        updatesParams.topMargin = dp(activity, 9);
+        content.addView(updates, updatesParams);
+        updates.setOnClickListener(view -> {
+            UpdateCenterUi.show(activity);
+            KeyboardDesignSystem.animateNavigation(activity);
+        });
+
         // These are the exact XML onClick methods which the original launcher
         // used. Binding them explicitly preserves the navigation targets.
         bind(activity, findById(rowOne, ID_SETTINGS), "Abo_Smhan_Settings");
