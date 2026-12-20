@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,9 +112,15 @@ private fun PrinceAnasDashboard() {
         context.getSharedPreferences("keyboard_settings", Context.MODE_PRIVATE)
     }
     val repository = remember(context) { AutotextRepository(context) }
-    var page by rememberSaveable { mutableStateOf("home") }
+    val firstRunPreferences = remember(context) {
+        context.getSharedPreferences("click", Context.MODE_PRIVATE)
+    }
+    var page by rememberSaveable {
+        mutableStateOf(if (firstRunPreferences.getString("click", "0") == "1") "home" else "setup")
+    }
 
     when (page) {
+        "setup" -> FirstRunScreen(firstRunPreferences) { page = "home" }
         "settings" -> SettingsScreen(preferences) { page = "home" }
         "themes" -> ThemesScreen(preferences) { page = "home" }
         "shortcuts" -> ShortcutsScreen(repository) { page = "home" }
@@ -126,6 +133,86 @@ private fun PrinceAnasDashboard() {
             onAbout = { page = "about" },
             onUpdates = { page = "updates" }
         )
+    }
+}
+
+@Composable
+private fun FirstRunScreen(
+    preferences: android.content.SharedPreferences,
+    onContinue: () -> Unit
+) {
+    val context = LocalContext.current
+    var skipNextTime by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("Checkbox1", true))
+    }
+
+    ScreenFrame("إعداد لوحة المفاتيح", null) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF263A52), Night)),
+                    RoundedCornerShape(26.dp)
+                )
+                .border(1.dp, Border, RoundedCornerShape(26.dp))
+                .padding(22.dp)
+        ) {
+            Text("PRINCE ANAS", color = Gold, fontSize = 12.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("مرحباً بك في كيبورد البرنس أنس", color = Ivory,
+                fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 14.dp))
+            Text("فعّل لوحة المفاتيح من إعدادات Android ثم اخترها من قائمة الإدخال.",
+                color = Muted, fontSize = 13.sp, lineHeight = 20.sp,
+                modifier = Modifier.padding(top = 8.dp))
+        }
+        Button(
+            onClick = {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                }.onFailure {
+                    Toast.makeText(context, "تعذر فتح إعدادات لوحة المفاتيح.", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night)
+        ) {
+            Text("فتح إعدادات لوحات المفاتيح", fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
+            onClick = {
+                runCatching {
+                    context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+                }.onFailure {
+                    Toast.makeText(context, "تعذر عرض قائمة لوحات المفاتيح.", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("اختيار كيبورد البرنس أنس", color = Ivory)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = skipNextTime, onCheckedChange = { skipNextTime = it })
+            Text("لا تعرض هذه الصفحة عند فتح التطبيق لاحقاً", color = Muted, fontSize = 12.sp)
+        }
+        Button(
+            onClick = {
+                preferences.edit()
+                    .putString("click", if (skipNextTime) "1" else "0")
+                    .putBoolean("Checkbox1", skipNextTime)
+                    .apply()
+                onContinue()
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = Ivory)
+        ) {
+            Text("متابعة إلى لوحة التحكم", fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
