@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the Prince Anas navy/gold design to the decoded legacy app screens.
+"""Apply the Prince Anas carbon/amber design to decoded legacy app screens.
 
 Only visual attributes are touched (colors, button shapes, brand images). View ids,
 layout structure, class names and Smali logic are unchanged so every function keeps working.
@@ -44,7 +44,7 @@ def restyle_line(line: str, state: dict) -> str:
         return line
     if state.get("header") and is_text:
         return re.sub(r'android:textColor="#[0-9a-fA-F]{8}"', f'android:textColor="{GOLD_LIGHT}"', line)
-    # thin dividers become gold
+    # thin dividers use the subtle surface border
     if 'layout_height="1.0dp"' in line or 'layout_height="0.5dp"' in line:
         line = re.sub(r'android:background="#[0-9a-fA-F]{8}"', f'android:background="#ff2a303b"', line)
     line = line.replace('android:background="#ffffffff"', f'android:background="{CREAM}"')
