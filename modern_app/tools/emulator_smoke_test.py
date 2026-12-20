@@ -122,6 +122,12 @@ home_screen_ok = (
     len(home_screen_data) > 10000
     and home_screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 )
+home_dump = adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/home-window.xml",
+                check=False, timeout=30)
+home_tree = adb("exec-out", "cat", "/sdcard/home-window.xml", check=False, timeout=15)
+if not home_tree.strip().startswith("<?xml"):
+    home_tree = ""
+save("home-window-hierarchy.xml", home_tree)
 
 pids = adb("shell", "pidof", PKG, check=False).split()
 proc_logs = "\n".join(adb("logcat", "-d", "-v", "threadtime", "--pid=" + p,
@@ -134,8 +140,17 @@ expected_activity = any("com.Prince.Fahd.SwitchLangActivity" in line for line in
 bad_markers = ("FATAL EXCEPTION", "Resources$NotFoundException",
                "ActivityNotFoundException", "FileNotFoundException")
 bad = any(marker in proc_logs for marker in bad_markers)
-expected_labels = ("تفعيل الكيبورد", "إختيار الكيبورد")
+expected_labels = ("تفعيل لوحة المفاتيح", "اختيار لوحة المفاتيح")
 ui_ok = bool(tree) and all(label in tree for label in expected_labels)
+expected_home_labels = (
+    "كيبورد البرنس أنس",
+    "اختصارات الكلمات",
+    "الثيمات",
+    "الإعدادات",
+    "اللغات والزخرفة",
+    "التحديثات والاختصارات",
+)
+home_ui_ok = bool(home_tree) and all(label in home_tree for label in expected_home_labels)
 screen_ok = len(screen_data) > 10000 and screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 process_ok = bool(pids)
 
@@ -148,6 +163,7 @@ print("INPUT_METHOD_CAN_BE_ENABLED_AND_SELECTED=" + ("PASS" if ime_active else "
 print("HOME_ACTIVITY_RESUMED=" + ("PASS" if home_ok else "FAIL"))
 print("HOME_LAUNCHED_THROUGH_FIRST_RUN_FLOW=" + ("PASS" if home_ok else "FAIL"))
 print("HOME_SCREEN_CAPTURED=" + ("PASS" if home_screen_ok else "FAIL"))
+print("HOME_UI_CONTENT=" + ("PASS" if home_ui_ok else "FAIL"))
 print("APP_PROCESS_ALIVE=" + ("PASS" if process_ok else "FAIL"))
 print("APP_FATAL_EXCEPTION=" + ("YES" if bad else "NO"))
 print("UI_HIERARCHY_CAPTURED=" + ("YES" if bool(tree) else "NO"))
@@ -158,9 +174,11 @@ if bad:
             print(line)
 if not ui_ok:
     print("UI_TREE_PREVIEW=" + tree[:4000].replace("\n", " "))
+if not home_ui_ok:
+    print("HOME_UI_TREE_PREVIEW=" + home_tree[:5000].replace("\n", " "))
 if not home_ok:
     print("HOME_START_RESULT=" + launch_result[:2000].replace("\n", " "))
     print("HOME_RESUMED_ACTIVITY=" + (" | ".join(home_resumed) if home_resumed else "NOT_FOUND"))
-ok = process_ok and not bad and expected_activity and ime_registered and ime_active and screen_ok and home_ok and home_screen_ok
+ok = process_ok and not bad and expected_activity and ime_registered and ime_active and screen_ok and home_ok and home_screen_ok and home_ui_ok
 print("ANDROID_SETUP_AND_IME_SMOKE_TEST=" + ("PASS" if ok else "FAIL"))
 sys.exit(0 if ok else 1)
