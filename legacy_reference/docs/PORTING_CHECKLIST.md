@@ -1,0 +1,96 @@
+# Legacy Feature Porting Checklist
+
+This checklist compares the original app behavior recorded in `UI_FUNCTION_MAP.md` with the current Kotlin/Compose project. It is intentionally conservative: "present" means corresponding source exists; it does not mean physical-device behavior has been accepted.
+
+Legend:
+- [x] Source-level implementation present in current project.
+- [~] Partial implementation; behavior or compatibility remains.
+- [ ] Not yet ported or not yet verified.
+
+## 1. Launcher, setup and navigation
+
+- [x] Android launcher activity and native Compose app shell.
+- [x] Setup screen opens Android input-method settings and the IME picker.
+- [x] Setup screen reads live enabled/selected IME status on resume.
+- [~] Preserve the legacy first-run preference file and keys `click`, `click1`, `Checkbox1`. The current `SettingsStore` uses a new preference file and JSON structure; migration from the old preference files has not been implemented or verified.
+- [~] Preserve splash preferences `color` and keys `colour`, `colourBackgrund`, `colourText`. They are documented, but no verified migration is present.
+- [ ] Port all nine legacy HomeActivity action handlers and their individual destinations. Current Compose home screen has six direct navigation items; do not treat them as equivalent without mapping each old action.
+- [ ] Port legacy home custom dialogs (`dilaog`, `dialog1`, `call`, `dialog_1`) after identifying each handler's actual behavior.
+- [ ] Port the explicit legacy route back to first-run setup and the original preference reset semantics.
+- [ ] Verify first-run flow and navigation on a physical Android device.
+
+## 2. Keyboard runtime and input engine
+
+- [x] Register a system-wide `InputMethodService` with `BIND_INPUT_METHOD`, `android.view.InputMethod`, and `@xml/method`.
+- [x] Arabic and English visual layouts, symbols, shift, space, delete and enter actions.
+- [x] Key output through Android `InputConnection`.
+- [x] English binary dictionary assets and a Kotlin fallback reader.
+- [x] Native LatinIME C++ source and JNI registration bridge are in the active `app/src/main/cpp/latinime_legacy/` source tree.
+- [~] Native loading and dictionary calls are implemented in source; CI must verify both native ABIs and on-device runtime must confirm the JNI engine is actually active.
+- [~] English proximity suggestions/correction are implemented; verify scoring and touch-coordinate behavior on device.
+- [~] Candidate selection and basic text handling exist; complete legacy composing, selection, cursor movement, and editor-action behavior remains to be verified and expanded.
+- [ ] Add/port a genuine Arabic binary predictive dictionary and Arabic language model. The two currently bundled original dictionaries are English; Arabic key layout is not Arabic predictive coverage.
+- [ ] Port swipe/gesture typing and the complete original gesture preference set.
+- [ ] Port voice input if the corresponding original service and permissions are still available and desired.
+- [ ] Port legacy candidate-strip, key repeat/press timing, popup, and key-hitbox semantics.
+- [ ] Verify typing in multiple external apps, password fields, search fields, multiline editors and RTL contexts on a physical device.
+
+## 3. Settings and preferences
+
+- [x] Current settings screen includes suggestions, number row, vibration, sound and key height.
+- [x] Startup language preference Arabic/English.
+- [x] Local settings persistence in the current app's preferences store.
+- [~] Theme legacy-index mapping exists for the currently modelled theme IDs.
+- [ ] Inventory and port all original settings groups: Appearance, Backup, Tweaks, Layout, Languages, Voice, Suggestions and Gestures.
+- [ ] Preserve exact legacy preference filenames, keys, types and defaults where compatible.
+- [ ] Implement a one-time migration with backup/rollback after extracting the original preference schema from the legacy resources/Smali. Do not guess whether any old preference is a string, integer, boolean or set.
+- [ ] Add complete backup/restore for app settings and keyboard data. Current JSON/CSV support is for shortcuts, not full app backup.
+- [ ] Verify defaults and migration from a device with an existing legacy installation/data set.
+
+## 4. Themes, skins and appearance
+
+- [x] Six current local theme presets are defined and selectable in Compose.
+- [x] Theme selection is persisted in the current settings store.
+- [~] Legacy indices 15–19 are mapped to current preset IDs; this is only partial catalogue compatibility.
+- [ ] Port the complete legacy built-in theme/skin catalogue and previews.
+- [ ] Port remote theme catalog browsing, search/filter, preview and comments/ratings if those backend contracts remain available.
+- [ ] Port safe theme package download and install flow, including the distinction between appearance theme files (`st="t"`) and keyboard skin APKs (`st="ty"`).
+- [ ] Preserve/port original skin selection behavior and preference keys `pref_keyboard_layout_20100902` and `external_skin`.
+- [ ] Preserve/port legacy theme storage formats and compatibility paths only after validation: `/Prince Fahd/Themes Main/`, `/Prince Fahd/Themes K.Y/`, and `.fahd`.
+- [ ] Add theme preview and keyboard-service refresh tests; verify persistence after force-stop/reboot.
+
+## 5. Shortcuts and text expansion
+
+- [x] Current auto-text shortcut CRUD is implemented in the native project.
+- [x] Shortcut expansion on space is wired into the live IME service.
+- [x] JSON and CSV shortcut import/export using Android's Storage Access Framework.
+- [~] Verify import of historical legacy shortcut data and malformed/large files.
+- [ ] Add data migration from the original AutoText storage format once its exact schema has been extracted.
+
+## 6. About, social links and update centre
+
+- [x] About screen has Telegram, Instagram and YouTube links.
+- [x] Update centre checks the latest GitHub release over HTTPS and validates trusted release/APK URL hosts and paths.
+- [~] Verify the Telegram shortcut hub, social link taps, APK download handling, version comparison and release-notes rendering on device.
+- [ ] Restore any legacy policy/terms content and confirm authoritative text before exposing it.
+
+## 7. Build, signing and delivery
+
+- [x] Root Gradle/Kotlin Android project.
+- [x] Application ID and namespace set to `com.anasgdxj.princekeyboard`.
+- [x] CMake target configured for `arm64-v8a` and `armeabi-v7a`.
+- [x] Release build is intentionally unsigned until the owner's existing signing key is supplied securely.
+- [x] Generated Gradle/CMake caches and Python bytecode are excluded from Git.
+- [~] GitHub Actions validation workflow is present; its current build/test run must complete successfully before claiming CI acceptance.
+- [ ] Verify the original release certificate fingerprint and keystore continuity from secure release secrets before preparing an update APK.
+- [ ] Test installation/update on a real device with the existing app; never uninstall or replace the installed release with a Debug-signed APK.
+
+## 8. Required acceptance evidence
+
+A feature is accepted only when its evidence is recorded separately as:
+1. Source implemented.
+2. Unit/UI test passed.
+3. CI build and package inspection passed.
+4. Physical-device test passed (where interaction with Android IME/system behavior is involved).
+
+Do not report full legacy parity until all applicable items above are complete and evidence is attached.
