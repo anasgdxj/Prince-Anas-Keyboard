@@ -113,6 +113,11 @@ class SettingsStore(context: Context) {
         return legacy
     }
 
+    fun markSetupRequested() {
+        val current = loadFirstRunPreferences()
+        saveFirstRunPreferences(current.copy(click = "2"))
+    }
+
     fun saveFirstRunPreferences(firstRun: FirstRunPreferences) {
         try {
             val json = JSONObject().apply {

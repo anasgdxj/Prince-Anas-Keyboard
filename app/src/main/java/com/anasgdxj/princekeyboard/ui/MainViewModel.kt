@@ -118,6 +118,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(skipSetupNextTime = skip) }
     }
 
+    fun openSetup() {
+        settingsStore.markSetupRequested()
+        navigateTo(PageId.SETUP)
+    }
+
     fun completeSetup() {
         val skip = _uiState.value.skipSetupNextTime
         settingsStore.saveFirstRunPreferences(

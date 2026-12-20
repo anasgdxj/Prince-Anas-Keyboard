@@ -345,7 +345,7 @@ private fun ActiveScreenContent(
             PageId.HOME -> HomeScreen(
                 onNavigate = viewModel::navigateTo,
                 onFocusKeyboard = viewModel::requestFocusWorkbench,
-                onOpenSetup = { viewModel.navigateTo(PageId.SETUP) },
+                onOpenSetup = viewModel::openSetup,
             )
             PageId.SETTINGS -> SettingsScreen(
                 settings = state.settings,

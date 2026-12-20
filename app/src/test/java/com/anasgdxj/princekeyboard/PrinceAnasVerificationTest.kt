@@ -561,6 +561,20 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `requesting setup persists legacy click two without changing skip preference`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        store.saveFirstRunPreferences(FirstRunPreferences(click = "1", skipNextTime = false))
+
+        store.markSetupRequested()
+
+        assertEquals(
+            FirstRunPreferences(click = "2", skipNextTime = false),
+            store.loadFirstRunPreferences(),
+        )
+    }
+
+    @Test
     fun `legacy click value two keeps the explicit route back to setup`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val currentPrefs = context.getSharedPreferences(
