@@ -9,6 +9,13 @@ import xml.etree.ElementTree as ET
 
 OUT = Path("work/output")
 OUT.mkdir(parents=True, exist_ok=True)
+# Prefer the signed release APK; diagnostic builds may only have an aligned unsigned APK.
+release_apk = OUT / "Prince-Anas-Keyboard-release.apk"
+aligned_apk = OUT / "Prince-Anas-Keyboard-aligned-unsigned.apk"
+selected_apk = release_apk if release_apk.is_file() and release_apk.stat().st_size else aligned_apk
+if not selected_apk.is_file() or not selected_apk.stat().st_size:
+    raise SystemExit("NO_INSTALLABLE_APK_FOR_EMULATOR_SMOKE_TEST")
+(OUT / "Prince-Anas-Keyboard-phase1-release.apk").write_bytes(selected_apk.read_bytes())
 PKG = "com.anasgdxj.princekeyboard"
 IME_COMPONENT = PKG + "/com.android.inputmethod.latin.DictionaryEditor"
 
