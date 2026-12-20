@@ -16,12 +16,12 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
 
-MIDNIGHT = "#FF0B1220"
-SURFACE = "#FF121D30"
-RAISED = "#FF1B2940"
-GOLD = "#FFD5B56D"
-IVORY = "#FFF4F0E6"
-MUTED = "#FFAEB8C8"
+MIDNIGHT = "#FF0D0F14"
+SURFACE = "#FF161922"
+RAISED = "#FF1D222D"
+GOLD = "#FFF5B742"
+IVORY = "#FFFFFFFF"
+MUTED = "#FF949BA4"
 
 SCREENS = {
     "dilaog": {
@@ -120,9 +120,9 @@ def write_drawables(res: Path) -> None:
 ''',
         "pa_dialog_confirm.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="90" android:startColor="#FFE7CC8D" android:endColor="{GOLD}" />
+    <gradient android:angle="90" android:startColor="{GOLD}" android:endColor="{GOLD}" />
     <corners android:radius="14dp" />
-    <stroke android:width="1dp" android:color="#FFFFE8B5" />
+    <stroke android:width="1dp" android:color="{GOLD}" />
 </shape>
 ''',
     }
@@ -215,8 +215,8 @@ def main() -> int:
 
     out = project / "PRINCE_ANAS_DIALOG_REDESIGN_REPORT.txt"
     report.extend([
-        "Dialogs use midnight navy panels, gold borders and pressed states, ivory text and gold title accents.",
-        "Custom input fields use navy backgrounds, gold outlines and muted hints.",
+        "Dialogs use carbon panels, restrained dividers, white text and amber primary actions.",
+        "Custom input fields use carbon backgrounds, subtle outlines and muted hints.",
         "All dialog layouts parsed successfully; no legacy listener or EditText inputType changed.",
         "Dialog screen count: " + str(total),
     ])
