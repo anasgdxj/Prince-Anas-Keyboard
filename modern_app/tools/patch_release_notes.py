@@ -65,11 +65,11 @@ def main() -> None:
         raise SystemExit("Release notes patch requires apktool.yml and HomeActivity.smali")
 
     metadata_text = apktool_metadata.read_text(encoding="utf-8")
-    version_info = re.search(r"(?ms)^versionInfo:\\s*\\n((?:^[ \\t].*(?:\\n|$))*)", metadata_text)
+    version_info = re.search(r"(?ms)^versionInfo:\s*\n((?:^[ \t].*(?:\n|$))*)", metadata_text)
     if not version_info:
         raise SystemExit("APKTool versionInfo block is missing")
     version_match = re.search(
-        r"(?m)^[ \\t]+versionName:\\s*['\\\"]?([^'\\\\"\\s#]+)",
+        r"""(?m)^[ \t]+versionName:\s*['"]?([^'"\s#]+)""",
         version_info.group(1),
     )
     version = version_match.group(1).strip() if version_match else ""
