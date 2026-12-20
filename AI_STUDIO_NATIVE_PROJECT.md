@@ -8,16 +8,18 @@
 - Text insertion through `InputConnection.commitText`.
 - Backspace through `deleteSurroundingTextInCodePoints`.
 - Space, enter, language switching and basic shift behavior.
+- Original LatinIME C++ dictionary engine is included through the existing CMake target and is configured for armeabi-v7a, arm64-v8a, x86 and x86_64.
+- Kotlin JNI compatibility classes expose the original BinaryDictionary and ProximityInfo native registration contracts.
 - Separate source-build CI workflow; no emulator is used.
 
 ## Not yet migrated from the legacy runtime
-- Original binary dictionaries, prediction/candidate ranking and user dictionary.
+- Original binary dictionary payloads are not yet present in the native source module; prediction/candidate ranking and user-dictionary integration remain pending.
 - Original keyboard rendering/gestures, composing, cursor movement and selection handling.
 - Full legacy theme catalogue, skin selection, height/size settings and preference persistence.
 - Autotext database and editor integration.
 - Legacy home/setup/about/shortcuts screens and dialogs.
 - Remote theme catalogue, comments, rating and related server contracts.
-- Complete JNI dictionary engine and all original ABI/runtime integration.
+- Runtime wiring from the active keyboard service to the JNI engine, dictionary asset extraction/loading, ABI packaging verification and real-dictionary suggestion tests.
 
 ## Release safety
-This project builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
+The original JNI engine is now being compiled as part of the editable Android module; CI must confirm all four ABI libraries are packaged before this milestone is considered build-verified. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
