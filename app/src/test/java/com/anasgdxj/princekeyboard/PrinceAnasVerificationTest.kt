@@ -212,6 +212,7 @@ class PrinceAnasVerificationTest {
 
         service.triggerDeleteForTest()
         assertEquals("مرحب", editText.text.toString())
+        service.triggerSpaceForTest()
 
         // 1b. Arabic prefix suggestions from the local MSA frequency list.
         editText.setText("", android.widget.TextView.BufferType.EDITABLE)
