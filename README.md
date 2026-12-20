@@ -1,26 +1,35 @@
 # Prince Anas Keyboard — كيبورد البرنس أنس
 
-Editable native Android keyboard project for **Prince Anas Keyboard**.
+React + TypeScript + Vite web rewrite of the **Prince Anas Keyboard** application, preserving the core features, visual identity, binary dictionaries, text shortcut codec, and GitHub release update center.
 
-- Application ID: `com.anasgdxj.princekeyboard`
-- Display name: `كيبورد البرنس أنس`
-- Native source: `app/src/main/`
-- Google AI Studio import: [AI_STUDIO_IMPORT.md](AI_STUDIO_IMPORT.md)
-- Migration status: [AI_STUDIO_NATIVE_PROJECT.md](AI_STUDIO_NATIVE_PROJECT.md)
-- Official updates: https://t.me/PrinceAnasApp_Official
+## Features Ported
 
-## Native functionality
+- **First-Run Setup (`setup`)**: Guided setup flow with persistent skip preference (`click` / `Checkbox1`) and direct activation of the live keyboard workbench.
+- **Home Dashboard (`home`)**: Midnight navy & gold dashboard matching the original palette with quick access to all six management screens and the official Telegram channel.
+- **Live Interactive Keyboard Surface**: Arabic, English (QWERTY), and Symbols layouts with Shift, Globe language switcher, optional Arabic/Latin number row, adjustable key height (`40–60 px`), Web Audio key click synthesis, Vibration API haptics, and real-time text expansion on Space.
+- **Authentic Binary Dictionary Engine**: Reads the repository's original AOSP LatinIME Format v1 dictionaries (`public/dictionaries/raw_en_binary.dict` and `public/dictionaries/raw-en_en_binary.dict`) directly in the browser for prefix matching, proximity-key suggestions, and bigram next-word predictions.
+- **Writing Settings (`settings`)**: Auto-saved preferences for suggestions, number row, vibration, sound, and key height.
+- **Theme Gallery (`themes`)**: All six built-in themes (`midnight`, `carbon`, `ceramic`, `twilight`, `monochrome`, `pink`) with legacy index mapping (`15`–`19`).
+- **Languages (`languages`)**: Default starting language selector (Arabic / English).
+- **Text Shortcuts (`shortcuts`)**: Full CRUD backed by `localStorage` (`autotext.db::autotext`), case-insensitive lookup, live Space-bar expansion, and RFC-4180 CSV + `prince-anas-shortcuts` JSON import/export with size and length validation.
+- **Update Center (`updates`)**: Live HTTPS check against GitHub Releases (`anasgdxj/Prince-Anas-Keyboard`) with trusted URL validation, version comparison against `v1.1.0`, and APK release details.
+- **About (`about`)**: Brand emblem and official Telegram, Instagram, and YouTube links.
 
-The root project is Kotlin + Jetpack Compose and registers a real Android `InputMethodService`. It includes Arabic/English input, symbols, optional number row, shift, deletion and editor actions. The original LatinIME C++ engine is built through CMake; both original English dictionaries are verified by size, signature and SHA-256, installed into app-private storage and opened through JNI. English proximity candidates are requested while typing using actual key-surface tap coordinates. Bigrams are queried after a space but remain supplementary because the packaged bigram tables are sparse.
+## Development
 
-The dashboard provides legacy-aware first-run setup, keyboard activation, a live typing test field, an Arabic/English start-language selector, input settings, six local keyboard appearances with five legacy skin-index mappings, shortcut CRUD/expansion against the historic `autotext.db` schema, JSON/CSV import/export and an About page. Sound, haptics, key height, number-row visibility, theme selection and suggestion enablement are connected to the keyboard UI. The update centre checks latest public GitHub release metadata over HTTPS, compares version tags, validates official APK asset URLs and offers a user-controlled download.
+```bash
+npm install
+npm run dev      # Starts Vite on http://0.0.0.0:3000
+npm run lint     # Type-checks with tsc --noEmit
+npm run build    # Builds production bundle into dist/
+```
 
-## Validation and release boundary
+## Browser Limitations
 
-- Native source CI: [workflow](.github/workflows/native-android-source.yml)
-- Signed device-test candidate: [workflow](.github/workflows/native-android-release-candidate.yml)
-- Legacy APK reconstruction fallback: [workflow](.github/workflows/decompile-legacy-apk.yml)
+- Web browsers cannot register a system-level Android Input Method Editor (`InputMethodService`), launch Android system keyboard settings, or install APKs. Those actions focus the embedded live interactive keyboard or open the official GitHub release page.
+- Persistence uses browser `localStorage` instead of Android `SharedPreferences` and SQLite `autotext.db`.
+- Native C++ JNI dictionary acceleration is replaced with a TypeScript Format v1 binary dictionary reader using the same dictionary files.
 
-Earlier native source and dictionary-engine CI passed. The latest source changes also add Kotlin unit tests; check the current Actions run before treating them as passed. Host tests do not replace physical-device testing. The signed candidate workflow requires the persistent signing secrets and checks the expected certificate SHA-256 before uploading an artifact; it does not publish a release.
+## License & Notices
 
-**Not yet full parity:** Arabic prediction/user dictionary, swipe typing and complete composing/selection/cursor behavior, the complete remote theme catalogue and downloadable skin APKs, all nine opaque legacy home actions and auxiliary settings screens, full legacy preference migration and real-device verification remain. Do not install an unsigned debug APK over an existing release or publish the native candidate until those gaps and device behavior are reviewed.
+See `LICENSES/Apache-2.0.txt` and `NOTICE.md`.
