@@ -24,6 +24,7 @@ import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
 import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
+import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
 import kotlinx.coroutines.runBlocking
@@ -520,6 +521,18 @@ class PrinceAnasVerificationTest {
         currentPrefs.edit().clear().commit()
         oldFirstRun.edit().clear().commit()
         oldDefault.edit().clear().commit()
+    }
+
+    @Test
+    fun `key feedback closes idempotently and ignores events after close`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val feedback = KeyFeedback(context)
+
+        feedback.close()
+        feedback.close()
+        feedback.trigger(soundEnabled = true, vibrationEnabled = true)
+
+        assertTrue("Feedback executor should be closed with its owner", feedback.isClosedForTest)
     }
 
     @Test

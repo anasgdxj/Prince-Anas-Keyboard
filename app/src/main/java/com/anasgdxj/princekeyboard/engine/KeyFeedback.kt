@@ -10,12 +10,15 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.pow
 
-class KeyFeedback(private val context: Context) {
+class KeyFeedback(private val context: Context) : AutoCloseable {
     private val audioExecutor = Executors.newSingleThreadExecutor()
+    private val closed = AtomicBoolean(false)
 
     private val clickSamples: ShortArray by lazy {
         val sampleRate = 22050
@@ -26,7 +29,6 @@ class KeyFeedback(private val context: Context) {
         for (i in 0 until count) {
             val t = i.toDouble() / sampleRate
             val progress = (t / 0.032).coerceIn(0.0, 1.0)
-            // Exponential frequency sweep 520Hz -> 180Hz matching original Web Audio feedback
             val freq = 520.0 * (180.0 / 520.0).pow(progress)
             phase += freq / sampleRate
             val frac = phase - kotlin.math.floor(phase)
@@ -38,18 +40,31 @@ class KeyFeedback(private val context: Context) {
         samples
     }
 
+    internal val isClosedForTest: Boolean
+        get() = closed.get()
+
     fun trigger(soundEnabled: Boolean, vibrationEnabled: Boolean) {
-        if (vibrationEnabled) {
-            triggerVibration()
-        }
-        if (soundEnabled) {
-            audioExecutor.execute {
-                playClickSound()
+        if (closed.get()) return
+        if (vibrationEnabled) triggerVibration()
+        if (soundEnabled && !closed.get()) {
+            try {
+                audioExecutor.execute {
+                    if (!closed.get()) playClickSound()
+                }
+            } catch (_: RejectedExecutionException) {
+                // A close racing with a key press must not escape into the IME thread.
             }
         }
     }
 
+    override fun close() {
+        if (closed.compareAndSet(false, true)) {
+            audioExecutor.shutdownNow()
+        }
+    }
+
     private fun triggerVibration() {
+        if (closed.get()) return
         try {
             val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -58,7 +73,7 @@ class KeyFeedback(private val context: Context) {
                 @Suppress("DEPRECATION")
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-            if (vibrator?.hasVibrator() == true) {
+            if (vibrator?.hasVibrator() == true && !closed.get()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(
                         VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE),
@@ -74,9 +89,10 @@ class KeyFeedback(private val context: Context) {
     }
 
     private fun playClickSound() {
+        var track: AudioTrack? = null
         try {
             val data = clickSamples
-            val track = AudioTrack.Builder()
+            val created = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -93,18 +109,33 @@ class KeyFeedback(private val context: Context) {
                 .setBufferSizeInBytes(data.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
-
-            track.write(data, 0, data.size)
-            track.play()
+            track = created
+            check(created.state == AudioTrack.STATE_INITIALIZED) {
+                "AudioTrack failed to initialize."
+            }
+            val written = created.write(data, 0, data.size)
+            check(written >= 0) { "AudioTrack rejected click samples." }
+            created.play()
             Thread.sleep(45L)
-            track.stop()
-            track.release()
+            if (created.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                created.stop()
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         } catch (_: Exception) {
+            if (!closed.get()) {
+                try {
+                    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                    audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK)
+                } catch (_: Exception) {
+                    // Ignore audio limitations.
+                }
+            }
+        } finally {
             try {
-                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK)
+                track?.release()
             } catch (_: Exception) {
-                // Ignore audio limitations.
+                // AudioTrack may already be released by the platform.
             }
         }
     }

@@ -184,6 +184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         dictionaryEngine.close()
         arabicDictionary.close()
+        keyFeedback.close()
         super.onCleared()
     }
 

@@ -224,6 +224,9 @@ class PrinceAnasInputMethodService :
             dictionaryEngine.close()
         }
         arabicDictionary.close()
+        if (::keyFeedback.isInitialized) {
+            keyFeedback.close()
+        }
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         }
