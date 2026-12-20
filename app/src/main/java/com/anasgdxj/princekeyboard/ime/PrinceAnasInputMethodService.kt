@@ -364,9 +364,12 @@ class PrinceAnasInputMethodService :
 
         val updatedBeforeSpace = if (expansion != null) {
             ic.beginBatchEdit()
-            ic.deleteSurroundingText(shortcut.length, 0)
-            ic.commitText("$expansion ", 1)
-            ic.endBatchEdit()
+            try {
+                ic.deleteSurroundingText(shortcut.length, 0)
+                ic.commitText("$expansion ", 1)
+            } finally {
+                ic.endBatchEdit()
+            }
             beforeCursor.dropLast(shortcut.length) + expansion
         } else {
             ic.commitText(" ", 1)

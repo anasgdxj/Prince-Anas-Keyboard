@@ -314,7 +314,8 @@ class PrinceAnasVerificationTest {
             editText.setSelection(editText.text.length)
             service.triggerSpaceForTest()
             assertEquals(
-                "AutoText must not expand shortcut '$shortcut' for inputType=$inputType",
+                "AutoText must not expand shortcut '$shortcut' for inputType=$inputType; " +
+                    "storedExpansion='${repository.findExpansion(shortcut)}'; actual='${editText.text}'",
                 "$shortcut ",
                 editText.text.toString(),
             )
