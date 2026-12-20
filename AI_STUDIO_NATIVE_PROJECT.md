@@ -28,7 +28,7 @@
 
 ## Implemented in the editable Kotlin project
 
-- Native Jetpack Compose dashboard with activation and IME picker actions.
+- Native Jetpack Compose dashboard with activation, IME picker, direct typing test field and language-start selector (Arabic/English).
 - Arabic and English typing, symbols panel, optional number row, shift, space, delete and editor-action/newline handling.
 - Original LatinIME JNI engine, both hash-verified English dictionaries and four ABI builds.
 - English keystroke suggestions using the actual tap coordinates on the key surface and a keyboard-root proximity grid. Swipe typing and full multi-touch tracking are not implemented.
@@ -53,7 +53,7 @@
 - Full legacy keyboard rendering, gestures, composing behavior, cursor movement and selection handling.
 - Full multi-touch/swipe tracking, composing/selection/cursor movement and gesture parity with the legacy keyboard.
 - Arabic predictive dictionaries and a user dictionary.
-- The full remote legacy theme catalogue, remote theme downloads, external skin APK installation and migration of every legacy preference key. The six local appearances map five legacy built-in skin indices and clear the legacy external-skin key when selected.
+- The full remote legacy theme catalogue, remote theme downloads, external skin APK installation and migration of every legacy preference key. The six local appearances map five legacy built-in skin indices; decorative fonts and additional languages are not present in the native engine.
 - Original legacy AutoText editor dialogs and migration audit for every stored database variant. Basic CRUD plus JSON/CSV import/export and shortcut expansion are implemented in the new screen.
 - The complete legacy home action menu, all nine original dialog actions, original setup flow, every auxiliary screen and legacy About interaction layout.
 - Remote theme catalogue, comments, rating and related server contracts.

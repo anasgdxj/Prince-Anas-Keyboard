@@ -12,7 +12,7 @@ The repository contains an editable root-level Android Gradle project using Kotl
 - Original JNI/C++ engine: `modern_app/native/latinime_legacy`
 - Original dictionaries: `app/src/main/assets/dictionaries`
 
-The native project includes a real Android `InputMethodService`, Arabic/English input, English proximity suggestions using actual tap coordinates, a dashboard, first-run activation, local settings, four built-in appearances, shortcut CRUD and expansion, JSON/CSV shortcut import/export, an About page and an HTTPS GitHub-release update centre. Both original English dictionaries are opened through separate native handles.
+The native project includes a real Android `InputMethodService`, Arabic/English input, English proximity suggestions using actual tap coordinates, a dashboard with a direct typing test field and language-start selector, first-run activation, local settings, six built-in appearances mapped to legacy skin indices, shortcut CRUD and expansion, JSON/CSV shortcut import/export, an About page and an HTTPS GitHub-release update centre. Both original English dictionaries are opened through separate native handles.
 
 This is a substantial editable Android migration, **not full legacy feature parity**. Remaining work is listed in `AI_STUDIO_NATIVE_PROJECT.md`: Arabic predictive dictionaries/user dictionary, complete composing/selection/cursor and swipe behavior, the entire legacy remote theme catalogue/download/install flow, every legacy home action and auxiliary settings screen, complete preference migration and physical-device validation.
 
