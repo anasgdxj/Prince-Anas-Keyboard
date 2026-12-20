@@ -14,7 +14,7 @@ The repository now includes an editable root-level Kotlin/Jetpack Compose Androi
 
 ## Important migration boundary
 
-The native source project is an initial functional slice, not yet a full source-level port of all features in the legacy APK. The original C++ LatinIME dictionary engine is now configured in the Android CMake build with Kotlin JNI compatibility classes, but original dictionary payloads and active suggestion/runtime wiring remain pending. The user dictionary, legacy theme catalogue/settings, autotext database/editor, auxiliary activities and remote services also remain pending. Do not treat the debug build as a release update.
+The native source project is an initial functional slice, not yet a full source-level port of all features in the legacy APK. The original C++ LatinIME dictionary engine is configured in the Android CMake build with Kotlin JNI compatibility classes. Both original dictionary payloads are committed and verified at runtime before installation; the IME currently displays English next-word bigram candidates from both dictionaries. Full keystroke prediction/correction, user dictionary, legacy theme catalogue/settings, autotext database/editor, auxiliary activities and remote services remain pending. Do not treat the debug build as a release update.
 
 The original APK reconstruction pipeline remains available in `.github/workflows/decompile-legacy-apk.yml` and `modern_app/` until native feature parity and release-signature compatibility are verified.
 
