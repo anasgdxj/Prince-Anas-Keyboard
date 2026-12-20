@@ -32,7 +32,7 @@ Legend:
 - [x] Candidate selection and deletion verify the composing word against the live cursor/selection before modifying text; stale candidates are discarded after cursor movement.
 - [~] Candidate selection supports Arabic prefix completions and English LatinIME suggestions; broader legacy composing and editor-action behavior still needs physical-device verification.
 - [~] Arabic prefix suggestions are backed by a bundled ~10k-word MSA frequency list (CC BY 4.0, attributed in `ARABIC_DICTIONARY_LICENSE.txt`). This is not a morphological analyser, dialect lexicon, typo-correction model or contextual bigram model.
-- [ ] Port swipe/gesture typing and the complete original gesture preference set.
+- [~] Optional English swipe typing is implemented behind a disabled-by-default setting and is persisted/restored in app backups. It is a basic proximity-path prototype, not full legacy gesture parity; Arabic swipe and the complete original gesture preference set remain unported.
 - [ ] Port voice input if the corresponding original service and permissions are still available and desired.
 - [ ] Port legacy candidate-strip, key repeat/press timing, popup, and key-hitbox semantics.
 - [ ] Verify typing in multiple external apps, password fields, search fields, multiline editors and RTL contexts on a physical device.
@@ -42,7 +42,7 @@ Legend:
 - [x] Current settings screen includes suggestions, number row, vibration, sound and key height.
 - [x] Startup language preference Arabic/English.
 - [x] Local settings persistence in the current app's preferences store.
-- [x] Theme indices 15–19 are read from legacy default SharedPreferences as either String or numeric values and migrated into native settings; the old `external_skin` preference is not cleared.
+- [x] Theme indices 15–19 are read from legacy default SharedPreferences as either String or numeric values and migrated into native settings. Selecting an internal theme writes its mapped legacy index when available and clears `external_skin` to preserve the original mutually exclusive internal/external skin behavior.
 - [ ] Inventory and port all original settings groups: Appearance, Backup, Tweaks, Layout, Languages, Voice, Suggestions and Gestures.
 - [ ] Preserve exact legacy preference filenames, keys, types and defaults where compatible.
 - [~] One-time migration covers the verified first-run and theme-index types only. Remaining preference groups and rollback require an exact type/schema inventory; unknown values are deliberately left untouched.
@@ -83,7 +83,7 @@ Legend:
 - [x] CMake target configured for `arm64-v8a` and `armeabi-v7a`.
 - [x] Release build is intentionally unsigned until the owner's existing signing key is supplied securely.
 - [x] Generated Gradle/CMake caches and Python bytecode are excluded from Git.
-- [~] GitHub Actions validation workflow is present; its current build/test run must complete successfully before claiming CI acceptance.
+- [x] GitHub Actions validation workflow completed successfully for commit `316f18acf2a9b478f1c4c86891cade90bbc94a93` (run 32): unit tests, Debug APK build, application identity, IME metadata, JNI libraries for both ABIs and dictionary assets verified.
 - [ ] Verify the original release certificate fingerprint and keystore continuity from secure release secrets before preparing an update APK.
 - [ ] Test installation/update on a real device with the existing app; never uninstall or replace the installed release with a Debug-signed APK.
 
