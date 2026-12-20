@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Runtime smoke test for the reconstructed Prince Anas keyboard APK."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 
 OUT = Path("work/output")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -28,6 +30,40 @@ def adb(*args, check=True, timeout=90):
 
 def save(name, value):
     (OUT / name).write_text(value, encoding="utf-8", errors="replace")
+
+def capture_hierarchy(remote_path, artifact_name):
+    adb("shell", "uiautomator", "dump", "--compressed", remote_path,
+        check=False, timeout=30)
+    value = adb("exec-out", "cat", remote_path, check=False, timeout=15)
+    if not value.strip().startswith("<?xml"):
+        value = ""
+    save(artifact_name, value)
+    return value
+
+def tap_node(xml_text, needle):
+    if not xml_text:
+        return False
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return False
+    needle = needle.casefold()
+    for node in root.iter("node"):
+        label = (node.attrib.get("text", "") + " " +
+                 node.attrib.get("content-desc", "")).casefold()
+        if needle not in label:
+            continue
+        bounds = re.fullmatch(
+            r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
+            node.attrib.get("bounds", "")
+        )
+        if not bounds:
+            continue
+        left, top, right, bottom = map(int, bounds.groups())
+        adb("shell", "input", "tap", str((left + right) // 2),
+            str((top + bottom) // 2), check=False)
+        return True
+    return False
 
 # Wait for the emulator transport and Android framework before launching.
 adb("wait-for-device", timeout=180)
@@ -85,18 +121,15 @@ except subprocess.TimeoutExpired:
     screen_data = b""
 (OUT / "runtime-screen.png").write_bytes(screen_data)
 
-# Reach HomeActivity through the app's real first-run flow. It is intentionally
-# not exported, so launching it directly with adb am start is an invalid test.
-# Dismiss the emulator's occasional System UI ANR dialog ("Wait") if present,
-# then tick the app's own "do not show this page again" checkbox. This stores
-# click=1; relaunching the launcher must then route SwitchLangActivity to Home.
-size = adb("shell", "wm", "size", check=False).strip()
-match = __import__("re").search(r"(\d+)x(\d+)", size)
-width, height = (int(match.group(1)), int(match.group(2))) if match else (320, 640)
-adb("shell", "input", "tap", str(width // 2), str(int(height * 0.57)), check=False)
-time.sleep(4)
-adb("shell", "input", "tap", str(int(width * 0.5)), str(int(height * 0.86)), check=False)
-time.sleep(3)
+# Reach HomeActivity through the real first-run flow. Do not tap fixed screen
+# coordinates: identify and toggle the actual onboarding checkbox in the UI tree.
+if not tap_node(tree, "عدم إظهار هذه الصفحة مجدداً"):
+    if tap_node(tree, "Wait") or tap_node(tree, "انتظار"):
+        time.sleep(2)
+        tree = capture_hierarchy("/sdcard/window.xml", "window-hierarchy-after-system-dialog.xml")
+    if not tap_node(tree, "عدم إظهار هذه الصفحة مجدداً"):
+        raise RuntimeError("SETUP_REMEMBER_CHECKBOX_NOT_FOUND: refusing coordinate-based taps")
+time.sleep(2)
 setup_after_checkbox = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
 save("setup-after-checkbox-state.txt", setup_after_checkbox)
 adb("shell", "am", "force-stop", PKG, check=False, timeout=10)
@@ -122,17 +155,7 @@ home_screen_ok = (
     len(home_screen_data) > 10000
     and home_screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 )
-home_dump = adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/home-window.xml",
-                check=False, timeout=30)
-home_tree = adb("exec-out", "cat", "/sdcard/home-window.xml", check=False, timeout=15)
-if not home_tree.strip().startswith("<?xml"):
-    home_tree = ""
-save("home-window-hierarchy.xml", home_tree)
-
-pids = adb("shell", "pidof", PKG, check=False).split()
-proc_logs = "\n".join(adb("logcat", "-d", "-v", "threadtime", "--pid=" + p,
-                          check=False) for p in pids)
-save("app-process-logcat.txt", proc_logs)
+home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
 
 resumed = [line.strip() for line in activity.splitlines()
            if "mResumedActivity" in line or "topResumedActivity" in line or "ResumedActivity:" in line]
@@ -151,6 +174,40 @@ expected_home_labels = (
     "التحديثات والاختصارات",
 )
 home_ui_ok = bool(home_tree) and all(label in home_tree for label in expected_home_labels)
+
+# Exercise the actual HomeActivity$5 callback, not a Java-side decorative listener.
+if not home_ui_ok:
+    update_center_ok = False
+else:
+    if not tap_node(home_tree, "التحديثات والاختصارات"):
+        adb("shell", "input", "swipe", "160", "560", "160", "220", "350", check=False)
+        time.sleep(1)
+        home_tree = capture_hierarchy("/sdcard/home-window-scrolled.xml",
+                                      "home-window-scrolled-hierarchy.xml")
+    if tap_node(home_tree, "التحديثات والاختصارات"):
+        time.sleep(2)
+        update_tree = capture_hierarchy("/sdcard/update-center-window.xml",
+                                        "update-center-window-hierarchy.xml")
+        try:
+            shot = subprocess.run(["adb", "exec-out", "screencap", "-p"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  check=False, timeout=45)
+            (OUT / "update-center-screen.png").write_bytes(shot.stdout)
+        except subprocess.TimeoutExpired:
+            (OUT / "update-center-screen.png").write_bytes(b"")
+        update_center_ok = (
+            "التحديثات والاختصارات" in update_tree
+            and "قناة تيليجرام" in update_tree
+            and "تنزيل / صفحة الإصدار" in update_tree
+        )
+    else:
+        update_center_ok = False
+
+pids = adb("shell", "pidof", PKG, check=False).split()
+proc_logs = "\n".join(adb("logcat", "-d", "-v", "threadtime", "--pid=" + p,
+                          check=False) for p in pids)
+save("app-process-logcat.txt", proc_logs)
+
 screen_ok = len(screen_data) > 10000 and screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 process_ok = bool(pids)
 
@@ -164,6 +221,7 @@ print("HOME_ACTIVITY_RESUMED=" + ("PASS" if home_ok else "FAIL"))
 print("HOME_LAUNCHED_THROUGH_FIRST_RUN_FLOW=" + ("PASS" if home_ok else "FAIL"))
 print("HOME_SCREEN_CAPTURED=" + ("PASS" if home_screen_ok else "FAIL"))
 print("HOME_UI_CONTENT=" + ("PASS" if home_ui_ok else "FAIL"))
+print("UPDATE_CENTER_NAVIGATION=" + ("PASS" if update_center_ok else "FAIL"))
 print("APP_PROCESS_ALIVE=" + ("PASS" if process_ok else "FAIL"))
 print("APP_FATAL_EXCEPTION=" + ("YES" if bad else "NO"))
 print("UI_HIERARCHY_CAPTURED=" + ("YES" if bool(tree) else "NO"))
@@ -176,9 +234,11 @@ if not ui_ok:
     print("UI_TREE_PREVIEW=" + tree[:4000].replace("\n", " "))
 if not home_ui_ok:
     print("HOME_UI_TREE_PREVIEW=" + home_tree[:5000].replace("\n", " "))
+if not update_center_ok:
+    print("UPDATE_CENTER_TREE_PREVIEW=" + update_tree[:5000].replace("\n", " ") if "update_tree" in globals() else "UPDATE_CENTER_TREE_PREVIEW=NOT_CAPTURED")
 if not home_ok:
     print("HOME_START_RESULT=" + launch_result[:2000].replace("\n", " "))
     print("HOME_RESUMED_ACTIVITY=" + (" | ".join(home_resumed) if home_resumed else "NOT_FOUND"))
-ok = process_ok and not bad and expected_activity and ime_registered and ime_active and screen_ok and home_ok and home_screen_ok and home_ui_ok
+ok = process_ok and not bad and expected_activity and ime_registered and ime_active and screen_ok and home_ok and home_screen_ok and home_ui_ok and update_center_ok
 print("ANDROID_SETUP_AND_IME_SMOKE_TEST=" + ("PASS" if ok else "FAIL"))
 sys.exit(0 if ok else 1)
