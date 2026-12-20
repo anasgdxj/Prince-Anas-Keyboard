@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add six real Prince Anas keyboard themes to the decoded legacy IME.
+"""Add eleven selectable Prince Anas keyboard themes to the decoded legacy IME.
 
 Each theme is a LatinKeyboardView layout (same attributes as the original skins) plus a
 key-background selector. They are appended to Calibration.THEMES (indices 9-14) and to the
@@ -20,6 +20,11 @@ THEMES = [
     ("silver_luxury", "\u0627\u0644\u0641\u0636\u064a \u0627\u0644\u0641\u0627\u062e\u0631", "#ffc9cdd3", "#fff4f5f7", "#ffffffff", "#ffaeb4bd", "#ff1b2330", False),
     ("warm_sand", "\u0627\u0644\u0631\u0645\u0644\u064a \u0627\u0644\u062f\u0627\u0641\u0626", "#ffd9c7a3", "#fffaf1de", "#ffffffff", "#ffc3a971", "#ff4a3719", False),
     ("classic_light", "\u0627\u0644\u0641\u0627\u062a\u062d \u0627\u0644\u0643\u0644\u0627\u0633\u064a\u0643\u064a", "#ffe4e6ea", "#ffffffff", "#ffd0d4db", "#ffbfc4cd", "#ff202124", False),
+    ("carbon_black", "أسود كربوني", "#ff0d0f14", "#ff161922", "#ff2b303b", "#ff252b35", "#ffffffff", True),
+    ("porcelain_white", "أبيض خزفي", "#fff0f1f4", "#ffffffff", "#ffdce0e6", "#ffe6e9ef", "#ff20242b", False),
+    ("aurora_color", "ألوان الشفق", "#ff101a26", "#ff26364b", "#ff3d536c", "#ff416c72", "#ffffffff", True),
+    ("mono_contrast", "أبيض وأسود", "#ff000000", "#ffffffff", "#ffbfc4cc", "#ffe5e7eb", "#ff000000", False),
+    ("rose", "وردي هادئ", "#ff21131d", "#ff492738", "#ff70435b", "#ff8b526b", "#fffff4fa", True),
 ]
 BASE_INDEX = 9  # original skins use 0-8
 
@@ -87,29 +92,29 @@ def apply_selector_branding(project: Path) -> None:
     if 'name="PrinceAnasSkinSelector"' not in styles:
         style_block = """
     <style name="PrinceAnasSkinSelector" parent="@android:style/Theme.Material">
-        <item name="android:colorPrimary">#121D30</item>
-        <item name="android:colorPrimaryDark">#0B1220</item>
-        <item name="android:colorAccent">#D5B56D</item>
-        <item name="android:colorControlActivated">#D5B56D</item>
-        <item name="android:colorControlHighlight">#33D5B56D</item>
-        <item name="android:windowBackground">#0B1220</item>
-        <item name="android:colorBackground">#0B1220</item>
-        <item name="android:textColorPrimary">#F4F0E6</item>
-        <item name="android:textColorSecondary">#AEB8C8</item>
-        <item name="android:statusBarColor">#0B1220</item>
-        <item name="android:navigationBarColor">#0B1220</item>
+        <item name="android:colorPrimary">#161922</item>
+        <item name="android:colorPrimaryDark">#0D0F14</item>
+        <item name="android:colorAccent">#F5B742</item>
+        <item name="android:colorControlActivated">#F5B742</item>
+        <item name="android:colorControlHighlight">#33F5B742</item>
+        <item name="android:windowBackground">#0D0F14</item>
+        <item name="android:colorBackground">#0D0F14</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#949BA4</item>
+        <item name="android:statusBarColor">#0D0F14</item>
+        <item name="android:navigationBarColor">#0D0F14</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:listDivider">@drawable/pa_theme_divider</item>
         <item name="android:actionBarStyle">@style/PrinceAnasSkinSelector.ActionBar</item>
     </style>
     <style name="PrinceAnasSkinSelector.ActionBar" parent="@android:style/Widget.Material.ActionBar.Solid">
-        <item name="android:background">#121D30</item>
+        <item name="android:background">#161922</item>
         <item name="android:titleTextStyle">@style/PrinceAnasSkinSelector.ActionBarTitle</item>
         <item name="android:elevation">0dp</item>
     </style>
     <style name="PrinceAnasSkinSelector.ActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
-        <item name="android:textColor">#D5B56D</item>
+        <item name="android:textColor">#FFFFFF</item>
         <item name="android:textSize">18sp</item>
     </style>
 """
@@ -123,13 +128,13 @@ def apply_selector_branding(project: Path) -> None:
         divider.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <size android:height="1dp" />
-    <solid android:color="#33415A" />
+    <solid android:color="#2A303B" />
 </shape>
 """, encoding="utf-8")
 
     for relative, old_value, label in (
-        ("values/strings.xml", "Keyboard Themes", "Prince Anas Themes"),
-        ("values-ar/strings.xml", "الثيمات", "ثيمات البرنس أنس"),
+        ("values/strings.xml", "Keyboard Themes", "Keyboard Themes"),
+        ("values-ar/strings.xml", "الثيمات", "المظاهر"),
     ):
         string_file = project / "res" / relative
         if not string_file.is_file():
@@ -143,7 +148,7 @@ def apply_selector_branding(project: Path) -> None:
             raise RuntimeError(f"Could not find skins_title in {relative}")
         string_file.write_text(text, encoding="utf-8")
 
-    print("Branded the original SkinSelector with the navy/gold theme; selection and preference logic unchanged.")
+    print("Branded the original SkinSelector with the carbon/amber theme; selection and preference logic unchanged.")
 
 def main() -> int:
     project = Path(sys.argv[1])
@@ -175,8 +180,8 @@ def main() -> int:
     t = must_sub(t, "        0x7f03000f\n    .end array-data", "        0x7f03000f\n" + "\n".join(id_list) + "\n    .end array-data")
     # The original code treats the LAST skin specially (iPhone hint color). Keep that on index 8.
     t = must_sub(t, "    array-length v5, v5\n\n    add-int/lit8 v5, v5, -0x1\n\n    if-ne p1, v5, :cond_4", "    array-length v5, v5\n\n    const/16 v5, 0x8\n\n    if-ne p1, v5, :cond_4")
-    # Default skin for fresh installs: Midnight Navy (index 10); out-of-range fallback too.
-    default = str(BASE_INDEX + 1)
+    # Default skin for fresh installs: Carbon Black (index 15); out-of-range fallback too.
+    default = str(BASE_INDEX + 6)
     t = must_sub(t, '    const-string v5, "8"\n\n    invoke-static {v5}, Ljava/lang/Integer;->valueOf(Ljava/lang/String;)Ljava/lang/Integer;', f'    const-string v5, "{default}"\n\n    invoke-static {{v5}}, Ljava/lang/Integer;->valueOf(Ljava/lang/String;)Ljava/lang/Integer;')
     t = must_sub(t, '.field public static final DEFAULT_LAYOUT_ID:Ljava/lang/String; = "8"', f'.field public static final DEFAULT_LAYOUT_ID:Ljava/lang/String; = "{default}"')
     t = must_sub(t, '    const-string v3, "8"\n\n    .line 266', f'    const-string v3, "{default}"\n\n    .line 266')
@@ -204,7 +209,7 @@ def main() -> int:
     s = must_sub(s, "    iput-object v0, p0, Lcom/android/inputmethod/latin/SkinSelector;->names:[Ljava/lang/String;", puts + "    iput-object v0, p0, Lcom/android/inputmethod/latin/SkinSelector;->names:[Ljava/lang/String;")
     sk.write_text(s, encoding="utf-8")
     apply_selector_branding(project)
-    print(f"Added {len(THEMES)} themes at skin indices {BASE_INDEX}-{total-1}; default skin {default}")
+    print(f"Added {len(THEMES)} themes at skin indices {BASE_INDEX}-{total-1}; default carbon theme {default}")
     return 0
 
 
