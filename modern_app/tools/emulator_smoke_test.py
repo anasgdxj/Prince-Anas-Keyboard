@@ -157,6 +157,39 @@ home_screen_ok = (
 )
 home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
 
+# HomeActivity can show a one-time release-notes dialog and a first-use guide.
+# Dismiss these through their real UI nodes before validating the redesigned home.
+home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-initial-hierarchy.xml")
+if "مالجديد في الإصدار" in home_tree or "ما الجديد في الإصدار" in home_tree:
+    for _ in range(4):
+        adb("shell", "input", "swipe", "160", "560", "160", "210", "350", check=False)
+        time.sleep(1)
+    changelog_bottom = capture_hierarchy("/sdcard/home-whats-new-bottom.xml",
+                                         "home-whats-new-bottom-hierarchy.xml")
+    if not tap_node(changelog_bottom, "حسناً"):
+        raise RuntimeError("RELEASE_NOTES_DIALOG_NOT_DISMISSIBLE")
+    time.sleep(3)
+    home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-after-release-notes.xml")
+
+if tap_node(home_tree, "إعداد لوحة المفاتيح"):
+    time.sleep(2)
+    home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
+else:
+    save("home-window-hierarchy.xml", home_tree)
+
+try:
+    home_screen = subprocess.run(["adb", "exec-out", "screencap", "-p"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 check=False, timeout=45)
+    home_screen_data = home_screen.stdout
+except subprocess.TimeoutExpired:
+    home_screen_data = b""
+(OUT / "home-screen.png").write_bytes(home_screen_data)
+home_screen_ok = (
+    len(home_screen_data) > 10000
+    and home_screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
+)
+
 resumed = [line.strip() for line in activity.splitlines()
            if "mResumedActivity" in line or "topResumedActivity" in line or "ResumedActivity:" in line]
 expected_activity = any("com.Prince.Fahd.SwitchLangActivity" in line for line in resumed)
