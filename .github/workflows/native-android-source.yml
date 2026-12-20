@@ -54,10 +54,32 @@ jobs:
           test -s "$APK"
           unzip -Z1 "$APK" | grep -E '^lib/(armeabi-v7a|arm64-v8a|x86|x86_64)/libjni_latinime_pt2_new\.so$' | sort | tee native-android-jni-libraries.txt
           test "$(wc -l < native-android-jni-libraries.txt)" -eq 4
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -p "$APK" "lib/$ABI/libjni_latinime_pt2_new.so" > "/tmp/libjni_latinime_pt2_new-$ABI.so"
+            readelf -lW "/tmp/libjni_latinime_pt2_new-$ABI.so" | awk '$1 == "LOAD" { print $NF }' | sort -u > "/tmp/align-$ABI.txt"
+            grep -qx '0x4000' "/tmp/align-$ABI.txt"
+          done
+          echo "NATIVE_JNI_ELF_16KB_ALIGNMENT=PASS" | tee native-android-elf-alignment.txt
           sha256sum "$APK" | tee native-android-apk.sha256
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | head -n 8 | tee native-android-badging.txt
+
+      - name: Verify the JNI registration contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLASSES="app/build/tmp/kotlin-classes/debug"
+          javap -classpath "$CLASSES" -s -p com.android.inputmethod.latin.BinaryDictionary > native-jni-binary-dictionary.txt
+          javap -classpath "$CLASSES" -s -p com.android.inputmethod.latin.ProximityInfo > native-jni-proximity-info.txt
+          grep -Fq 'descriptor: (Ljava/lang/String;JJIIIII)I' native-jni-binary-dictionary.txt
+          grep -Fq 'descriptor: (I)V' native-jni-binary-dictionary.txt
+          grep -Fq 'descriptor: (II[I[I[III[C[I)I' native-jni-binary-dictionary.txt
+          grep -Fq 'descriptor: (I[CI)Z' native-jni-binary-dictionary.txt
+          grep -Fq 'descriptor: (I[CI[II[C[IIII)I' native-jni-binary-dictionary.txt
+          grep -Fq 'descriptor: (IIIII[II[I[I[I[I[I[F[F[F)I' native-jni-proximity-info.txt
+          grep -Fq 'descriptor: (I)V' native-jni-proximity-info.txt
+          echo "NATIVE_JNI_REGISTRATION_CONTRACT=PASS"
 
       - name: Verify the IME manifest contract
         shell: bash
@@ -84,5 +106,8 @@ jobs:
             native-android-badging.txt
             native-android-manifest.txt
             native-android-jni-libraries.txt
+            native-android-elf-alignment.txt
+            native-jni-binary-dictionary.txt
+            native-jni-proximity-info.txt
           if-no-files-found: error
           retention-days: 14
