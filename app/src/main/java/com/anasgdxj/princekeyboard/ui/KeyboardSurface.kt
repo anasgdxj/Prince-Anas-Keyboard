@@ -21,12 +21,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
 import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
@@ -66,9 +66,8 @@ fun KeyboardSurface(
     var keyboardSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
 
-    fun proximityLayoutForCurrentSize(): LatinImeProximityLayout? {
-        if (keyboardSize.width <= 0 || keyboardSize.height <= 0) return null
-        val rows = EnglishRows
+    fun buildProximityLayout(width: Int, height: Int): LatinImeProximityLayout? {
+        if (width <= 0 || height <= 0) return null
         val horizontalPadding = (4.dp.value * density.density).roundToInt()
         val verticalPadding = (8.dp.value * density.density).roundToInt()
         val horizontalGap = (3.dp.value * density.density).roundToInt()
@@ -76,8 +75,8 @@ fun KeyboardSurface(
         val keyHeight = (47.dp.value * density.density).roundToInt()
         val candidateHeight = (36.dp.value * density.density).roundToInt()
         val keyPositions = buildList {
-            rows.forEachIndexed { rowIndex, row ->
-                val usableWidth = (keyboardSize.width - 2 * horizontalPadding -
+            EnglishRows.forEachIndexed { rowIndex, row ->
+                val usableWidth = (width - 2 * horizontalPadding -
                     (row.size - 1) * horizontalGap).coerceAtLeast(row.size)
                 val keyWidth = (usableWidth / row.size).coerceAtLeast(1)
                 row.forEachIndexed { keyIndex, value ->
@@ -94,7 +93,7 @@ fun KeyboardSurface(
                 }
             }
         }
-        return buildLatinImeProximityLayout(keyboardSize.width, keyboardSize.height, keyPositions)
+        return buildLatinImeProximityLayout(width, height, keyPositions)
     }
 
     fun keyCenter(rowIndex: Int, keyIndex: Int, rowSize: Int): Pair<Int, Int> {
@@ -120,9 +119,7 @@ fun KeyboardSurface(
             .fillMaxWidth()
             .onSizeChanged { size ->
                 keyboardSize = size
-                onProximityLayout(
-                    if (arabic) null else proximityLayoutForCurrentSize()
-                )
+                onProximityLayout(if (arabic) null else buildProximityLayout(size.width, size.height))
             }
             .background(Background)
             .padding(horizontal = 4.dp, vertical = 8.dp),
@@ -191,7 +188,7 @@ fun KeyboardSurface(
                 arabic = nextArabic
                 shifted = false
                 onLanguageChange(nextArabic)
-                onProximityLayout(if (nextArabic) null else proximityLayoutForCurrentSize())
+                onProximityLayout(if (nextArabic) null else buildProximityLayout(keyboardSize.width, keyboardSize.height))
             }
             KeyboardKey("مسافة", Modifier.weight(4f)) { onCommit(" ") }
             KeyboardKey("⌫", Modifier.weight(1.2f), accent = true, onClick = onDelete)
