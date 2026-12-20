@@ -10,6 +10,7 @@ on:
       - "build.gradle.kts"
       - "gradle.properties"
       - "app/**"
+      - "modern_app/native/latinime_legacy/**"
       - ".github/workflows/native-android-source.yml"
 
 permissions:
@@ -50,6 +51,39 @@ jobs:
           set -euo pipefail
           gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee native-android-build.log
           test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -E '^lib/(armeabi-v7a|arm64-v8a|x86|x86_64)/libjni_latinime_pt2_new\\.so app/build/outputs/apk/debug/app-debug.apk | tee native-android-apk.sha256
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 8 | tee native-android-badging.txt
+
+      - name: Verify the IME manifest contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > native-android-manifest.txt
+          grep -q 'com.anasgdxj.princekeyboard.ime.PrinceKeyboardService' native-android-manifest.txt
+          grep -q 'android.permission.BIND_INPUT_METHOD' native-android-manifest.txt
+          grep -q 'android.view.InputMethod' native-android-manifest.txt
+          grep -q 'android.view.im' native-android-manifest.txt
+          echo "NATIVE_IME_MANIFEST_CONTRACT=PASS"
+
+      - name: Upload native Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-native-android-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            native-android-build.log
+            native-android-apk.sha256
+            native-android-badging.txt
+            native-android-manifest.txt
+            native-android-jni-libraries.txt
+          if-no-files-found: error
+          retention-days: 14
+ | sort | tee native-android-jni-libraries.txt
+          test "$(wc -l < native-android-jni-libraries.txt)" -eq 4
           sha256sum app/build/outputs/apk/debug/app-debug.apk | tee native-android-apk.sha256
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -x "$AAPT"
