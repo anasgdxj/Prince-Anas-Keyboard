@@ -201,16 +201,9 @@ ADAPTIVE_LAUNCHER_XML = """<?xml version="1.0" encoding="utf-8"?>
 
 
 def write_adaptive_icons(root: Path) -> None:
-    """Replace any legacy adaptive icon XMLs so Android 8+ shows the golden 'A'."""
+    """Create complete adaptive launcher resources even when the legacy APK has none."""
     anydpi_dir = root / "res/mipmap-anydpi-v26"
-    if not anydpi_dir.is_dir():
-        return
-    has_adaptive = any(
-        (anydpi_dir / name).is_file()
-        for name in ("ic_launcher.xml", "ic_launcher_round.xml")
-    )
-    if not has_adaptive:
-        return
+    anydpi_dir.mkdir(parents=True, exist_ok=True)
 
     drawable_dir = root / "res/drawable"
     drawable_dir.mkdir(parents=True, exist_ok=True)
@@ -223,9 +216,8 @@ def write_adaptive_icons(root: Path) -> None:
 
     for xml_name in ("ic_launcher.xml", "ic_launcher_round.xml"):
         target = anydpi_dir / xml_name
-        if target.is_file():
-            target.write_text(ADAPTIVE_LAUNCHER_XML, encoding="utf-8")
-            print(target.relative_to(root))
+        target.write_text(ADAPTIVE_LAUNCHER_XML, encoding="utf-8")
+        print(target.relative_to(root))
 
 
 def main() -> int:

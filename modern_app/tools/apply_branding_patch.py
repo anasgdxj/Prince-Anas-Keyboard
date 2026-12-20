@@ -107,16 +107,29 @@ def update_manifest(project: Path, report: list[str]) -> None:
     text = re.sub(r'(android:label=")([^"]*)(")', _rewrite_manifest_label, text)
     if label_updates:
         report.append(f"Updated {label_updates} hardcoded manifest labels")
-    # Replace every launcher-facing icon reference, including roundIcon/logo,
-    # so OEM launchers cannot keep displaying legacy artwork.
+    # Point square and round launcher references at their matching generated resources.
+    def _rewrite_launcher_icon(match: re.Match[str]) -> str:
+        attribute = match.group(2)
+        resource = "@mipmap/ic_launcher_round" if attribute == "roundIcon" else "@mipmap/ic_launcher"
+        return match.group(1) + resource + match.group(3)
+
     text, icon_count = re.subn(
-        r'(android:(?:icon|roundIcon|logo)=")[^"]+(")',
-        r'\1@mipmap/ic_launcher\2',
+        r'(android:(icon|roundIcon|logo)=")[^"]+(")',
+        _rewrite_launcher_icon,
         text,
     )
     if icon_count < 1:
         raise RuntimeError("Could not replace the application launcher icon reference")
-    report.append("Replaced legacy icon reference with the new Prince Anas launcher icon")
+
+    application_match = re.search(r'<application\b[^>]*>', text)
+    if application_match is None:
+        raise RuntimeError("Application element is missing while wiring the round launcher icon")
+    application_tag = application_match.group(0)
+    if 'android:roundIcon=' not in application_tag:
+        updated_application_tag = application_tag[:-1] + ' android:roundIcon="@mipmap/ic_launcher_round">'
+        text = text[:application_match.start()] + updated_application_tag + text[application_match.end():]
+        report.append("Added explicit Android adaptive roundIcon reference")
+    report.append("Replaced launcher icon references with the new Prince Anas square and round resources")
     old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
     text = text.replace(old_authority, f'{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider')
     # Fixed (package-independent) provider authorities collide with the original app if it is
