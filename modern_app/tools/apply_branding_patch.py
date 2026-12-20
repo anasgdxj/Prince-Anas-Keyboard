@@ -383,7 +383,7 @@ def update_resource_collections(project: Path, report: list[str]) -> None:
                 if changed != body:
                     updated += 1
                 return open_tag + changed + close_tag
-            new_raw = re.sub(r"(<item\\b[^>]*>)(.*?)(</item>)", _rewrite_item, raw, flags=re.DOTALL)
+            new_raw = re.sub(r"(<item\b[^>]*>)(.*?)(</item>)", _rewrite_item, raw, flags=re.DOTALL)
             if new_raw != raw:
                 path.write_text(new_raw, encoding="utf-8")
     if updated:
@@ -760,9 +760,9 @@ def brand_transform(value: str) -> str:
     value = value.replace("ما الجديد في الإصدار 8.0", "ما الجديد في كيبورد البرنس أنس")
     value = value.replace("الإصدار الثامن", "الإصدار الموحّد")
     value = value.replace("الاصدار الثامن", "الإصدار الموحّد")
-    value = re.sub(r"Prince\s+Fahoodi(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
-    value = re.sub(r"Prince\s+Fahood(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
-    value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahoodi(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahood(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
     value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
     value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
     value = value.replace("pr_fh_1", "anasgdxj")
