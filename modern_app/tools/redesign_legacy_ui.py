@@ -12,19 +12,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_launcher_icon import png  # noqa: E402
 
-NAVY = "#ff0b1f44"
-GOLD = "#ffc9a227"
-GOLD_LIGHT = "#fff4daa4"
-CREAM = "#fffaf7ee"
+NAVY = "#ff0d0f14"
+GOLD = "#fff5b742"
+GOLD_LIGHT = "#ffffffff"
+CREAM = "#ff161922"
 SCREENS = ["main", "home", "switch_lang", "themes_home", "themes_home_1", "themes", "opinion",
            "comment", "vireson", "viewimage", "dialog_1", "dialog1", "refresh", "custom_dialog",
            "dilaog", "call", "com", "the", "view", "xion", "welcome"]
 BRAND_IMAGES = {"icon": 512, "icon_elhattap": 512, "capo_fo2": 256}
 BTN_SHAPE = """<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#ff0b1f44" />
+    <solid android:color="#ff161922" />
     <corners android:radius="14dp" />
-    <stroke android:width="1.5dp" android:color="#ffc9a227" />
+    <stroke android:width="1.5dp" android:color="#ff2a303b" />
 </shape>
 """
 OLD_DARK = ("#ff141414", "#ff121212", "#ff000000", "#ff111111", "#ff222222")
@@ -46,7 +46,7 @@ def restyle_line(line: str, state: dict) -> str:
         return re.sub(r'android:textColor="#[0-9a-fA-F]{8}"', f'android:textColor="{GOLD_LIGHT}"', line)
     # thin dividers become gold
     if 'layout_height="1.0dp"' in line or 'layout_height="0.5dp"' in line:
-        line = re.sub(r'android:background="#[0-9a-fA-F]{8}"', f'android:background="{GOLD}"', line)
+        line = re.sub(r'android:background="#[0-9a-fA-F]{8}"', f'android:background="#ff2a303b"', line)
     line = line.replace('android:background="#ffffffff"', f'android:background="{CREAM}"')
     for old in OLD_DARK:
         line = line.replace(f'android:textColor="{old}"', f'android:textColor="{NAVY}"')
@@ -72,7 +72,7 @@ def main() -> int:
             if new != text:
                 f.write_text(new, encoding="utf-8")
                 changed += 1
-    report.append(f"Restyled {changed} legacy screen layouts with the navy/gold theme")
+    report.append(f"Restyled {changed} legacy screen layouts with the carbon/amber theme")
     cache = {}
     replaced = 0
     for d in res.glob("drawable*"):
@@ -91,7 +91,7 @@ def main() -> int:
             if f.is_file() and f.read_bytes()[:4] == b"\x89PNG":
                 f.write_bytes((assets / f"space_label_{asset}.png").read_bytes())
                 space_icons += 1
-    report.append(f"Replaced {space_icons} spacebar label images (old brand text) with 'Prince Anas'")
+    report.append(f"Replaced {space_icons} legacy spacebar brand labels with neutral keyboard labels")
     smali_changed = 0
     for f in (project / "smali").glob("com/Prince/Fahd/*Activity.smali"):
         t = f.read_text(encoding="utf-8")
