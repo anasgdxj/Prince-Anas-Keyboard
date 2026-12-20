@@ -15,7 +15,7 @@ AR_NAME = "كيبورد البرنس أنس"
 EN_NAME = "Prince Anas Keyboard"
 INSTAGRAM = "https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg=="
 YOUTUBE = "https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ"
-TELEGRAM = "https://t.me/Lightforever0"
+TELEGRAM = "https://t.me/PrinceAnasApp_Official"
 
 OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1f5scv2m2kywg": INSTAGRAM,
@@ -23,7 +23,7 @@ OLD_LINKS = {
     "https://instagram.com/pr_fh_1?igshid=1nji9utqlm4nn": INSTAGRAM,
     "https://youtube.com/@pr_fh_2": YOUTUBE,
     "https://t.me/Prince_fahd7": TELEGRAM,
-    "t.me/Prince_fahd7": "t.me/Lightforever0",
+    "t.me/Prince_fahd7": "t.me/PrinceAnasApp_Official",
     "https://www.facebook.com/pr.fh1?mibextid=ZbWKwL": "",
     "https://www.princefahd.com/2022/12/blog-post.html?m=1": "",
     "https://www.princefahd.com/?m=1": "",
@@ -93,6 +93,9 @@ def update_manifest(project: Path, report: list[str]) -> None:
     if f'package="{OLD_PACKAGE}"' not in text:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
+    if "android.permission.INTERNET" not in text:
+        text = text.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+        report.append("Added INTERNET permission for the official release checker")
     # Rewrite hardcoded component labels without touching @string resource references.
     label_updates = 0
     def _rewrite_manifest_label(match):
