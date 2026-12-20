@@ -36,3 +36,23 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS bot_users (
+  chat_id TEXT PRIMARY KEY,
+  username TEXT,
+  first_name TEXT,
+  last_name TEXT,
+  first_seen_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  updates_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_bot_users_last_seen ON bot_users(last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS download_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  release_tag TEXT NOT NULL,
+  requested_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_download_events_requested ON download_events(requested_at DESC);
