@@ -29,7 +29,8 @@ Legend:
 - [~] Native loading and dictionary calls are implemented in source; CI must verify both native ABIs and on-device runtime must confirm the JNI engine is actually active.
 - [~] English proximity suggestions/correction are implemented; verify scoring and touch-coordinate behavior on device.
 - [x] Suggestions are disabled for password, email, URL, numeric and app-managed completion fields; AutoText expansion is restricted to ordinary text fields and respects `IME_FLAG_NO_PERSONALIZED_LEARNING`.
-- [~] Candidate selection supports Arabic prefix completions and English LatinIME suggestions; complete legacy composing, selection, cursor movement, and editor-action behavior remains to be verified and expanded.
+- [x] Candidate selection and deletion verify the composing word against the live cursor/selection before modifying text; stale candidates are discarded after cursor movement.
+- [~] Candidate selection supports Arabic prefix completions and English LatinIME suggestions; broader legacy composing and editor-action behavior still needs physical-device verification.
 - [~] Arabic prefix suggestions are backed by a bundled ~10k-word MSA frequency list (CC BY 4.0, attributed in `ARABIC_DICTIONARY_LICENSE.txt`). This is not a morphological analyser, dialect lexicon, typo-correction model or contextual bigram model.
 - [ ] Port swipe/gesture typing and the complete original gesture preference set.
 - [ ] Port voice input if the corresponding original service and permissions are still available and desired.
@@ -45,7 +46,7 @@ Legend:
 - [ ] Inventory and port all original settings groups: Appearance, Backup, Tweaks, Layout, Languages, Voice, Suggestions and Gestures.
 - [ ] Preserve exact legacy preference filenames, keys, types and defaults where compatible.
 - [ ] Implement a one-time migration with backup/rollback after extracting the original preference schema from the legacy resources/Smali. Do not guess whether any old preference is a string, integer, boolean or set.
-- [ ] Add complete backup/restore for app settings and keyboard data. Current JSON/CSV support is for shortcuts, not full app backup.
+- [x] Versioned JSON backup/restore includes keyboard settings, first-run state and shortcuts; import is schema/size validated, previewed, confirmed and uses Android's Storage Access Framework.
 - [ ] Verify defaults and migration from a device with an existing legacy installation/data set.
 
 ## 4. Themes, skins and appearance

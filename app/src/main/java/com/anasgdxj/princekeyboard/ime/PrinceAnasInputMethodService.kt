@@ -418,18 +418,22 @@ class PrinceAnasInputMethodService :
         }
         val ic = activeConnection() ?: return
         ic.beginBatchEdit()
-        if (typedWord.isNotEmpty()) {
-            val beforeCursor = ic.getTextBeforeCursor(typedWord.length, 0)?.toString().orEmpty()
-            if (beforeCursor == typedWord) {
+        try {
+            if (typedWord.isNotEmpty()) {
+                val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+                val beforeCursor = ic.getTextBeforeCursor(typedWord.length, 0)?.toString().orEmpty()
+                if (hasSelection || beforeCursor != typedWord) {
+                    clearComposing()
+                    return
+                }
                 ic.deleteSurroundingText(typedWord.length, 0)
                 ic.commitText(candidate, 1)
             } else {
                 ic.commitText("$candidate ", 1)
             }
-        } else {
-            ic.commitText("$candidate ", 1)
+        } finally {
+            ic.endBatchEdit()
         }
-        ic.endBatchEdit()
 
         typedWord = ""
         typedCodes = emptyList()
@@ -443,9 +447,14 @@ class PrinceAnasInputMethodService :
     private fun handleDeleteKey() {
         triggerFeedback()
         val ic = activeConnection() ?: return
+        val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
+        val composingMatchesCursor = typedWord.isNotEmpty() &&
+            !hasSelection &&
+            ic.getTextBeforeCursor(typedWord.length, 0)?.toString() == typedWord
+
         deleteLastCodePoint(ic)
 
-        if (typedWord.isNotEmpty()) {
+        if (composingMatchesCursor) {
             val lastCodePoint = Character.codePointBefore(typedWord, typedWord.length)
             typedWord = typedWord.dropLast(Character.charCount(lastCodePoint))
             if (arabicState) {
@@ -455,7 +464,7 @@ class PrinceAnasInputMethodService :
             }
             refreshSuggestions()
         } else {
-            candidatesState = emptyList()
+            clearComposing()
         }
     }
 

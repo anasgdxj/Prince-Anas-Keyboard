@@ -256,9 +256,27 @@ class PrinceAnasVerificationTest {
         assertEquals("hel", editText.text.toString())
         val candidates = service.currentCandidatesForTest
         assertTrue("Expected live English candidates for 'hel': $candidates", candidates.isNotEmpty())
-        val chosen = candidates.first()
-        service.triggerCandidateCommitForTest(chosen)
-        assertEquals(chosen, editText.text.toString())
+        val staleCandidate = candidates.first()
+
+        editText.setSelection(1)
+        service.triggerCandidateCommitForTest(staleCandidate)
+        assertEquals("A stale candidate must not be inserted after cursor movement", "hel", editText.text.toString())
+        assertTrue("Moving the cursor must clear stale candidates", service.currentCandidatesForTest.isEmpty())
+
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+        editText.setSelection(1)
+        service.triggerDeleteForTest()
+        assertEquals("el", editText.text.toString())
+        assertTrue("Deleting outside the composing word must clear candidates", service.currentCandidatesForTest.isEmpty())
+
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+        val freshCandidate = service.currentCandidatesForTest.first()
+        service.triggerCandidateCommitForTest(freshCandidate)
+        assertEquals(freshCandidate, editText.text.toString())
 
         // 6. English long-press alternates (q -> 1, e -> 3 / é)
         editText.setText("", android.widget.TextView.BufferType.EDITABLE)
