@@ -208,8 +208,7 @@ async function adminApi(request, env, url) {
   }
   if (path === "/api/admin/automation/run" && request.method === "POST") {
     try {
-      await runAutomation(env);
-      await log(env, "automation_completed", "manual");
+      await runAutomation(env, "manual");
       return json({ ok: true, message: "اكتملت دورة الأتمتة." });
     } catch (error) {
       await log(env, "automation_failed", String(error.message || error).slice(0, 300));
@@ -254,7 +253,7 @@ async function publicReleases(env) {
   const stored = await env.DB.prepare("SELECT tag,name,body,html_url,apk_url,published_at FROM releases ORDER BY published_at DESC LIMIT 10").all();
   return json({ releases: stored.results, channel: CHANNEL, download: RELEASES_PAGE });
 }
-async function runAutomation(env) {
+async function runAutomation(env, trigger = "scheduled") {
   const now = new Date().toISOString();
   const due = await env.DB.prepare("SELECT * FROM posts WHERE status IN ('scheduled','failed') AND scheduled_at IS NOT NULL AND scheduled_at<=? AND attempts<4 ORDER BY scheduled_at ASC LIMIT 20").bind(now).all();
   for (const post of due.results) {
@@ -265,7 +264,7 @@ async function runAutomation(env) {
     }
   }
   await announceNewRelease(env);
-  await log(env, "automation_completed", "scheduled");
+  await log(env, "automation_completed", trigger);
 }
 async function announceNewRelease(env) {
   const release = await latestRelease();
