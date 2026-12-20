@@ -255,10 +255,6 @@ public final class HomeUi {
         followParams.topMargin = dp(activity, 14);
         followParams.bottomMargin = dp(activity, 3);
         content.addView(follow, followParams);
-        follow.setOnClickListener(v -> {
-            KeyboardDesignSystem.animatePress(v);
-            UpdateCenterUi.show(activity);
-        });
 
         // Return a native view hierarchy; all click listeners remain in HomeActivity.
         KeyboardDesignSystem.animateOnEnter(root);
