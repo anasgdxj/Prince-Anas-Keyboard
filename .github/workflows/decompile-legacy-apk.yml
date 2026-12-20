@@ -314,6 +314,8 @@ jobs:
           yml = (root_dir / 'apktool.yml').read_text()
           assert 'minSdkVersion: 24' in yml, 'min SDK was not raised to 24'
           assert 'targetSdkVersion: 30' in yml, 'target SDK was not set to 30'
+          assert 'versionCode: 2' in yml, 'APK version code must match release 1.0.1'
+          assert 'versionName: 1.0.1' in yml, 'APK version name must match visible release notes 1.0.1'
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
           assert (root_dir / 'res/mipmap-anydpi-v26/ic_launcher.xml').is_file(), 'adaptive launcher icon XML missing'
