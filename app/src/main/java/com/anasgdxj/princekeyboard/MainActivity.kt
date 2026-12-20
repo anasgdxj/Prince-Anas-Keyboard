@@ -429,7 +429,6 @@ private fun SettingToggle(
 }
 
 @Composable
-@Composable
 private fun ThemesScreen(preferences: android.content.SharedPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
     val legacyPreferences = remember(context) {
