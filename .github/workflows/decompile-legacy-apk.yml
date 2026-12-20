@@ -184,7 +184,8 @@ jobs:
           # Apply the Prince Anas palette to the actual on-screen keyboard, not only app pages.
           python3 modern_app/tools/patch_keyboard_theme.py --project work/output/apktool-full | tee work/output/keyboard-theme.log
           test -s work/output/apktool-full/PRINCE_ANAS_KEYBOARD_THEME_REPORT.txt
-          grep -q '^NATIVE_IME_PALETTE=navy-and-gold
+          grep -q 'NATIVE_IME_PALETTE=navy-and-gold' work/output/apktool-full/PRINCE_ANAS_KEYBOARD_THEME_REPORT.txt
+          grep -q 'KEY_CODES=unchanged' work/output/apktool-full/PRINCE_ANAS_KEYBOARD_THEME_REPORT.txt
           # Replace the original splash, setup and home view hierarchies with the
           # compiled native Java UI while retaining their legacy Activities and callbacks.
           python3 modern_app/tools/patch_splash_ui.py --project work/output/apktool-full | tee work/output/splash-ui-bridge.log
