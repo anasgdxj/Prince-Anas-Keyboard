@@ -1,6 +1,8 @@
 package com.anasgdxj.princekeyboard.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -19,28 +24,83 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.anasgdxj.princekeyboard.R
+import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.ToastTone
 import com.anasgdxj.princekeyboard.ui.components.ScreenHeader
 import com.anasgdxj.princekeyboard.ui.theme.MonoFamily
 import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     settings: KeyboardSettings,
     onUpdate: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onExportBackup: () -> String,
+    onImportBackup: (String, Long) -> Unit,
+    onNotify: (String, ToastTone) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backupExportedToast = stringResource(R.string.settings_backup_exported)
+    val backupExportError = stringResource(R.string.settings_backup_export_error)
+    val backupImportError = stringResource(R.string.settings_backup_import_error)
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val payload = onExportBackup()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(payload.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("تعذر فتح ملف النسخة الاحتياطية للكتابة.")
+                }
+                onNotify(backupExportedToast, ToastTone.NEUTRAL)
+            } catch (error: Exception) {
+                onNotify(error.message ?: backupExportError, ToastTone.ERROR)
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalArgumentException(backupImportError)
+                }
+                if (bytes.size > AppBackupCodec.MAX_BACKUP_BYTES) {
+                    throw IllegalArgumentException("حجم النسخة الاحتياطية يتجاوز 2 ميغابايت.")
+                }
+                onImportBackup(bytes.toString(Charsets.UTF_8), bytes.size.toLong())
+            } catch (error: Exception) {
+                onNotify(error.message ?: backupImportError, ToastTone.ERROR)
+            }
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -138,6 +198,53 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = PrinceColors.Muted,
                         )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PrinceColors.Panel,
+            border = BorderStroke(1.dp, PrinceColors.Edge),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_backup_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PrinceColors.Ivory,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.settings_backup_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PrinceColors.Muted,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { exportBackupLauncher.launch("prince-anas-keyboard-backup.json") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrinceColors.Gold,
+                            contentColor = PrinceColors.Night,
+                        ),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_backup_export"),
+                    ) {
+                        Text(stringResource(R.string.settings_backup_export))
+                    }
+                    OutlinedButton(
+                        onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PrinceColors.Ivory),
+                        border = BorderStroke(1.dp, PrinceColors.Edge),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("settings_backup_import"),
+                    ) {
+                        Text(stringResource(R.string.settings_backup_import))
                     }
                 }
             }

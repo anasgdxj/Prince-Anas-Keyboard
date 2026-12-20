@@ -350,6 +350,9 @@ private fun ActiveScreenContent(
             PageId.SETTINGS -> SettingsScreen(
                 settings = state.settings,
                 onUpdate = viewModel::updateSettings,
+                onExportBackup = viewModel::exportAppBackup,
+                onImportBackup = viewModel::importAppBackup,
+                onNotify = viewModel::notify,
                 onBack = { viewModel.navigateTo(PageId.HOME) },
             )
             PageId.THEMES -> ThemesScreen(

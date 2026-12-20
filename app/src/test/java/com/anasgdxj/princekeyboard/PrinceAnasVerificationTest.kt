@@ -15,7 +15,10 @@ import android.widget.EditText
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.Shadows
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.AutotextRepository
+import com.anasgdxj.princekeyboard.data.FirstRunPreferences
+import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
@@ -25,6 +28,7 @@ import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -400,6 +404,52 @@ class PrinceAnasVerificationTest {
         repository.delete("mail")
         repository.delete("web")
         controller.destroy()
+    }
+
+    @Test
+    fun `app backup round trips settings first run state and multiline shortcuts`() {
+        val settings = KeyboardSettings(
+            arabic = false,
+            suggestionsEnabled = false,
+            vibrationEnabled = true,
+            soundEnabled = true,
+            numberRowEnabled = true,
+            keyHeightDp = 56,
+            keyboardTheme = KeyboardThemeId.CARBON,
+        )
+        val firstRun = FirstRunPreferences(click = "1", skipNextTime = false)
+        val shortcuts = listOf(
+            KeyboardShortcut("sig", "Anas\nDeveloper"),
+            KeyboardShortcut("mail", "hello@example.com"),
+        )
+
+        val encoded = AppBackupCodec.encode(settings, firstRun, shortcuts)
+        val restored = AppBackupCodec.decode(encoded)
+
+        assertEquals(settings, restored.settings)
+        assertEquals(firstRun, restored.firstRun)
+        assertEquals(shortcuts, restored.shortcuts)
+    }
+
+    @Test
+    fun `app backup accepts empty shortcuts and rejects unsupported versions and oversized files`() {
+        val encoded = AppBackupCodec.encode(
+            settings = KeyboardSettings(),
+            firstRun = FirstRunPreferences(),
+            shortcuts = emptyList(),
+        )
+        assertTrue(AppBackupCodec.decode(encoded).shortcuts.isEmpty())
+
+        val invalidVersion = encoded.replace("\"version\": 1", "\"version\": 99")
+        assertThrows(IllegalArgumentException::class.java) {
+            AppBackupCodec.decode(invalidVersion)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppBackupCodec.decode(encoded, AppBackupCodec.MAX_BACKUP_BYTES.toLong() + 1L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppBackupCodec.decode("not-json")
+        }
     }
 
     @Test

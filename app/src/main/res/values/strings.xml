@@ -59,6 +59,13 @@
     <string name="settings_sound_title">صوت المفاتيح</string>
     <string name="settings_sound_desc">تشغيل صوت نقر خفيف عند الضغط على المفاتيح</string>
     <string name="settings_key_height_title">ارتفاع الأزرار</string>
+    <string name="settings_backup_title">النسخ الاحتياطي والاستعادة</string>
+    <string name="settings_backup_description">احفظ إعداداتك واختصاراتك في ملف واحد لنقله إلى جهاز آخر. الاستعادة تستبدل الإعدادات والاختصارات الحالية بعد التحقق من الملف.</string>
+    <string name="settings_backup_export">تصدير نسخة</string>
+    <string name="settings_backup_import">استعادة نسخة</string>
+    <string name="settings_backup_exported">تم تصدير النسخة الاحتياطية.</string>
+    <string name="settings_backup_export_error">تعذر تصدير النسخة الاحتياطية.</string>
+    <string name="settings_backup_import_error">تعذر استعادة النسخة الاحتياطية.</string>
     <string name="settings_footer_note">تُحفظ الإعدادات تلقائياً على الجهاز وتُطبّق فوراً على لوحة التجربة المباشرة.</string>
 
     <!-- Themes Screen -->
