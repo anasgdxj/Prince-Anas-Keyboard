@@ -15,41 +15,25 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Diagnose legacy workflow YAML
+      - name: Print exact YAML error location
         shell: bash
         run: |
-          set +e
-          ruby - <<'RUBY'
-          require "yaml"
-          path = ".github/workflows/decompile-legacy-apk.yml"
-          begin
-            YAML.parse_file(path)
-            puts "RUBY_YAML_PARSE_OK"
-          rescue Psych::SyntaxError => e
-            puts "RUBY_YAML_PARSE_ERROR"
-            puts "LINE=#{e.line}"
-            puts "COLUMN=#{e.column}"
-            puts "PROBLEM=#{e.problem}"
-            puts "CONTEXT=#{e.context}"
-            lines = File.readlines(path)
-            from = [e.line - 4, 0].max
-            to = [e.line + 3, lines.length - 1].min
-            (from..to).each { |i| puts "%05d %s" % [i + 1, lines[i].inspect] }
-          end
-          RUBY
           python3 - <<'PY'
           from pathlib import Path
+          import yaml
           p = Path(".github/workflows/decompile-legacy-apk.yml")
-          data = p.read_bytes()
-          print(f"WORKFLOW_BYTES={len(data)}")
-          print(f"FIRST_64_BYTES={data[:64]!r}")
-          print(f"LAST_64_BYTES={data[-64:]!r}")
+          lines = p.read_text().splitlines()
           try:
-              import yaml
-              with p.open() as f:
-                  yaml.safe_load(f)
+              yaml.safe_load(p.read_text())
               print("PYYAML_PARSE_OK")
-          except Exception as e:
-              print("PYYAML_PARSE_ERROR=" + repr(e))
+          except yaml.YAMLError as e:
+              mark = getattr(e, "problem_mark", None)
+              print("PYYAML_PARSE_ERROR=" + str(e))
+              if mark:
+                  line = mark.line
+                  col = mark.column
+                  print(f"ERROR_LINE={line + 1}")
+                  print(f"ERROR_COLUMN={col + 1}")
+                  for i in range(max(0, line - 4), min(len(lines), line + 5)):
+                      print(f"{i + 1:05d}: {lines[i]!r}")
           PY
-          exit 0
