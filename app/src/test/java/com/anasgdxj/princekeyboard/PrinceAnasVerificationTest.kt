@@ -599,6 +599,23 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `key feedback bounds queued click sounds during rapid typing`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val feedback = KeyFeedback(context)
+
+        repeat(1_000) {
+            feedback.trigger(soundEnabled = true, vibrationEnabled = false)
+            assertTrue(
+                "Rapid typing must never build an unbounded delayed-sound queue",
+                feedback.pendingAudioEventsForTest <= 1,
+            )
+        }
+
+        feedback.close()
+        assertTrue(feedback.isClosedForTest)
+    }
+
+    @Test
     fun `key feedback closes idempotently and ignores events after close`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val feedback = KeyFeedback(context)

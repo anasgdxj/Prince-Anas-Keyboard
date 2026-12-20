@@ -9,15 +9,25 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.pow
 
 class KeyFeedback(private val context: Context) : AutoCloseable {
-    private val audioExecutor = Executors.newSingleThreadExecutor()
+    // Keep at most one pending click: rapid typing must not play stale sounds later.
+    private val audioExecutor = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(1),
+        ThreadPoolExecutor.DiscardOldestPolicy(),
+    )
     private val closed = AtomicBoolean(false)
 
     private val clickSamples: ShortArray by lazy {
@@ -42,6 +52,9 @@ class KeyFeedback(private val context: Context) : AutoCloseable {
 
     internal val isClosedForTest: Boolean
         get() = closed.get()
+
+    internal val pendingAudioEventsForTest: Int
+        get() = audioExecutor.queue.size
 
     fun trigger(soundEnabled: Boolean, vibrationEnabled: Boolean) {
         if (closed.get()) return
