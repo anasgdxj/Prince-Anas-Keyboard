@@ -2,7 +2,6 @@ package com.anasgdxj.princekeyboard.ui;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -79,7 +78,7 @@ public final class ThemesHomeUi {
         ImageView back = image(activity, ID_BACK, android.R.drawable.ic_media_previous, "رجوع");
         titleRow.addView(back, iconParams(activity));
 
-        TextView title = text(activity, ID_TITLE, "معرض الثيمات", 19, GOLD, true);
+        TextView title = text(activity, ID_TITLE, "معرض الثيمات", 19, IVORY, true);
         title.setGravity(Gravity.CENTER);
         titleRow.addView(title, new LinearLayout.LayoutParams(0, dp(activity, 44), 1f));
         header.addView(titleRow, new LinearLayout.LayoutParams(-1, dp(activity, 46)));
@@ -113,7 +112,7 @@ public final class ThemesHomeUi {
         headerFrame.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout divider = linear(activity, ID_LINEAR2, LinearLayout.HORIZONTAL);
-        divider.setBackgroundColor(GOLD);
+        divider.setBackgroundColor(Color.rgb(42, 48, 59));
         root.addView(divider, new LinearLayout.LayoutParams(-1, dp(activity, 1)));
 
         LinearLayout content = linear(activity, ID_LINEAR3, LinearLayout.VERTICAL);
