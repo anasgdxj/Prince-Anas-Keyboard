@@ -24,7 +24,7 @@
 - The two original binary dictionaries are committed in `app/src/main/assets/dictionaries/`; the installer checks their exact size, LatinIME signature and SHA-256 before copying them to private storage.
 - The Kotlin `LegacyLatinImeEngine` facade manages dictionary/proximity handles, suggestions, bigrams and word validation.
 - The live IME service verifies and installs both dictionary assets, opens both dictionaries through separate JNI handles, and requests next-word bigram candidates after an English word and a space. Selecting a candidate inserts it after the existing separator.
-- Full keystroke proximity-based corrections, secondary dictionary integration, user dictionary and physical-device validation remain pending.
+- Full keystroke proximity-based corrections, user dictionary and physical-device validation remain pending.
 
 ## Release safety
 The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
@@ -41,4 +41,4 @@ The latest legacy reconstruction artifact contains two actual LatinIME binary di
 
 The legacy pipeline's AddressSanitizer/UndefinedBehaviorSanitizer engine report records successful tests for both extracted dictionaries: 70,509 and 75,405 enumerated words respectively, with the exact-typing and neighbour-key correction thresholds passing.
 
-Both payloads are now committed under `app/src/main/assets/dictionaries/` as `raw_en_binary.dict` and `raw-en_en_binary.dict`, preserving the exact bytes and the SHA-256 values above. `LegacyLatinImeDictionaryAssets` installs them into app-private storage and rechecks size, LatinIME signature and SHA-256 before returning file handles. The service has not yet been connected to live dictionary suggestions.
+Both payloads are committed under `app/src/main/assets/dictionaries/` as `raw_en_binary.dict` and `raw-en_en_binary.dict`, preserving the exact bytes and SHA-256 values above. `LegacyLatinImeDictionaryAssets` installs them into app-private storage and rechecks size, LatinIME signature and SHA-256 before returning file handles. The live service opens both dictionaries through separate JNI handles and requests next-word bigram suggestions after an English word and a space.
