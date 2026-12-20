@@ -8,16 +8,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.anasgdxj.princekeyboard.engine.LatinImeCandidate
 import com.anasgdxj.princekeyboard.engine.LegacyLatinImeDictionaryAssets
 import com.anasgdxj.princekeyboard.engine.LegacyLatinImeEngine
 import com.anasgdxj.princekeyboard.ui.KeyboardSurface
 
 class PrinceKeyboardService : InputMethodService() {
-    private var dictionaryEngine: LegacyLatinImeEngine? = null
+    private var dictionaryEngines: List<LegacyLatinImeEngine> = emptyList()
 
     override fun onCreateInputView(): View {
         val keyboardPreferences = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
-        val engine = ensureDictionaryEngine()
+        val engines = ensureDictionaryEngines()
 
         return ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -27,10 +28,9 @@ class PrinceKeyboardService : InputMethodService() {
                     initialArabic = keyboardPreferences.getBoolean("arabic", true),
                     candidates = candidatesState,
                     onCandidateCommit = { candidate ->
-                        currentInputConnection?.let { connection ->
-                            connection.deleteSurroundingTextInCodePoints(1, 0)
-                            connection.commitText("$candidate ", 1)
-                        }
+                        // The cursor is already after the separator inserted by the space key.
+                        // Insert the next word and its trailing separator without deleting that gap.
+                        currentInputConnection?.commitText("$candidate ", 1)
                         candidatesState = emptyList()
                     },
                     onLanguageChange = { arabic ->
@@ -46,12 +46,17 @@ class PrinceKeyboardService : InputMethodService() {
                                 ?.trimEnd()
                                 ?.takeLastWhile { it in 'A'..'Z' || it in 'a'..'z' }
                                 .orEmpty()
-                            val suggestions = if (engine != null && previousWord.isNotEmpty()) {
-                                runCatching { engine.getBigrams(previousWord) }
-                                    .getOrDefault(emptyList())
-                                    .map { it.text }
-                                    .distinct()
+                            val suggestions = if (engines.isNotEmpty() && previousWord.isNotEmpty()) {
+                                engines
+                                    .flatMap { engine ->
+                                        runCatching { engine.getBigrams(previousWord) }
+                                            .getOrDefault(emptyList())
+                                    }
+                                    .groupBy(LatinImeCandidate::text)
+                                    .map { (_, matches) -> matches.maxByOrNull(LatinImeCandidate::frequency)!! }
+                                    .sortedByDescending(LatinImeCandidate::frequency)
                                     .take(5)
+                                    .map(LatinImeCandidate::text)
                             } else {
                                 emptyList()
                             }
@@ -78,22 +83,27 @@ class PrinceKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        dictionaryEngine?.close()
-        dictionaryEngine = null
+        dictionaryEngines.forEach { engine -> engine.close() }
+        dictionaryEngines = emptyList()
         super.onDestroy()
     }
 
-    private fun ensureDictionaryEngine(): LegacyLatinImeEngine? {
-        dictionaryEngine?.let { if (it.hasDictionary) return it }
-        return runCatching {
+    private fun ensureDictionaryEngines(): List<LegacyLatinImeEngine> {
+        if (dictionaryEngines.isNotEmpty()) return dictionaryEngines
+
+        val engines = runCatching {
             val files = LegacyLatinImeDictionaryAssets.install(this)
-            LegacyLatinImeEngine().also { engine ->
-                check(engine.openDictionary(files.primary)) {
-                    "Unable to open the verified LatinIME English dictionary"
+            listOf(files.primary, files.secondary).mapNotNull { file ->
+                val engine = LegacyLatinImeEngine()
+                val opened = runCatching { engine.openDictionary(file) }.getOrDefault(false)
+                if (opened) engine else {
+                    engine.close()
+                    null
                 }
-                dictionaryEngine?.close()
-                dictionaryEngine = engine
             }
-        }.getOrNull()
+        }.getOrDefault(emptyList())
+
+        dictionaryEngines = engines
+        return engines
     }
 }
