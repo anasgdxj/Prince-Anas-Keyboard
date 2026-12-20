@@ -18,7 +18,7 @@ The root Kotlin project is the first source-migration slice. It currently contai
 Preserve and migrate:
 - IME lifecycle, actual text entry/deletion via InputConnection, composing/selection behavior.
 - Arabic and English layouts, language switching and key codes.
-- Predictive suggestions, dictionaries and user dictionary.
+- Predictive suggestions, original binary dictionaries and user dictionary. The native C++ LatinIME engine is now wired into the Android CMake build with Kotlin JNI compatibility classes; do not mark dictionary suggestions complete until binary dictionaries are present and runtime-tested.
 - Existing themes/skins, settings, keyboard height/size and preferences.
 - Existing autotext database schema, editor and integration with suggestions.
 - Auxiliary screens, dialogs and external actions.
