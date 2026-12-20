@@ -54,8 +54,7 @@ public final class SetupUi {
         TextView title = text(activity, 0x7f080062, "إعداد لوحة المفاتيح", 17, FG, true);
         title.setGravity(Gravity.CENTER);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView mark = image(activity, 0x7f080046, "الشعار");
-        mark.setImageBitmap(BrandMark.create());
+        ImageView mark = image(activity, 0x7f080046, "لوحة المفاتيح");
         header.addView(mark, new LinearLayout.LayoutParams(dp(activity, 38), dp(activity, 38)));
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(activity, 54)));
 
@@ -75,9 +74,8 @@ public final class SetupUi {
         intro.setGravity(Gravity.CENTER);
         intro.setPadding(dp(activity, 18), dp(activity, 20), dp(activity, 18), dp(activity, 18));
         intro.setBackground(round(SURFACE, dp(activity, 16)));
-        ImageView logo = image(activity, 0x7f080049, "شعار التطبيق");
-        logo.setImageBitmap(BrandMark.create());
-        intro.addView(logo, new LinearLayout.LayoutParams(dp(activity, 68), dp(activity, 68)));
+        ImageView logo = image(activity, 0x7f080049, "رمز الإعداد");
+        intro.addView(logo, new LinearLayout.LayoutParams(dp(activity, 52), dp(activity, 52)));
         TextView headline = text(activity, View.NO_ID, "ابدأ الكتابة بأسلوبك", 20, FG, true);
         headline.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams headlineParams = new LinearLayout.LayoutParams(-1, -2);
