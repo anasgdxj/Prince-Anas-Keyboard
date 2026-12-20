@@ -23,7 +23,7 @@
 - Remote theme catalogue, comments, rating and related server contracts.
 - The two original binary dictionaries are committed in `app/src/main/assets/dictionaries/`; the installer checks their exact size, LatinIME signature and SHA-256 before copying them to private storage.
 - The Kotlin `LegacyLatinImeEngine` facade manages dictionary/proximity handles, suggestions, bigrams and word validation.
-- The live IME service verifies and installs both dictionary assets, currently opens the primary English dictionary, and requests bigram candidates after an English word and a space; the candidate strip replaces the separator before inserting the selected next word. The secondary dictionary is staged but is not yet opened by the JNI facade.
+- The live IME service verifies and installs both dictionary assets, opens both dictionaries through separate JNI handles, and requests next-word bigram candidates after an English word and a space. Selecting a candidate inserts it after the existing separator.
 - Full keystroke proximity-based corrections, secondary dictionary integration, user dictionary and physical-device validation remain pending.
 
 ## Release safety
