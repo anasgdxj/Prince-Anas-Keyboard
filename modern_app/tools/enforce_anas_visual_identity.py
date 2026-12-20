@@ -127,10 +127,10 @@ def rebuild_theme_picker(skin_selector: Path) -> None:
     allocation = source.rfind("new-array v0, v0, [Ljava/lang/String;", 0, field_at)
     if allocation < 0:
         raise RuntimeError("SkinSelector names array allocation was not found")
-    allocation_line = source.rfind("\\n", 0, allocation) + 1
+    allocation_line = source.rfind("\n", 0, allocation) + 1
     prefix = source[:allocation_line]
     size_match = list(re.finditer(
-        r"^\\s*const/(?:4|16) v0,\\s*0x[0-9a-fA-F]+\\s*$", prefix, re.M
+        r"^\s*const/(?:4|16) v0,\s*0x[0-9a-fA-F]+\s*$", prefix, re.M
     ))
     if not size_match:
         raise RuntimeError("SkinSelector names array size register was not found")
@@ -149,7 +149,7 @@ def rebuild_theme_picker(skin_selector: Path) -> None:
         ])
     block.extend(["    # ANAS_THEME_CATALOG_END", SKIN_SELECTOR_FIELD])
     end = field_at + len(SKIN_SELECTOR_FIELD)
-    source = source[:start] + "\\n".join(block) + source[end:]
+    source = source[:start] + "\n".join(block) + source[end:]
     skin_selector.write_text(source, encoding="utf-8")
 
 def png_chunk(kind: bytes, data: bytes) -> bytes:
