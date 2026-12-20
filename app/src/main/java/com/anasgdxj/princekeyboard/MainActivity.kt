@@ -39,6 +39,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -128,6 +129,7 @@ private fun PrinceAnasDashboard() {
         "setup" -> FirstRunScreen(firstRunPreferences) { page = "home" }
         "settings" -> SettingsScreen(preferences) { page = "home" }
         "themes" -> ThemesScreen(preferences) { page = "home" }
+        "languages" -> LanguagesScreen(preferences) { page = "home" }
         "shortcuts" -> ShortcutsScreen(repository) { page = "home" }
         "about" -> AboutScreen { page = "home" }
         "updates" -> UpdateCenterScreen { page = "home" }
@@ -136,7 +138,8 @@ private fun PrinceAnasDashboard() {
             onThemes = { page = "themes" },
             onShortcuts = { page = "shortcuts" },
             onAbout = { page = "about" },
-            onUpdates = { page = "updates" }
+            onUpdates = { page = "updates" },
+            onLanguages = { page = "languages" }
         )
     }
 }
@@ -227,9 +230,13 @@ private fun HomeScreen(
     onThemes: () -> Unit,
     onShortcuts: () -> Unit,
     onAbout: () -> Unit,
-    onUpdates: () -> Unit
+    onUpdates: () -> Unit,
+    onLanguages: () -> Unit
 ) {
     val context = LocalContext.current
+    var quickTestText by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     ScreenFrame("الرئيسية", null) {
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -276,10 +283,43 @@ private fun HomeScreen(
             }
         }
 
+        Text(
+            "تجربة كتابة مباشرة",
+            color = Ivory,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 18.dp, bottom = 7.dp)
+        )
+        OutlinedTextField(
+            value = quickTestText,
+            onValueChange = { quickTestText = it },
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            label = { Text("اكتب هنا لتجربة لوحة المفاتيح") },
+            minLines = 1,
+            maxLines = 3,
+            shape = RoundedCornerShape(14.dp)
+        )
+        Button(
+            onClick = {
+                runCatching {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }.onFailure {
+                    Toast.makeText(context, "تعذر فتح لوحة المفاتيح للتجربة.", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp).height(48.dp),
+            shape = RoundedCornerShape(13.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = Ivory)
+        ) {
+            Text("تجربة الكيبورد الآن")
+        }
+
         Text("إدارة لوحة المفاتيح", color = Ivory, fontSize = 17.sp,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 9.dp))
         DashboardAction("إعدادات الكتابة", "الاقتراحات، الاهتزاز، الصوت وارتفاع الأزرار", "⚙", onSettings)
-        DashboardAction("معرض المظاهر", "أربعة مظاهر مدمجة مع حفظ الاختيار", "◈", onThemes)
+        DashboardAction("معرض المظاهر", "ستة مظاهر مدمجة مع توافق الثيمات القديمة", "◈", onThemes)
+        DashboardAction("اللغات والزخرفة", "اختيار لغة بداية لوحة المفاتيح", "文", onLanguages)
         DashboardAction("اختصارات النصوص", "إضافة وتعديل وحذف اختصارات الكتابة", "⌘", onShortcuts)
         DashboardAction("مركز التحديثات", "إصدار التطبيق والقنوات الرسمية وسجل الإصدارات", "↻", onUpdates)
         DashboardAction("حول التطبيق", "قنوات البرنس أنس والتحديثات الرسمية", "ⓘ", onAbout)
@@ -445,6 +485,69 @@ private fun ThemesScreen(preferences: android.content.SharedPreferences, onBack:
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LanguagesScreen(
+    preferences: android.content.SharedPreferences,
+    onBack: () -> Unit
+) {
+    var arabicDefault by remember {
+        mutableStateOf(preferences.getBoolean("arabic", true))
+    }
+    ScreenFrame("اللغات والزخرفة", onBack) {
+        Text(
+            "اختر لغة البداية. يمكن التبديل بين العربية والإنجليزية من زر 🌐 داخل لوحة المفاتيح.",
+            color = Muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+        listOf(
+            true to "العربية",
+            false to "English"
+        ).forEach { option ->
+            val selected = arabicDefault == option.first
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable {
+                    arabicDefault = option.first
+                    preferences.edit().putBoolean("arabic", option.first).apply()
+                },
+                colors = CardDefaults.cardColors(containerColor = if (selected) Raised else Panel),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Gold else Border)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = selected,
+                        onClick = {
+                            arabicDefault = option.first
+                            preferences.edit().putBoolean("arabic", option.first).apply()
+                        }
+                    )
+                    Text(
+                        option.second,
+                        color = Ivory,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (selected) Text("لغة البداية", color = Gold, fontSize = 11.sp)
+                }
+            }
+        }
+        Text(
+            "المحرك الأصلي المتاح حالياً يتضمن تخطيط العربية والإنجليزية فقط. لا تتوفر بعد حزم لغات إضافية أو خطوط زخرفية مستقلة.",
+            color = Muted,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 12.dp)
+        )
     }
 }
 
