@@ -173,7 +173,7 @@ jobs:
           done
           echo "Eligible original source tree: $SMALI_COUNT Smali files; core IME classes present."
           python3 modern_app/tools/apply_branding_patch.py "$PROJECT_DIR" | tee work/output/branding-patch.log
-          python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full | tee work/output/launcher-icon.log
+          python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full --with-brand-logo | tee work/output/launcher-icon.log
           python3 modern_app/tools/redesign_legacy_ui.py work/output/apktool-full | tee work/output/ui-redesign.log
           python3 modern_app/tools/restyle_preferences.py work/output/apktool-full | tee work/output/settings-redesign.log
           python3 modern_app/tools/restyle_candidate_ui.py work/output/apktool-full | tee work/output/candidate-ui-redesign.log
@@ -281,6 +281,11 @@ jobs:
           assert 'targetSdkVersion: 30' in yml, 'target SDK was not set to 30'
           assert (root_dir / 'res/mipmap-mdpi/ic_launcher.png').is_file(), 'launcher icon missing'
           assert (root_dir / 'res/mipmap-xxxhdpi/ic_launcher.png').is_file(), 'xxxhdpi launcher icon missing'
+          assert (root_dir / 'res/mipmap-anydpi-v26/ic_launcher.xml').is_file(), 'adaptive launcher icon XML missing'
+          assert (root_dir / 'res/mipmap-anydpi-v26/ic_launcher_round.xml').is_file(), 'adaptive round launcher icon XML missing'
+          assert (root_dir / 'res/drawable/ic_launcher_prince_anas_bg.xml').is_file(), 'adaptive icon background missing'
+          assert (root_dir / 'res/drawable/ic_launcher_prince_anas_fg.xml').is_file(), 'adaptive icon foreground missing'
+          assert (root_dir / 'res/drawable/prince_anas_logo.png').is_file(), 'standalone Prince Anas brand logo missing'
           app = root.find('application')
           for comp in root.findall('.//activity') + root.findall('.//service') + root.findall('.//receiver'):
               if comp.find('intent-filter') is not None:
@@ -290,6 +295,7 @@ jobs:
               for part in authority.split(';'):
                   assert part.startswith('com.anasgdxj.princekeyboard'), f'provider authority not namespaced (conflicts with other apps): {part}'
           assert app is not None and app.attrib.get(android + 'icon') == '@mipmap/ic_launcher', app.attrib.get(android + 'icon') if app is not None else 'no application'
+          assert app is not None and app.attrib.get(android + 'roundIcon') == '@mipmap/ic_launcher_round', app.attrib.get(android + 'roundIcon') if app is not None else 'no application'
           launcher = []
           for activity in root.findall('.//activity'):
               actions = [x.attrib.get(android + 'name') for x in activity.findall('.//action')]
