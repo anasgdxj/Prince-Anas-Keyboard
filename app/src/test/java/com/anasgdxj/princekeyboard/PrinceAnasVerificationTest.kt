@@ -19,6 +19,7 @@ import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
@@ -149,6 +150,24 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `Arabic frequency dictionary loads locally and returns ranked prefix completions`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dictionary = ArabicFrequencyDictionary()
+
+        assertTrue("Arabic frequency asset must load", dictionary.ensureLoaded(context))
+        assertTrue("Expected approximately ten thousand Arabic MSA entries", dictionary.wordCount >= 9_000)
+
+        val alifLam = dictionary.getSuggestions("ال")
+        assertTrue("Expected common Arabic completions for 'ال': $alifLam", alifLam.contains("التي") || alifLam.contains("الذي"))
+        assertTrue("Expected exact common word 'في' for prefix 'في'", dictionary.getSuggestions("في").contains("في"))
+        assertTrue("Alef-hamza normalization should still find words", dictionary.getSuggestions("إل").isNotEmpty())
+        assertEquals("Trailing Arabic word should be extracted", "مرحبا", ArabicFrequencyDictionary.trailingArabicWord("أهلاً مرحبا"))
+        assertEquals(null, ArabicFrequencyDictionary.trailingArabicWord("hello world"))
+
+        dictionary.close()
+    }
+
+    @Test
     fun `IME service types Arabic and English, deletes, toggles, expands shortcuts, and handles long press`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)
@@ -166,11 +185,12 @@ class PrinceAnasVerificationTest {
         val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
         val service = controller.get()
         val deadline = System.currentTimeMillis() + 10_000L
-        while (!service.isDictReadyForTest && System.currentTimeMillis() < deadline) {
+        while ((!service.isDictReadyForTest || !service.isArabicDictionaryReadyForTest) && System.currentTimeMillis() < deadline) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(25)
         }
         assertTrue("IME dictionaries must load (${service.engineModeForTest})", service.isDictReadyForTest)
+        assertTrue("Arabic word list must load", service.isArabicDictionaryReadyForTest)
 
         val editText = EditText(context).apply {
             setText("", android.widget.TextView.BufferType.EDITABLE)
@@ -192,6 +212,19 @@ class PrinceAnasVerificationTest {
 
         service.triggerDeleteForTest()
         assertEquals("مرحب", editText.text.toString())
+
+        // 1b. Arabic prefix suggestions from the local MSA frequency list.
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        listOf("ا", "ل").forEach { service.triggerCharacterForTest(it) }
+        val arabicCandidates = service.currentCandidatesForTest
+        assertTrue(
+            "Expected Arabic suggestions for 'ال': $arabicCandidates",
+            arabicCandidates.contains("التي") || arabicCandidates.contains("الذي"),
+        )
+        val selectedArabicCandidate = arabicCandidates.first()
+        service.triggerCandidateCommitForTest(selectedArabicCandidate)
+        assertEquals(selectedArabicCandidate, editText.text.toString())
 
         // 2. Shortcut expansion on space
         editText.setText("س", android.widget.TextView.BufferType.EDITABLE)

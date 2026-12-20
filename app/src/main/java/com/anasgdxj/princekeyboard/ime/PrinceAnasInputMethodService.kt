@@ -30,6 +30,7 @@ import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
@@ -71,6 +72,7 @@ class PrinceAnasInputMethodService :
     private lateinit var settingsStore: SettingsStore
     private lateinit var autotextRepository: AutotextRepository
     private lateinit var dictionaryEngine: BinaryDictionaryEngine
+    private val arabicDictionary = ArabicFrequencyDictionary()
     private lateinit var keyFeedback: KeyFeedback
 
     private var settingsState by mutableStateOf(KeyboardSettings())
@@ -78,6 +80,7 @@ class PrinceAnasInputMethodService :
     private var shiftedState by mutableStateOf(false)
     private var symbolsState by mutableStateOf(false)
     private var dictReadyState by mutableStateOf(false)
+    private var arabicDictionaryReadyState by mutableStateOf(false)
     private var candidatesState by mutableStateOf<List<String>>(emptyList())
     private var boardSizeState by mutableStateOf(IntSize.Zero)
 
@@ -101,6 +104,9 @@ class PrinceAnasInputMethodService :
 
         serviceScope.launch {
             dictReadyState = dictionaryEngine.ensureLoaded(applicationContext)
+        }
+        serviceScope.launch {
+            arabicDictionaryReadyState = arabicDictionary.ensureLoaded(applicationContext)
         }
     }
 
@@ -152,7 +158,7 @@ class PrinceAnasInputMethodService :
                         shifted = shiftedState,
                         symbols = activeSymbols,
                         candidates = candidatesState,
-                        dictReady = dictReadyState,
+                        dictReady = if (activeArabic) arabicDictionaryReadyState else dictReadyState,
                         applyOuterBorder = false,
                         onBoardSizeChanged = { boardSizeState = it },
                         onCharacterKey = { output, rowIndex, keyIndex, rowCount ->
@@ -217,6 +223,7 @@ class PrinceAnasInputMethodService :
         if (::dictionaryEngine.isInitialized) {
             dictionaryEngine.close()
         }
+        arabicDictionary.close()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         }
@@ -231,6 +238,7 @@ class PrinceAnasInputMethodService :
     internal val isSymbolsForTest: Boolean get() = symbolsState
     internal val isShiftedForTest: Boolean get() = shiftedState
     internal val isDictReadyForTest: Boolean get() = dictReadyState
+    internal val isArabicDictionaryReadyForTest: Boolean get() = arabicDictionaryReadyState
     internal val engineModeForTest: String get() = dictionaryEngine.engineModeLabel
 
     internal fun activeConnection(): InputConnection? =
@@ -309,10 +317,20 @@ class PrinceAnasInputMethodService :
     }
 
     private fun refreshSuggestions() {
-        candidatesState = if (!shouldShowSuggestionsForEditor() || typedWord.isEmpty() || !dictReadyState) {
-            emptyList()
+        if (!shouldShowSuggestionsForEditor() || typedWord.isEmpty()) {
+            candidatesState = emptyList()
+        } else if (arabicState) {
+            candidatesState = if (arabicDictionaryReadyState) {
+                arabicDictionary.getSuggestions(typedWord)
+            } else {
+                emptyList()
+            }
         } else {
-            dictionaryEngine.getSuggestions(typedWord, typedCodes)
+            candidatesState = if (dictReadyState) {
+                dictionaryEngine.getSuggestions(typedWord, typedCodes)
+            } else {
+                emptyList()
+            }
         }
     }
 
@@ -321,8 +339,14 @@ class PrinceAnasInputMethodService :
         val ic = activeConnection() ?: return
         ic.commitText(output, 1)
 
+        val isArabicLetter = arabicState && !symbolsState && output.isNotEmpty() &&
+            output.all(ArabicFrequencyDictionary::isArabicLetter)
         val isLatinLetter = output.length == 1 && output[0].isLetter() && output[0].code in 65..122
-        if (isLatinLetter && shouldShowSuggestionsForEditor() && !arabicState && !symbolsState) {
+        if (isArabicLetter && shouldShowSuggestionsForEditor()) {
+            typedWord += output
+            typedCodes = emptyList()
+            refreshSuggestions()
+        } else if (isLatinLetter && shouldShowSuggestionsForEditor() && !arabicState && !symbolsState) {
             val lowerCode = output[0].lowercaseChar().code
             val layout = proximityLayout
             val alternatives = if (layout != null && boardSizeState.width > 0) {
@@ -379,7 +403,7 @@ class PrinceAnasInputMethodService :
         val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
         typedWord = ""
         typedCodes = emptyList()
-        candidatesState = if (shouldShowSuggestionsForEditor() && previousWord.isNotEmpty() && dictReadyState) {
+        candidatesState = if (!arabicState && shouldShowSuggestionsForEditor() && previousWord.isNotEmpty() && dictReadyState) {
             dictionaryEngine.getBigrams(previousWord)
         } else {
             emptyList()
@@ -409,7 +433,7 @@ class PrinceAnasInputMethodService :
 
         typedWord = ""
         typedCodes = emptyList()
-        candidatesState = if (shouldShowSuggestionsForEditor() && dictReadyState) {
+        candidatesState = if (!arabicState && shouldShowSuggestionsForEditor() && dictReadyState) {
             dictionaryEngine.getBigrams(candidate)
         } else {
             emptyList()
@@ -422,8 +446,13 @@ class PrinceAnasInputMethodService :
         deleteLastCodePoint(ic)
 
         if (typedWord.isNotEmpty()) {
-            typedWord = typedWord.dropLast(1)
-            typedCodes = typedCodes.dropLast(1)
+            val lastCodePoint = Character.codePointBefore(typedWord, typedWord.length)
+            typedWord = typedWord.dropLast(Character.charCount(lastCodePoint))
+            if (arabicState) {
+                typedCodes = emptyList()
+            } else {
+                typedCodes = typedCodes.dropLast(1)
+            }
             refreshSuggestions()
         } else {
             candidatesState = emptyList()

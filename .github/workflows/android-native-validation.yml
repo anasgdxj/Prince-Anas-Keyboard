@@ -79,6 +79,7 @@ jobs:
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libjni_latinime_pt2_new.so"
           unzip -l "$APK" | grep -F "assets/dictionaries/raw_en_binary.dict"
           unzip -l "$APK" | grep -F "assets/dictionaries/raw-en_en_binary.dict"
+          unzip -l "$APK" | grep -F "assets/dictionaries/ar_frequency.txt"
           echo "APK identity, two native ABIs and both original dictionaries verified."
 
       - name: Upload debug APK
