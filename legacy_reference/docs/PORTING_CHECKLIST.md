@@ -96,3 +96,10 @@ A feature is accepted only when its evidence is recorded separately as:
 4. Physical-device test passed (where interaction with Android IME/system behavior is involved).
 
 Do not report full legacy parity until all applicable items above are complete and evidence is attached.
+
+## 9. Latest validation evidence
+
+- [x] CI run 34 completed successfully for commit `c602f5d90d2e457280539db8cabe2b2784e1d453`: Gradle unit tests, Debug APK assembly, application identity, IME metadata, native library and dictionary checks passed.
+- [x] Key click audio work is bounded to one queued event so rapid typing does not accumulate stale click sounds; the unit test exercises a burst of 1,000 feedback events and verifies the queue bound.
+- [ ] Physical-device audio/vibration latency, user preference behavior, and IME lifecycle still require testing on Android hardware.
+- [ ] The successful CI artifact is a Debug APK only. It is not a signed release update and must not be installed over an existing production-signed app.
