@@ -11,8 +11,8 @@ from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-SURFACE, RAISED = "#FF121D30", "#FF1B2940"
-GOLD, IVORY, MUTED = "#FFD5B56D", "#FFF4F0E6", "#FFAEB8C8"
+SURFACE, RAISED = "#FF161922", "#FF1D222D"
+GOLD, IVORY, MUTED = "#FFF5B742", "#FFFFFFFF", "#FF949BA4"
 
 def save(path: Path, tree: ET.ElementTree) -> None:
     ET.indent(tree, space="    ")
@@ -55,7 +55,7 @@ def write_drawables(res: Path) -> None:
         </shape>
     </item>
     <item android:gravity="top" android:height="1dp">
-        <shape android:shape="rectangle"><solid android:color="{GOLD.lower()}" /></shape>
+        <shape android:shape="rectangle"><solid android:color="#FF2A303B" /></shape>
     </item>
 </layer-list>
 '''
@@ -83,8 +83,8 @@ def main() -> int:
     if node is None or node.get(ANDROID + "id") != "@id/candidates":
         raise RuntimeError("CandidateView class/ID changed during styling")
     report = [
-        "Candidate suggestion strip: midnight navy with a champagne-gold top rule",
-        "Candidate preview popup: raised navy surface with gold outline and ivory text",
+        "Candidate suggestion strip: carbon surface with a subtle divider",
+        "Candidate preview popup: carbon preview surface with a subtle outline and white text",
         "Suggestion colors: normal=ivory, recommended=gold, other=muted ivory",
         "CandidateView implementation, view ID, suggestion ordering, selection and touch callbacks preserved",
         "XML parse and CandidateView contract validation: PASS",
