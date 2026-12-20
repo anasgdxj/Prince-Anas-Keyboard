@@ -22,8 +22,9 @@
 - Autotext database and editor integration.
 - Legacy home/setup/about/shortcuts screens and dialogs.
 - Remote theme catalogue, comments, rating and related server contracts.
-- The Kotlin `LegacyLatinImeEngine` facade now manages dictionary/proximity handles, suggestions, bigrams and word validation, but is not yet called by the live IME service.
-- Copying the verified original dictionary payloads into the editable app resources, loading them into app storage, connecting candidate UI to the engine and physical-device suggestion tests.
+- The Kotlin `LegacyLatinImeEngine` facade manages dictionary/proximity handles, suggestions, bigrams and word validation.
+- The two original binary dictionary assets are committed. `LegacyLatinImeDictionaryAssets` verifies and installs them into app-private storage.
+- Opening the installed dictionary files through the engine in the live IME service, deriving real key proximity geometry, connecting candidate UI to suggestions and physical-device suggestion tests.
 
 ## Release safety
 The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
@@ -40,4 +41,4 @@ The latest legacy reconstruction artifact contains two actual LatinIME binary di
 
 The legacy pipeline's AddressSanitizer/UndefinedBehaviorSanitizer engine report records successful tests for both extracted dictionaries: 70,509 and 75,405 enumerated words respectively, with the exact-typing and neighbour-key correction thresholds passing.
 
-These payloads have been identified and verified, but are not yet committed into `app/src/main/assets` or loaded by the Kotlin IME. Preserve their byte content and verify the hashes during the eventual asset migration. Do not treat the `.mp3` extension as an audio format.
+Both payloads are now committed under `app/src/main/assets/dictionaries/` as `raw_en_binary.dict` and `raw-en_en_binary.dict`, preserving the exact bytes and the SHA-256 values above. `LegacyLatinImeDictionaryAssets` installs them into app-private storage and rechecks size, LatinIME signature and SHA-256 before returning file handles. The service has not yet been connected to live dictionary suggestions.
