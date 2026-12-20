@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.FirstRunPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
@@ -155,6 +156,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportShortcutsJson(): String = autotextRepository.exportJson()
 
     fun exportShortcutsCsv(): String = autotextRepository.exportCsv()
+
+    fun exportAppBackup(): String = AppBackupCodec.encode(
+        settings = _uiState.value.settings,
+        firstRun = FirstRunPreferences(
+            click = if (_uiState.value.skipSetupNextTime) "1" else "0",
+            skipNextTime = _uiState.value.skipSetupNextTime,
+        ),
+        shortcuts = autotextRepository.getAll(),
+    )
+
+    fun importAppBackup(content: String, byteSize: Long) {
+        val backup = AppBackupCodec.decode(content, byteSize)
+        val restoredShortcuts = autotextRepository.replaceAll(backup.shortcuts)
+        settingsStore.saveKeyboardSettings(backup.settings)
+        settingsStore.saveFirstRunPreferences(backup.firstRun)
+        _uiState.update {
+            it.copy(
+                settings = backup.settings,
+                skipSetupNextTime = backup.firstRun.skipNextTime,
+                shortcuts = restoredShortcuts,
+            )
+        }
+        notify("تمت استعادة الإعدادات و${restoredShortcuts.size} اختصاراً.")
+    }
 
     override fun onCleared() {
         dictionaryEngine.close()

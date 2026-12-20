@@ -165,6 +165,31 @@ class AutotextRepository(context: Context) {
         return readRows()
     }
 
+    fun replaceAll(shortcuts: List<KeyboardShortcut>): List<KeyboardShortcut> {
+        if (shortcuts.size > ShortcutFileCodec.MAX_ENTRIES) {
+            throw IllegalArgumentException("النسخة الاحتياطية تحتوي عدداً كبيراً من الاختصارات.")
+        }
+
+        val normalized = LinkedHashMap<String, KeyboardShortcut>()
+        for (shortcut in shortcuts) {
+            val key = shortcut.key.trim()
+            val value = shortcut.value
+            if (key.isEmpty() || value.isBlank()) {
+                throw IllegalArgumentException("تحتوي النسخة الاحتياطية اختصاراً أو نصاً فارغاً.")
+            }
+            if (key.length > ShortcutFileCodec.MAX_KEY_LENGTH) {
+                throw IllegalArgumentException("يوجد اختصار يتجاوز 128 حرفاً.")
+            }
+            if (value.length > ShortcutFileCodec.MAX_VALUE_LENGTH) {
+                throw IllegalArgumentException("يوجد نص يتجاوز 4096 حرفاً.")
+            }
+            normalized[key.lowercase()] = KeyboardShortcut(key, value)
+        }
+
+        writeRows(normalized.values.toList())
+        return readRows()
+    }
+
     fun importText(text: String, byteSize: Long): Pair<Int, List<KeyboardShortcut>> {
         if (byteSize > ShortcutFileCodec.MAX_IMPORT_BYTES) {
             throw IllegalArgumentException("حجم الملف يتجاوز 2 ميغابايت.")
