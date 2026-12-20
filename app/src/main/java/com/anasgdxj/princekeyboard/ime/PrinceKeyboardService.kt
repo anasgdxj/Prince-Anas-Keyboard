@@ -65,7 +65,7 @@ class PrinceKeyboardService : InputMethodService() {
                     },
                     onEnter = {
                         if (!sendDefaultEditorAction(true)) {
-                            currentInputConnection?.commitText("\\n", 1)
+                            currentInputConnection?.commitText("\n", 1)
                         }
                         candidatesState = emptyList()
                     }
