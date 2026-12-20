@@ -24,7 +24,7 @@ Optional variable:
 - TELEGRAM_CHANNEL_ID: defaults to @PrinceAnasApp_Official
 
 ## Automation
-A five-minute Cron Trigger checks for new GitHub Releases and due scheduled posts. The bot must be a channel administrator with permission to post messages. Publish each signed APK as a GitHub Release asset with a semantic version tag such as v1.0.2.
+A five-minute Cron Trigger checks for new GitHub Releases and due scheduled posts. The bot must be a channel administrator with permission to post messages. After adding the secrets, sign in to `/studio`, test the bot connection, then use **ربط البوت بالقناة** to register its webhook. Publish each signed APK as a GitHub Release asset with a semantic version tag such as v1.0.2.
 
 ## Security
 The dashboard uses a signed HttpOnly/Secure/SameSite=Strict cookie. Passwords and bot tokens are never stored in source control. The dashboard is excluded from indexing. Telegram posts are only sent after an explicit publish action or a configured schedule / new release event.
