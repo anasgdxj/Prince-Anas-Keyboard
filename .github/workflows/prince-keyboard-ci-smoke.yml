@@ -1,0 +1,17 @@
+name: Prince Keyboard CI Smoke Test
+
+on:
+  push:
+    paths:
+      - '.github/workflows/prince-keyboard-ci-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm Actions runner
+        run: echo "PRINCE_KEYBOARD_ACTIONS_RUNNER_OK"
