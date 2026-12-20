@@ -180,6 +180,11 @@ jobs:
           python3 modern_app/tools/restyle_dialogs.py work/output/apktool-full | tee work/output/dialog-redesign.log
           python3 modern_app/tools/restyle_keyboard_popups.py work/output/apktool-full | tee work/output/keyboard-popup-redesign.log
           python3 modern_app/tools/add_prince_themes.py work/output/apktool-full | tee work/output/themes.log
+          # Migrate upgraded installations off the original Fahd skins as well as changing the fresh-install default.
+          python3 modern_app/tools/enforce_anas_visual_identity.py --project work/output/apktool-full | tee work/output/anas-visual-identity.log
+          test -s work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
+          grep -q 'LEGACY_SKIN_INDICES_0_TO_8=REMAPPED_TO_PRINCE_ANAS_DESIGNS' work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
+          grep -q 'THEME_PICKER=6_PRINCE_ANAS_DESIGNS_ONLY' work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
 
           # Apply the Prince Anas palette to the actual on-screen keyboard, not only app pages.
           python3 modern_app/tools/patch_keyboard_theme.py --project work/output/apktool-full | tee work/output/keyboard-theme.log
@@ -194,6 +199,7 @@ jobs:
           python3 modern_app/tools/patch_themes_home_ui.py --project work/output/apktool-full | tee work/output/themes-home-ui-bridge.log
           python3 modern_app/tools/patch_about_ui.py --project work/output/apktool-full | tee work/output/about-ui-bridge.log
           python3 modern_app/tools/patch_launcher_ui.py --project work/output/apktool-full | tee work/output/launcher-ui-bridge.log
+          python3 modern_app/tools/patch_shortcuts_ui.py --project work/output/apktool-full | tee work/output/shortcuts-ui-bridge.log
 
           # Prepare a separate Gradle DEX source. The Apktool project remains the owner
           # of the final manifest, resources, dictionaries, assets and native libraries.
@@ -210,12 +216,32 @@ jobs:
           grep -q 'ThemesHomeUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/Prince/Fahd/ThemesHomeActivity.smali
           grep -q 'AboutUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/BenFadelWa/aboutapp/MainActivity.smali
           grep -q 'LauncherUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/android/inputmethod/latin/BackupPro.smali
+          grep -q 'AutoTextEditorUi;->create(Landroid/app/Activity;)Landroid/view/View;' work/output/apktool-full/smali/com/android/inputmethod/latin/AutoTextEditor.smali
+          grep -q 'AutoTextEditorUi;->onActivityResult(Landroid/app/Activity;IILandroid/content/Intent;)Z' work/output/apktool-full/smali/com/android/inputmethod/latin/AutoTextEditor.smali
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SplashUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/HomeUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/SetupUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/ThemesHomeUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/AboutUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/LauncherUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/AutoTextEditorUi.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/KeyboardDesignSystem.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/PrinceIconView.java
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = Path('work/output/apktool-full/res')
+          row = ET.parse(root / 'layout/row.xml').getroot()
+          dialog = ET.parse(root / 'layout/add_edit.xml').getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          row_ids = {item.get(ns + 'id') for item in row.iter()}
+          dialog_ids = {item.get(ns + 'id') for item in dialog.iter()}
+          assert '@id/key' in row_ids, 'shortcut row adapter ID was removed'
+          assert {'@id/key', '@id/value'} <= dialog_ids, 'shortcut dialog EditText IDs were removed'
+          for name in ('prince_anas_shortcut_row.xml', 'prince_anas_shortcut_input.xml'):
+              ET.parse(root / 'drawable' / name)
+          print('SHORTCUTS_NATIVE_XML_CONTRACT=verified')
+          PY
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/CrashCaptureApplication.java
 
           # Compile Java bridge classes into an application-owned DEX. No Android
@@ -252,6 +278,9 @@ jobs:
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/ThemesHomeUi;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/AboutUi;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/LauncherUi;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/AutoTextEditorUi;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/KeyboardDesignSystem;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/PrinceIconView;' \
               2>&1 | tee work/output/ui-bridge-dex-injection.log
             mv work/output/Prince-Anas-Keyboard-bridged-unsigned.apk work/output/Prince-Anas-Keyboard-unsigned.apk
 
@@ -334,6 +363,9 @@ jobs:
               "Lcom/anasgdxj/princekeyboard/ui/ThemesHomeUi;",
               "Lcom/anasgdxj/princekeyboard/ui/AboutUi;",
               "Lcom/anasgdxj/princekeyboard/ui/LauncherUi;",
+              "Lcom/anasgdxj/princekeyboard/ui/AutoTextEditorUi;",
+              "Lcom/anasgdxj/princekeyboard/ui/KeyboardDesignSystem;",
+              "Lcom/anasgdxj/princekeyboard/ui/PrinceIconView;",
           }
           with zipfile.ZipFile(apk) as archive:
               defined = set()

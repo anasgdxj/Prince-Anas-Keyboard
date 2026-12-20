@@ -146,6 +146,7 @@ public final class ThemesHomeUi {
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(GOLD));
         progressPanel.addView(progress, new LinearLayout.LayoutParams(dp(activity, 112), dp(activity, 4)));
         root.addView(progressPanel, new LinearLayout.LayoutParams(-1, dp(activity, 36)));
+        KeyboardDesignSystem.animateOnEnter(root);
         return root;
     }
 
@@ -170,13 +171,11 @@ public final class ThemesHomeUi {
     }
 
     private static ImageView image(Activity a, int id, int drawable, String description) {
-        ImageView v = new ImageView(a);
+        PrinceIconView v = new PrinceIconView(a, PrinceIconView.iconForDescription(description));
         v.setId(id);
-        v.setImageResource(drawable);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         v.setPadding(dp(a, 9), dp(a, 9), dp(a, 9), dp(a, 9));
         v.setBackground(round(RAISED, dp(a, 12)));
-        v.setColorFilter(GOLD);
         v.setContentDescription(description);
         v.setClickable(true);
         v.setFocusable(true);

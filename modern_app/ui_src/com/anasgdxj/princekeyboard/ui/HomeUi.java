@@ -202,6 +202,7 @@ public final class HomeUi {
         content.addView(follow, followParams);
 
         // Return a native view hierarchy; all click listeners remain in HomeActivity.
+        KeyboardDesignSystem.animateOnEnter(root);
         return root;
     }
 
@@ -279,9 +280,8 @@ public final class HomeUi {
     }
 
     private static ImageView image(Activity a, int id, int drawable, String description) {
-        ImageView view = new ImageView(a);
+        PrinceIconView view = new PrinceIconView(a, PrinceIconView.iconForDescription(description));
         view.setId(id);
-        view.setImageResource(drawable);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         view.setContentDescription(description);
         return view;
