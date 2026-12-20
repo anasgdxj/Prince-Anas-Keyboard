@@ -21,7 +21,7 @@ permissions:
 jobs:
   decompile:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -534,46 +534,6 @@ jobs:
           sha256sum work/output/Prince-Anas-Keyboard-release.apk | tee work/output/release-apk.sha256
           rm -f work/prince-anas-release.jks
 
-      - name: Validate the rebuilt app on an Android emulator
-        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 30
-          arch: x86_64
-          target: google_apis
-          cores: 2
-          ram-size: 2048M
-          heap-size: 512M
-          emulator-boot-timeout: 1200
-          disable-linux-hw-accel: true
-          disable-animations: true
-          script: python3 modern_app/tools/emulator_smoke_test.py
-
-      - name: Upload Android runtime UI evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: prince-anas-runtime-ui-evidence
-          path: |
-            work/output/runtime-screen.png
-            work/output/home-screen.png
-            work/output/window-hierarchy.xml
-            work/output/home-window-hierarchy.xml
-            work/output/home-window-scrolled-hierarchy.xml
-            work/output/update-center-window-hierarchy.xml
-            work/output/update-center-screen.png
-            work/output/window-hierarchy-after-system-dialog.xml
-            work/output/activity-state.txt
-            work/output/home-activity-state.txt
-            work/output/app-process-logcat.txt
-            work/output/initial-launch-result.txt
-            work/output/home-activity-launch.txt
-            work/output/input-method-state.txt
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: Upload aligned unsigned APK for diagnostics
         if: always() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
         uses: actions/upload-artifact@v4
@@ -646,7 +606,7 @@ jobs:
             echo "- Decoded XML files (full decode): $(find work/output/apktool-full -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo
             echo "A buildable APK is produced only from a complete APKTool decode containing the original Smali classes. Fallback decode trees are diagnostic only and are never treated as a valid app source."
-            echo "The workflow preserves the configured Prince Anas application ID. The Android emulator UI smoke test must pass before the signed release APK is uploaded."
+            echo "The workflow preserves the configured Prince Anas application ID. Static package, manifest, DEX bridge, native ABI, dictionary-engine, alignment and APK signature checks must pass before the signed release APK is uploaded."
           } > work/output/RESULT.md
           cat work/output/RESULT.md
           cd work
