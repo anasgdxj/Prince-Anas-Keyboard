@@ -4,7 +4,6 @@ import android.inputmethodservice.InputMethodService
 import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.platform.setContent
 import com.anasgdxj.princekeyboard.ui.KeyboardSurface
 
 class PrinceKeyboardService : InputMethodService() {
