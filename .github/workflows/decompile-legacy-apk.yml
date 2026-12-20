@@ -180,6 +180,11 @@ jobs:
           python3 modern_app/tools/restyle_dialogs.py work/output/apktool-full | tee work/output/dialog-redesign.log
           python3 modern_app/tools/restyle_keyboard_popups.py work/output/apktool-full | tee work/output/keyboard-popup-redesign.log
           python3 modern_app/tools/add_prince_themes.py work/output/apktool-full | tee work/output/themes.log
+          # Migrate upgraded installations off the original Fahd skins as well as changing the fresh-install default.
+          python3 modern_app/tools/enforce_anas_visual_identity.py --project work/output/apktool-full | tee work/output/anas-visual-identity.log
+          test -s work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
+          grep -q 'LEGACY_SKIN_INDICES_0_TO_8=REMAPPED_TO_PRINCE_ANAS_DESIGNS' work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
+          grep -q 'THEME_PICKER=6_PRINCE_ANAS_DESIGNS_ONLY' work/output/apktool-full/PRINCE_ANAS_VISUAL_IDENTITY_REPORT.txt
 
           # Apply the Prince Anas palette to the actual on-screen keyboard, not only app pages.
           python3 modern_app/tools/patch_keyboard_theme.py --project work/output/apktool-full | tee work/output/keyboard-theme.log
