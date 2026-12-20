@@ -91,6 +91,12 @@ jobs:
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | head -n 8 | tee native-android-badging.txt
 
+      - name: Run Kotlin unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon testDebugUnitTest 2>&1 | tee native-android-unit-tests.txt
+
       - name: Test original dictionaries with the host LatinIME engine (ASan/UBSan)
         shell: bash
         run: |
@@ -139,6 +145,7 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             native-android-build.log
+            native-android-unit-tests.txt
             native-android-apk.sha256
             native-android-dictionary-assets.txt
             native-android-dictionary-engine-tests.txt

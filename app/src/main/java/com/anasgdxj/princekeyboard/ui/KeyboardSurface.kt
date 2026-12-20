@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,7 +86,7 @@ fun KeyboardSurface(
     onDelete: () -> Unit,
     onEnter: () -> Unit
 ) {
-    var arabic by remember { mutableStateOf(initialArabic) }
+    var arabic by remember(initialArabic) { mutableStateOf(initialArabic) }
     var shifted by remember { mutableStateOf(false) }
     var symbols by remember { mutableStateOf(false) }
     var keyboardSize by remember { mutableStateOf(IntSize.Zero) }
@@ -146,11 +147,14 @@ fun KeyboardSurface(
         else -> EnglishRows
     }
 
+    LaunchedEffect(keyboardSize, arabic, symbols, safeKeyHeight, numberRowEnabled) {
+        onProximityLayout(buildProximityLayout(keyboardSize.width, keyboardSize.height))
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth()
             .onSizeChanged { size ->
                 keyboardSize = size
-                onProximityLayout(buildProximityLayout(size.width, size.height))
             }
             .background(colors.background)
             .padding(horizontal = 4.dp, vertical = 8.dp),

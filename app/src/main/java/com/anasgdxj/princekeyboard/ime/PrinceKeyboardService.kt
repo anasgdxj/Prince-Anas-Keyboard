@@ -1,6 +1,7 @@
 package com.anasgdxj.princekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.view.inputmethod.EditorInfo
 import android.media.AudioManager
 import android.view.View
 import androidx.compose.runtime.getValue
@@ -16,10 +17,42 @@ import com.anasgdxj.princekeyboard.engine.LegacyLatinImeDictionaryAssets
 import com.anasgdxj.princekeyboard.engine.LegacyLatinImeEngine
 import com.anasgdxj.princekeyboard.ui.KeyboardSurface
 
+private data class KeyboardRuntimeSettings(
+    val arabic: Boolean,
+    val suggestionsEnabled: Boolean,
+    val soundEnabled: Boolean,
+    val vibrationEnabled: Boolean,
+    val numberRowEnabled: Boolean,
+    val keyHeightDp: Float,
+    val themeId: String
+)
+
 class PrinceKeyboardService : InputMethodService() {
     private var dictionaryEngines: List<LegacyLatinImeEngine> = emptyList()
     private var activeProximityLayout: LatinImeProximityLayout? = null
+    private var resetTypingSession: (() -> Unit)? = null
+    private var refreshKeyboardSettings: (() -> Unit)? = null
     private val autotextRepository by lazy(LazyThreadSafetyMode.NONE) { AutotextRepository(this) }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        resetTypingSession?.invoke()
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        refreshKeyboardSettings?.invoke()
+    }
+
+    override fun onFinishInput() {
+        resetTypingSession?.invoke()
+        super.onFinishInput()
+    }
+
+    override fun onWindowHidden() {
+        resetTypingSession?.invoke()
+        super.onWindowHidden()
+    }
 
     override fun onCreateInputView(): View {
         val preferences = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
@@ -33,8 +66,18 @@ class PrinceKeyboardService : InputMethodService() {
                 val typedCodes = remember { mutableListOf<IntArray>() }
                 val typedX = remember { mutableListOf<Int>() }
                 val typedY = remember { mutableListOf<Int>() }
-                val suggestionsEnabled = preferences.getBoolean("suggestions_enabled", true)
-                val soundEnabled = preferences.getBoolean("sound_enabled", false)
+                var settings by remember { mutableStateOf(readSettings(preferences)) }
+                refreshKeyboardSettings = { settings = readSettings(preferences) }
+                val suggestionsEnabled = settings.suggestionsEnabled
+                val soundEnabled = settings.soundEnabled
+
+                fun resetTypingState() {
+                    typedCodes.clear()
+                    typedX.clear()
+                    typedY.clear()
+                    candidatesState = emptyList()
+                }
+                resetTypingSession = { resetTypingState() }
 
                 fun playKeySound() {
                     if (soundEnabled) {
@@ -64,12 +107,12 @@ class PrinceKeyboardService : InputMethodService() {
                 }
 
                 KeyboardSurface(
-                    initialArabic = preferences.getBoolean("arabic", true),
+                    initialArabic = settings.arabic,
                     candidates = candidatesState,
-                    themeId = preferences.getString("keyboard_theme", "midnight") ?: "midnight",
-                    keyHeightDp = preferences.getFloat("key_height_dp", 47f).coerceIn(40f, 60f),
-                    numberRowEnabled = preferences.getBoolean("number_row_enabled", false),
-                    hapticsEnabled = preferences.getBoolean("vibration_enabled", false),
+                    themeId = settings.themeId,
+                    keyHeightDp = settings.keyHeightDp,
+                    numberRowEnabled = settings.numberRowEnabled,
+                    hapticsEnabled = settings.vibrationEnabled,
                     onCandidateCommit = { candidate ->
                         playKeySound()
                         val connection = currentInputConnection
@@ -179,11 +222,23 @@ class PrinceKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        resetTypingSession = null
+        refreshKeyboardSettings = null
         activeProximityLayout = null
         dictionaryEngines.forEach { it.close() }
         dictionaryEngines = emptyList()
         super.onDestroy()
     }
+
+    private fun readSettings(preferences: android.content.SharedPreferences) = KeyboardRuntimeSettings(
+        arabic = preferences.getBoolean("arabic", true),
+        suggestionsEnabled = preferences.getBoolean("suggestions_enabled", true),
+        soundEnabled = preferences.getBoolean("sound_enabled", false),
+        vibrationEnabled = preferences.getBoolean("vibration_enabled", false),
+        numberRowEnabled = preferences.getBoolean("number_row_enabled", false),
+        keyHeightDp = preferences.getFloat("key_height_dp", 47f).coerceIn(40f, 60f),
+        themeId = preferences.getString("keyboard_theme", "midnight") ?: "midnight"
+    )
 
     private fun ensureDictionaryEngines(): List<LegacyLatinImeEngine> {
         if (dictionaryEngines.isNotEmpty()) return dictionaryEngines

@@ -9,6 +9,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,11 +118,13 @@ private fun PrinceAnasDashboard() {
         "themes" -> ThemesScreen(preferences) { page = "home" }
         "shortcuts" -> ShortcutsScreen(repository) { page = "home" }
         "about" -> AboutScreen { page = "home" }
+        "updates" -> UpdatesScreen { page = "home" }
         else -> HomeScreen(
             onSettings = { page = "settings" },
             onThemes = { page = "themes" },
             onShortcuts = { page = "shortcuts" },
-            onAbout = { page = "about" }
+            onAbout = { page = "about" },
+            onUpdates = { page = "updates" }
         )
     }
 }
@@ -130,7 +134,8 @@ private fun HomeScreen(
     onSettings: () -> Unit,
     onThemes: () -> Unit,
     onShortcuts: () -> Unit,
-    onAbout: () -> Unit
+    onAbout: () -> Unit,
+    onUpdates: () -> Unit
 ) {
     val context = LocalContext.current
     ScreenFrame("الرئيسية", null) {
@@ -184,6 +189,7 @@ private fun HomeScreen(
         DashboardAction("إعدادات الكتابة", "الاقتراحات، الاهتزاز، الصوت وارتفاع الأزرار", "⚙", onSettings)
         DashboardAction("معرض المظاهر", "أربعة مظاهر مدمجة مع حفظ الاختيار", "◈", onThemes)
         DashboardAction("اختصارات النصوص", "إضافة وتعديل وحذف اختصارات الكتابة", "⌘", onShortcuts)
+        DashboardAction("مركز التحديثات", "إصدار التطبيق والقنوات الرسمية وسجل الإصدارات", "↻", onUpdates)
         DashboardAction("حول التطبيق", "قنوات البرنس أنس والتحديثات الرسمية", "ⓘ", onAbout)
 
         Text(
@@ -350,6 +356,57 @@ private fun ShortcutsScreen(repository: AutotextRepository, onBack: () -> Unit) 
         editorVisible = true
     }
 
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val stream = context.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("تعذر قراءة الملف المحدد.")
+                repository.importFrom(stream)
+            }.onSuccess { count ->
+                reload()
+                Toast.makeText(context, "تم استيراد " + count + " اختصاراً.", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                Toast.makeText(
+                    context,
+                    error.message ?: "تعذر استيراد الملف.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+    val jsonExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("تعذر فتح الملف للكتابة.")
+                output.use { it.write(repository.exportJson().toByteArray(Charsets.UTF_8)) }
+            }.onSuccess {
+                Toast.makeText(context, "تم تصدير ملف JSON.", Toast.LENGTH_SHORT).show()
+            }.onFailure { error ->
+                Toast.makeText(context, error.message ?: "تعذر التصدير.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("تعذر فتح الملف للكتابة.")
+                output.use { it.write(repository.exportCsv().toByteArray(Charsets.UTF_8)) }
+            }.onSuccess {
+                Toast.makeText(context, "تم تصدير ملف CSV.", Toast.LENGTH_SHORT).show()
+            }.onFailure { error ->
+                Toast.makeText(context, error.message ?: "تعذر التصدير.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     ScreenFrame("اختصارات النصوص", onBack) {
         Text("اكتب اختصاراً قصيراً ونصاً كاملاً؛ عند كتابة الاختصار ثم المسافة يستبدله الكيبورد بالنص المحفوظ.",
             color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
@@ -358,6 +415,26 @@ private fun ShortcutsScreen(repository: AutotextRepository, onBack: () -> Unit) 
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Night),
             shape = RoundedCornerShape(13.dp)) {
             Text("إضافة اختصار", fontWeight = FontWeight.Bold)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TextButton(onClick = {
+                importLauncher.launch(arrayOf("application/json", "text/csv", "text/plain", "text/*"))
+            }, modifier = Modifier.weight(1f)) {
+                Text("استيراد", color = Gold)
+            }
+            TextButton(onClick = {
+                jsonExportLauncher.launch("prince-anas-shortcuts.json")
+            }, modifier = Modifier.weight(1f)) {
+                Text("JSON", color = Gold)
+            }
+            TextButton(onClick = {
+                csvExportLauncher.launch("prince-anas-shortcuts.csv")
+            }, modifier = Modifier.weight(1f)) {
+                Text("CSV", color = Gold)
+            }
         }
         if (entries.isEmpty()) {
             Text("لا توجد اختصارات محفوظة حتى الآن.", color = Muted, textAlign = TextAlign.Center,
@@ -415,6 +492,42 @@ private fun ShortcutsScreen(repository: AutotextRepository, onBack: () -> Unit) 
             dismissButton = {
                 TextButton(onClick = { editorVisible = false }) { Text("إلغاء", color = Muted) }
             }
+        )
+    }
+}
+
+@Composable
+private fun UpdatesScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "غير معروف"
+        }.getOrDefault("غير متاح")
+    }
+
+    ScreenFrame("مركز التحديثات", onBack) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp))
+                .border(1.dp, Border, RoundedCornerShape(22.dp)).padding(20.dp)
+        ) {
+            Text("Prince Anas Keyboard", color = Gold, fontSize = 12.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("الإصدار الحالي: " + version, color = Ivory, fontSize = 20.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            Text("لضمان سلامة التحديث، احتفظ بمعرّف التطبيق وتوقيع المطوّر ولا تحذف النسخة المثبّتة.",
+                color = Muted, fontSize = 12.sp, lineHeight = 19.sp,
+                modifier = Modifier.padding(top = 8.dp))
+        }
+        ExternalAction("قناة التحديثات الرسمية", "التنبيهات وروابط النسخ") {
+            openExternal(context, "https://t.me/PrinceAnasApp_Official")
+        }
+        ExternalAction("إصدارات GitHub", "سجل الإصدارات المنشورة") {
+            openExternal(context, "https://github.com/anasgdxj/Prince-Anas-Keyboard/releases")
+        }
+        Text(
+            "لا يتم تثبيت APK تلقائياً من داخل التطبيق حالياً. نزّل النسخة من القناة الرسمية أو صفحة الإصدارات، وتحقق من أن التوقيع يطابق النسخة المثبّتة قبل التحديث.",
+            color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 14.dp)
         )
     }
 }
