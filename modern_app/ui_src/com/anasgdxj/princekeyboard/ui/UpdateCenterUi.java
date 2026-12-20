@@ -74,6 +74,7 @@ public final class UpdateCenterUi {
                     status.setText("لا توجد بيانات إصدار منشورة حالياً أو تعذّر الاتصال. تابع القناة أو افتح صفحة الإصدارات.");
                     return;
                 }
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> open(activity, release.url));
                 if (compareVersions(release.version, installed) > 0) {
                     status.setText("يتوفر إصدار أحدث: " + release.version + "\n" +
                             (release.notes.isEmpty() ? "تحسينات وإصلاحات." : release.notes) +
@@ -155,9 +156,9 @@ public final class UpdateCenterUi {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
     private static final class Release {
-        final String version, notes;
+        final String version, notes, url;
         Release(String version, String notes, String url) {
-            this.version = version; this.notes = notes;
+            this.version = version; this.notes = notes; this.url = url;
         }
     }
 }
