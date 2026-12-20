@@ -61,7 +61,7 @@ def patch_legacy_layouts(project: Path, version: str) -> None:
             ('android:text="Versoin 7"', f'android:text="Version: {version}"'),
         ),
         "res/layout-v1/BenFadelWa_about.xml": (
-            (r'android:text="Build Version\\nVersion: 7.0"',
+            (r'android:text="Build Version\nVersion: 7.0"',
              f'android:text="Version: {version}"'),
         ),
         "res/layout-v6/SimElhattapAnimation.xml": (
