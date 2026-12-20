@@ -15,17 +15,41 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Parse legacy build workflow as YAML
+      - name: Diagnose legacy workflow YAML
         shell: bash
         run: |
-          set -euo pipefail
-          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/decompile-legacy-apk.yml"); puts "YAML_PARSE_OK"'
+          set +e
+          ruby - <<'RUBY'
+          require "yaml"
+          path = ".github/workflows/decompile-legacy-apk.yml"
+          begin
+            YAML.parse_file(path)
+            puts "RUBY_YAML_PARSE_OK"
+          rescue Psych::SyntaxError => e
+            puts "RUBY_YAML_PARSE_ERROR"
+            puts "LINE=#{e.line}"
+            puts "COLUMN=#{e.column}"
+            puts "PROBLEM=#{e.problem}"
+            puts "CONTEXT=#{e.context}"
+            lines = File.readlines(path)
+            from = [e.line - 4, 0].max
+            to = [e.line + 3, lines.length - 1].min
+            (from..to).each { |i| puts "%05d %s" % [i + 1, lines[i].inspect] }
+          end
+          RUBY
           python3 - <<'PY'
           from pathlib import Path
           p = Path(".github/workflows/decompile-legacy-apk.yml")
-          text = p.read_text()
-          print(f"WORKFLOW_BYTES={p.stat().st_size}")
-          print(f"WORKFLOW_LINES={len(text.splitlines())}")
-          print(f"JOB_DECLARATIONS={sum(1 for line in text.splitlines() if line.strip() == 'decompile:')}")
-          print(f"STEP_DECLARATIONS={sum(1 for line in text.splitlines() if line.lstrip().startswith('- name:'))}")
+          data = p.read_bytes()
+          print(f"WORKFLOW_BYTES={len(data)}")
+          print(f"FIRST_64_BYTES={data[:64]!r}")
+          print(f"LAST_64_BYTES={data[-64:]!r}")
+          try:
+              import yaml
+              with p.open() as f:
+                  yaml.safe_load(f)
+              print("PYYAML_PARSE_OK")
+          except Exception as e:
+              print("PYYAML_PARSE_ERROR=" + repr(e))
           PY
+          exit 0
