@@ -93,6 +93,20 @@ def update_manifest(project: Path, report: list[str]) -> None:
     if f'package="{OLD_PACKAGE}"' not in text:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
+    # Rewrite hardcoded component labels without touching @string resource references.
+    label_updates = 0
+    def _rewrite_manifest_label(match):
+        nonlocal label_updates
+        value = match.group(2)
+        if value.startswith("@"):
+            return match.group(0)
+        updated = brand_transform(value)
+        if updated != value:
+            label_updates += 1
+        return match.group(1) + updated + match.group(3)
+    text = re.sub(r'(android:label=")([^"]*)(")', _rewrite_manifest_label, text)
+    if label_updates:
+        report.append(f"Updated {label_updates} hardcoded manifest labels")
     # Replace every launcher-facing icon reference, including roundIcon/logo,
     # so OEM launchers cannot keep displaying legacy artwork.
     text, icon_count = re.subn(
@@ -353,6 +367,27 @@ def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     if new_cipher in text:
         return text
     raise RuntimeError(f"Expected old or migrated encrypted social URL in {path}")
+
+
+def update_resource_collections(project: Path, report: list[str]) -> None:
+    """Apply the brand rewrite to arrays/plurals resources as well as strings.xml."""
+    res = project / "res"
+    updated = 0
+    for filename in ("arrays.xml", "plurals.xml"):
+        for path in sorted(res.glob(f"values*/{filename}")):
+            raw = path.read_text(encoding="utf-8")
+            def _rewrite_item(match):
+                nonlocal updated
+                open_tag, body, close_tag = match.group(1), match.group(2), match.group(3)
+                changed = brand_transform(body)
+                if changed != body:
+                    updated += 1
+                return open_tag + changed + close_tag
+            new_raw = re.sub(r"(<item\\b[^>]*>)(.*?)(</item>)", _rewrite_item, raw, flags=re.DOTALL)
+            if new_raw != raw:
+                path.write_text(new_raw, encoding="utf-8")
+    if updated:
+        report.append(f"Updated {updated} entries in values*/arrays.xml and plurals.xml")
 
 
 def update_smali(project: Path, report: list[str]) -> None:
@@ -712,9 +747,21 @@ def brand_transform(value: str) -> str:
     value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
     value = value.replace("Prince Fahd", "Prince Anas")
     value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
+    value = value.replace("كيبورد البرنس فهودى", "كيبورد البرنس أنس")
+    value = value.replace("كيبورد البرنس فهدي", "كيبورد البرنس أنس")
     value = value.replace("البرنس فهودي", "البرنس أنس")
+    value = value.replace("البرنس فهودى", "البرنس أنس")
+    value = value.replace("البرنس فهدي", "البرنس أنس")
     value = value.replace("فهودي", "أنس")
+    value = value.replace("فهودى", "أنس")
+    value = value.replace("فهدي", "أنس")
     value = value.replace("فـهـهـودي", "أنـس")
+    value = value.replace("مالجديد في الإصدار 8.0", "مالجديد في كيبورد البرنس أنس")
+    value = value.replace("ما الجديد في الإصدار 8.0", "ما الجديد في كيبورد البرنس أنس")
+    value = value.replace("الإصدار الثامن", "الإصدار الموحّد")
+    value = value.replace("الاصدار الثامن", "الإصدار الموحّد")
+    value = re.sub(r"Prince\s+Fahoodi(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahood(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
     value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
     value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
     value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
@@ -872,7 +919,10 @@ def validate(project: Path, report: list[str]) -> None:
         if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in handler_text or "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==" not in handler_text:
             raise RuntimeError("Encrypted setup help destination was not migrated to the approved channel URL")
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"), "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥".encode("utf-8"))
+    old_brand_tokens = tuple(token.encode("utf-8") for token in (
+        "فهودي", "فهودى", "فهدي", "فـهـهـودي", "الإصدار الثامن", "الاصدار الثامن",
+        "Prince Fahd", "Prince Fahoodi", "Prince Fahood", "SIM ELHATTAP", "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥"
+    ))
     legacy_link_tokens = tuple(token.encode("utf-8") for token in (
         "https://www.princefahd.com/2022/12/blog-post.html?m=1",
         "https://www.princefahd.com/?m=1",
@@ -989,6 +1039,7 @@ def main() -> int:
     fix_region_op_replace(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
+    update_resource_collections(project, report)
     update_smali(project, report)
     replace_legacy_logo(project, report)
     update_unknown_text(project, report)
