@@ -249,12 +249,16 @@ public final class HomeUi {
         addTile(secondRow, languages, activity);
 
         Button follow = button(activity, ID_BUTTON2,
-                "قنوات التحديثات والدعم");
+                "التحديثات والاختصارات");
         LinearLayout.LayoutParams followParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54));
         followParams.topMargin = dp(activity, 14);
         followParams.bottomMargin = dp(activity, 3);
         content.addView(follow, followParams);
+        follow.setOnClickListener(v -> {
+            KeyboardDesignSystem.animatePress(v);
+            UpdateCenterUi.show(activity);
+        });
 
         // Return a native view hierarchy; all click listeners remain in HomeActivity.
         KeyboardDesignSystem.animateOnEnter(root);
