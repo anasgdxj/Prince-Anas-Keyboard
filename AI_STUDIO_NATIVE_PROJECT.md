@@ -7,10 +7,13 @@
 - Arabic and English key rows.
 - Text insertion through `InputConnection.commitText`.
 - Backspace through `deleteSurroundingTextInCodePoints`.
-- Space, enter, language switching and basic shift behavior.
+- Enter key dispatches the active editor action when supported, with newline fallback.
+- Space, language switching and basic shift behavior.
+- Arabic/English layout preference persists across keyboard view recreation.
 - Original LatinIME C++ dictionary engine is included through the existing CMake target and is configured for armeabi-v7a, arm64-v8a, x86 and x86_64.
 - Kotlin JNI compatibility classes expose the original BinaryDictionary and ProximityInfo native registration contracts.
 - Separate source-build CI workflow; no emulator is used.
+- CI verifies the exact Kotlin/JNI method descriptors, IME manifest registration, four packaged ABIs and 16 KB ELF LOAD alignment.
 
 ## Not yet migrated from the legacy runtime
 - Original binary dictionary payloads are not yet present in the native source module; prediction/candidate ranking and user-dictionary integration remain pending.
