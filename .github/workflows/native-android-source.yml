@@ -51,13 +51,17 @@ jobs:
           gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee native-android-build.log
           test -s app/build/outputs/apk/debug/app-debug.apk
           sha256sum app/build/outputs/apk/debug/app-debug.apk | tee native-android-apk.sha256
-          aapt dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 8 | tee native-android-badging.txt
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 8 | tee native-android-badging.txt
 
       - name: Verify the IME manifest contract
         shell: bash
         run: |
           set -euo pipefail
-          aapt dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > native-android-manifest.txt
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > native-android-manifest.txt
           grep -q 'com.anasgdxj.princekeyboard.ime.PrinceKeyboardService' native-android-manifest.txt
           grep -q 'android.permission.BIND_INPUT_METHOD' native-android-manifest.txt
           grep -q 'android.view.InputMethod' native-android-manifest.txt
