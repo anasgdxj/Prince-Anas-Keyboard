@@ -549,15 +549,7 @@ jobs:
           emulator-boot-timeout: 1200
           disable-linux-hw-accel: true
           disable-animations: true
-          script: |
-            set -euo pipefail
-            APK="work/output/Prince-Anas-Keyboard-release.apk"
-            if [ ! -s "$APK" ]; then
-              APK="work/output/Prince-Anas-Keyboard-aligned-unsigned.apk"
-            fi
-            test -s "$APK"
-            cp "$APK" work/output/Prince-Anas-Keyboard-phase1-release.apk
-            python3 modern_app/tools/emulator_smoke_test.py
+          script: python3 modern_app/tools/emulator_smoke_test.py
 
       - name: Upload Android runtime UI evidence
         if: always()
