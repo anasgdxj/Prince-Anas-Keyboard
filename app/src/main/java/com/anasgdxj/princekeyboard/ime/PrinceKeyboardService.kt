@@ -27,7 +27,10 @@ class PrinceKeyboardService : InputMethodService() {
                     initialArabic = keyboardPreferences.getBoolean("arabic", true),
                     candidates = candidatesState,
                     onCandidateCommit = { candidate ->
-                        currentInputConnection?.commitText("$candidate ", 1)
+                        currentInputConnection?.let { connection ->
+                            connection.deleteSurroundingTextInCodePoints(1, 0)
+                            connection.commitText("$candidate ", 1)
+                        }
                         candidatesState = emptyList()
                     },
                     onLanguageChange = { arabic ->
