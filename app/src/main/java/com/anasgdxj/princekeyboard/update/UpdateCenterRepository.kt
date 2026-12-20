@@ -14,7 +14,8 @@ data class PublishedRelease(
     val publishedAt: String,
     val summary: String,
     val apkAssetName: String?,
-    val apkAssetSize: Long?
+    val apkAssetSize: Long?,
+    val apkAssetUrl: String?
 )
 
 class UpdateCenterRepository {
@@ -60,6 +61,7 @@ class UpdateCenterRepository {
 
             var apkAssetName: String? = null
             var apkAssetSize: Long? = null
+            var apkAssetUrl: String? = null
             val assets = root.optJSONArray("assets")
             if (assets != null) {
                 for (index in 0 until assets.length()) {
@@ -69,6 +71,8 @@ class UpdateCenterRepository {
                     if (name.endsWith(".apk", ignoreCase = true) && size > 0L) {
                         apkAssetName = name
                         apkAssetSize = size
+                        val assetUrl = asset.optString("browser_download_url", "").trim()
+                        if (isTrustedApkUrl(assetUrl)) apkAssetUrl = assetUrl
                         break
                     }
                 }
@@ -84,7 +88,8 @@ class UpdateCenterRepository {
                     .trim()
                     .take(700),
                 apkAssetName = apkAssetName,
-                apkAssetSize = apkAssetSize
+                apkAssetSize = apkAssetSize,
+                apkAssetUrl = apkAssetUrl
             )
         } finally {
             connection.disconnect()
@@ -96,6 +101,13 @@ class UpdateCenterRepository {
         uri.scheme == "https" &&
             (uri.host == "github.com" || uri.host == "www.github.com") &&
             uri.path.startsWith("/anasgdxj/Prince-Anas-Keyboard/releases/")
+    }.getOrDefault(false)
+
+    private fun isTrustedApkUrl(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        uri.scheme == "https" &&
+            uri.host == "github.com" &&
+            uri.path.startsWith("/anasgdxj/Prince-Anas-Keyboard/releases/download/")
     }.getOrDefault(false)
 
     private fun readLimited(input: java.io.InputStream): String {

@@ -230,15 +230,27 @@ class PrinceKeyboardService : InputMethodService() {
         super.onDestroy()
     }
 
-    private fun readSettings(preferences: android.content.SharedPreferences) = KeyboardRuntimeSettings(
-        arabic = preferences.getBoolean("arabic", true),
-        suggestionsEnabled = preferences.getBoolean("suggestions_enabled", true),
-        soundEnabled = preferences.getBoolean("sound_enabled", false),
-        vibrationEnabled = preferences.getBoolean("vibration_enabled", false),
-        numberRowEnabled = preferences.getBoolean("number_row_enabled", false),
-        keyHeightDp = preferences.getFloat("key_height_dp", 47f).coerceIn(40f, 60f),
-        themeId = preferences.getString("keyboard_theme", "midnight") ?: "midnight"
-    )
+    private fun readSettings(preferences: android.content.SharedPreferences): KeyboardRuntimeSettings {
+        val legacyPreferences = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        val legacyTheme = legacyPreferences.getString("pref_keyboard_layout_20100902", null)
+        val legacyThemeId = when (legacyTheme) {
+            "15" -> "carbon"
+            "16" -> "ceramic"
+            "17" -> "twilight"
+            "18" -> "monochrome"
+            "19" -> "pink"
+            else -> "midnight"
+        }
+        return KeyboardRuntimeSettings(
+            arabic = preferences.getBoolean("arabic", true),
+            suggestionsEnabled = preferences.getBoolean("suggestions_enabled", true),
+            soundEnabled = preferences.getBoolean("sound_enabled", false),
+            vibrationEnabled = preferences.getBoolean("vibration_enabled", false),
+            numberRowEnabled = preferences.getBoolean("number_row_enabled", false),
+            keyHeightDp = preferences.getFloat("key_height_dp", 47f).coerceIn(40f, 60f),
+            themeId = preferences.getString("keyboard_theme", null) ?: legacyThemeId
+        )
+    }
 
     private fun ensureDictionaryEngines(): List<LegacyLatinImeEngine> {
         if (dictionaryEngines.isNotEmpty()) return dictionaryEngines

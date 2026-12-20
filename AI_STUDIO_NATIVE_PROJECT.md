@@ -34,10 +34,10 @@
 - English keystroke suggestions using the actual tap coordinates on the key surface and a keyboard-root proximity grid. Swipe typing and full multi-touch tracking are not implemented.
 - Next-word bigram lookup after a space. The bundled bigram tables are sparse, so this remains supplementary.
 - Local settings for suggestions, sound, haptic feedback, number row and key height, saved in `keyboard_settings`; settings are refreshed on each keyboard view opening.
-- Four built-in appearances (midnight, carbon, ceramic and twilight), stored in `keyboard_settings`.
+- Six built-in appearances (midnight, carbon, ceramic, twilight, monochrome and pink), with compatibility writes to legacy `pref_keyboard_layout_20100902` / `external_skin` keys, stored in `keyboard_settings`.
 - Shortcut editor (add, edit and delete) using the historic `autotext.db` filename and `autotext` table, plus runtime expansion after a shortcut and space. JSON/CSV import and export are included, with a 2 MiB import cap, 5,000-entry limit, validation and transactional merge.
 - First-run setup preserves the legacy `click` preference and the About page includes the official Prince Anas Telegram, Instagram and YouTube destinations.
-- Update center reads the latest public GitHub release metadata over HTTPS, validates the GitHub release URL and opens its release page for user-controlled download. APK installation is not automated.
+- Update center reads the latest public GitHub release metadata over HTTPS, compares the published tag to the installed version, validates GitHub release and APK asset URLs, and offers a user-initiated browser download. APK installation is not automated.
 - Manual/automatic signed device-test workflow. It uploads a candidate only when release secrets are present and the certificate SHA-256, application ID and version match the previously verified Prince Anas signing contract.
 - Kotlin unit tests cover CSV codec validation and proximity-layout geometry.
 
@@ -53,7 +53,7 @@
 - Full legacy keyboard rendering, gestures, composing behavior, cursor movement and selection handling.
 - Full multi-touch/swipe tracking, composing/selection/cursor movement and gesture parity with the legacy keyboard.
 - Arabic predictive dictionaries and a user dictionary.
-- The full remote legacy theme catalogue, remote theme downloads, external skin APK installation and migration of every legacy preference key. The new local appearance catalogue and key-height setting are implemented separately.
+- The full remote legacy theme catalogue, remote theme downloads, external skin APK installation and migration of every legacy preference key. The six local appearances map five legacy built-in skin indices and clear the legacy external-skin key when selected.
 - Original legacy AutoText editor dialogs and migration audit for every stored database variant. Basic CRUD plus JSON/CSV import/export and shortcut expansion are implemented in the new screen.
 - The complete legacy home action menu, all nine original dialog actions, original setup flow, every auxiliary screen and legacy About interaction layout.
 - Remote theme catalogue, comments, rating and related server contracts.

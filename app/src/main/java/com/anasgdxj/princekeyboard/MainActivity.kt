@@ -73,6 +73,7 @@ private val Border = Color(0xFF35445A)
 
 private data class ThemeOption(
     val id: String,
+    val legacyIndex: String,
     val title: String,
     val description: String,
     val background: Color,
@@ -82,14 +83,18 @@ private data class ThemeOption(
 )
 
 private val ThemeOptions = listOf(
-    ThemeOption("midnight", "الليل الملكي", "كحلي عميق ولمسات ذهبية",
+    ThemeOption("midnight", "", "الليل الملكي", "كحلي عميق ولمسات ذهبية",
         Color(0xFF101827), Color(0xFF26364B), Color(0xFFD6B36A), Color(0xFFF5F0E6)),
-    ThemeOption("carbon", "الكربون", "أسود هادئ وتباين واضح",
-        Color(0xFF0D0F14), Color(0xFF20242D), Color(0xFFF5B742), Color.White),
-    ThemeOption("ceramic", "الخزف", "سطح فاتح وأزرار ناعمة",
+    ThemeOption("carbon", "15", "أسود كربوني", "أسود هادئ وتباين واضح",
+        Color(0xFF0D0F14), Color(0xFF161922), Color(0xFFF5B742), Color.White),
+    ThemeOption("ceramic", "16", "أبيض خزفي", "سطح فاتح وأزرار ناعمة",
         Color(0xFFF0F1F4), Color.White, Color(0xFF5B6777), Color(0xFF20242B)),
-    ThemeOption("twilight", "الشفق", "أزرق ليلي ولمسة فيروزية",
-        Color(0xFF101A26), Color(0xFF26364B), Color(0xFF66B6B0), Color.White)
+    ThemeOption("twilight", "17", "ألوان الشفق", "أزرق ليلي ولمسة فيروزية",
+        Color(0xFF101A26), Color(0xFF26364B), Color(0xFF416C72), Color.White),
+    ThemeOption("monochrome", "18", "أبيض وأسود", "تباين بسيط وواضح",
+        Color.Black, Color.White, Color(0xFFBFC4CC), Color.Black),
+    ThemeOption("pink", "19", "وردي هادئ", "درجات وردية داكنة وناعمة",
+        Color(0xFF21131D), Color(0xFF492738), Color(0xFF8B526B), Color(0xFFFFF4FA))
 )
 
 class MainActivity : ComponentActivity() {
@@ -383,20 +388,42 @@ private fun SettingToggle(
 }
 
 @Composable
+@Composable
 private fun ThemesScreen(preferences: android.content.SharedPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val legacyPreferences = remember(context) {
+        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    }
+    val legacyTheme = legacyPreferences.getString("pref_keyboard_layout_20100902", null)
+    val legacyThemeId = when (legacyTheme) {
+        "15" -> "carbon"
+        "16" -> "ceramic"
+        "17" -> "twilight"
+        "18" -> "monochrome"
+        "19" -> "pink"
+        else -> "midnight"
+    }
     var selected by remember {
-        mutableStateOf(preferences.getString("keyboard_theme", "midnight") ?: "midnight")
+        mutableStateOf(preferences.getString("keyboard_theme", null) ?: legacyThemeId)
     }
     ScreenFrame("معرض المظاهر", onBack) {
-        Text("اختر مظهر لوحة المفاتيح. يتم حفظ الاختيار وتطبيقه عند فتح لوحة المفاتيح.",
+        Text(
+            "ستة مظاهر مدمجة. تُحفظ الاختيارات في إعدادات التطبيق ومفتاح الثيم القديم للتوافق.",
             color = Muted, fontSize = 13.sp, lineHeight = 19.sp,
-            modifier = Modifier.padding(bottom = 12.dp))
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
         ThemeOptions.forEach { option ->
             val active = selected == option.id
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable {
                     selected = option.id
                     preferences.edit().putString("keyboard_theme", option.id).apply()
+                    if (option.legacyIndex.isNotBlank()) {
+                        legacyPreferences.edit()
+                            .putString("pref_keyboard_layout_20100902", option.legacyIndex)
+                            .putString("external_skin", "")
+                            .apply()
+                    }
                 },
                 colors = CardDefaults.cardColors(containerColor = if (active) Raised else Panel),
                 shape = RoundedCornerShape(18.dp),

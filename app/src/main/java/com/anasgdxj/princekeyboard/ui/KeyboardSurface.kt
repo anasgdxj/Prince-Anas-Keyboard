@@ -59,7 +59,11 @@ private fun palette(themeId: String): KeyboardPalette = when (themeId) {
     "ceramic" -> KeyboardPalette(Color(0xFFF0F1F4), Color.White,
         Color(0xFF5B6777), Color(0xFF20242B), Color(0xFFDCE1E8))
     "twilight" -> KeyboardPalette(Color(0xFF101A26), Color(0xFF26364B),
-        Color(0xFF66B6B0), Color.White, Color(0xFF304D5A))
+        Color(0xFF416C72), Color.White, Color(0xFF304D5A))
+    "monochrome" -> KeyboardPalette(Color.Black, Color.White,
+        Color(0xFFBFC4CC), Color.Black, Color(0xFFE5E7EB))
+    "pink" -> KeyboardPalette(Color(0xFF21131D), Color(0xFF492738),
+        Color(0xFF8B526B), Color(0xFFFFF4FA), Color(0xFF5F3548))
     else -> KeyboardPalette(Color(0xFF101827), Color(0xFF26364B),
         Color(0xFFD6B36A), Color(0xFFF5F0E6), Color(0xFF35465E))
 }

@@ -110,7 +110,12 @@ internal fun UpdateCenterScreen(onBack: () -> Unit) {
                             status = if (release == null) {
                                 "لا يوجد إصدار عام منشور حالياً في مستودع GitHub."
                             } else {
-                                "تم العثور على آخر إصدار منشور. قارن رقم الإصدار قبل التنزيل."
+                                val comparison = compareReleaseVersions(release.tagName, installedVersion)
+                                when {
+                                    comparison > 0 -> "يتوفر إصدار أحدث: " + release.tagName
+                                    comparison == 0 -> "هذا هو الإصدار المنشور المطابق للإصدار المثبّت."
+                                    else -> "آخر إصدار منشور أقدم من الإصدار المثبّت؛ لا تُجرِ خفضاً للإصدار."
+                                }
                             }
                         }.onFailure { error ->
                             latestRelease = null
@@ -164,6 +169,24 @@ internal fun UpdateCenterScreen(onBack: () -> Unit) {
                         Text(release.summary, color = UpdateIvory, fontSize = 12.sp,
                             lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
                     }
+                    release.apkAssetUrl?.let { apkUrl ->
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                                }.onFailure {
+                                    Toast.makeText(context, "تعذر فتح رابط APK.", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = UpdateGold,
+                                contentColor = UpdateNight
+                            )
+                        ) {
+                            Text("تنزيل APK الرسمي")
+                        }
+                    }
                     Button(
                         onClick = {
                             runCatching {
@@ -172,13 +195,13 @@ internal fun UpdateCenterScreen(onBack: () -> Unit) {
                                 Toast.makeText(context, "تعذر فتح صفحة الإصدار.", Toast.LENGTH_LONG).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF30435B),
                             contentColor = UpdateIvory
                         )
                     ) {
-                        Text("فتح صفحة الإصدار والتنزيل")
+                        Text("فتح صفحة الإصدار")
                     }
                 }
             }
@@ -219,4 +242,22 @@ internal fun UpdateCenterScreen(onBack: () -> Unit) {
             color = UpdateMuted, fontSize = 11.sp, lineHeight = 17.sp
         )
     }
+}
+
+private fun compareReleaseVersions(remote: String, installed: String): Int {
+    fun parts(value: String): List<Long> =
+        Regex("[0-9]+").findAll(value.removePrefix("v").removePrefix("V"))
+            .take(8)
+            .mapNotNull { it.value.toLongOrNull() }
+            .toList()
+
+    val remoteParts = parts(remote)
+    val installedParts = parts(installed)
+    if (remoteParts.isEmpty() || installedParts.isEmpty()) return 0
+    for (index in 0 until maxOf(remoteParts.size, installedParts.size)) {
+        val left = remoteParts.getOrElse(index) { 0L }
+        val right = installedParts.getOrElse(index) { 0L }
+        if (left != right) return left.compareTo(right)
+    }
+    return 0
 }
