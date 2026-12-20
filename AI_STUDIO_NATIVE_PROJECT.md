@@ -23,3 +23,17 @@
 
 ## Release safety
 The original JNI engine is now being compiled as part of the editable Android module; CI must confirm all four ABI libraries are packaged before this milestone is considered build-verified. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
+
+
+## Legacy dictionary asset inventory (verified 2026-12-20)
+
+The latest legacy reconstruction artifact contains two actual LatinIME binary dictionary payloads. Despite their historical `.mp3` resource names, both begin with the LatinIME binary dictionary signature `78 B1 01 00`; they are not audio assets.
+
+| Legacy APK resource | Size (bytes) | SHA-256 |
+|---|---:|---|
+| `res/raw/en_binary.mp3` | 469,463 | `125b9695260f5c48ea6554ee5a2292ee0c3ff36bf8edc55882a3e5a7903dce6c` |
+| `res/raw-en/en_binary.mp3` | 777,747 | `45d8dba3ef4a08ed417b378ae1f0facb6452a2778c697aa006161fec0221b1d0` |
+
+The legacy pipeline's AddressSanitizer/UndefinedBehaviorSanitizer engine report records successful tests for both extracted dictionaries: 70,509 and 75,405 enumerated words respectively, with the exact-typing and neighbour-key correction thresholds passing.
+
+These payloads have been identified and verified, but are not yet committed into `app/src/main/assets` or loaded by the Kotlin IME. Preserve their byte content and verify the hashes during the eventual asset migration. Do not treat the `.mp3` extension as an audio format.
