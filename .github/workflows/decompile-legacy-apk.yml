@@ -232,6 +232,9 @@ jobs:
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/LauncherUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/AutoTextEditorUi.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/KeyboardDesignSystem.java
+          test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
+          grep -q "PrinceAnasApp_Official" modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
+          grep -q "android.permission.INTERNET" work/output/apktool-full/AndroidManifest.xml
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/PrinceIconView.java
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
