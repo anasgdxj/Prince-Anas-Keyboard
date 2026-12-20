@@ -31,7 +31,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -133,32 +135,6 @@ fun KeyboardSurface(
         return buildLatinImeProximityLayout(width, height, positions)
     }
 
-    fun keyCenter(rowIndex: Int, keyIndex: Int, rowSize: Int, numberOffset: Boolean = true): Pair<Int, Int> {
-        val hPad = (4.dp.value * density.density).roundToInt()
-        val vPad = (8.dp.value * density.density).roundToInt()
-        val hGap = (3.dp.value * density.density).roundToInt()
-        val vGap = (5.dp.value * density.density).roundToInt()
-        val keyHeight = (safeKeyHeight * density.density).roundToInt()
-        val candidateHeight = (36.dp.value * density.density).roundToInt()
-        val rowOffset = if (numberOffset && numberRowEnabled && !symbols) 1 else 0
-        val usableWidth = (keyboardSize.width - 2 * hPad - (rowSize - 1) * hGap).coerceAtLeast(rowSize)
-        val keyWidth = (usableWidth / rowSize).coerceAtLeast(1)
-        val x = hPad + keyIndex * (keyWidth + hGap) + keyWidth / 2
-        val y = vPad + candidateHeight + vGap +
-            (rowIndex + rowOffset) * (keyHeight + vGap) + keyHeight / 2
-        return x to y
-    }
-
-    fun keyDimensions(rowSize: Int): Pair<Int, Int> {
-        val hPad = (4.dp.value * density.density).roundToInt()
-        val hGap = (3.dp.value * density.density).roundToInt()
-        val usableWidth = (keyboardSize.width - 2 * hPad - (rowSize - 1) * hGap)
-            .coerceAtLeast(rowSize)
-        val width = (usableWidth / rowSize).coerceAtLeast(1)
-        val height = (safeKeyHeight * density.density).roundToInt().coerceAtLeast(1)
-        return width to height
-    }
-
     val rows = when {
         symbols -> SymbolRows
         arabic -> ArabicRows
@@ -213,11 +189,7 @@ fun KeyboardSurface(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 digits.forEachIndexed { index, digit ->
                     KeyboardKey(digit, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) { touch ->
-                        val (centerX, centerY) = keyCenter(0, index, digits.size, numberOffset = false)
-                        val (width, height) = keyDimensions(digits.size)
-                        val x = centerX + touch.x.roundToInt() - width / 2
-                        val y = centerY + touch.y.roundToInt() - height / 2
-                        onCharacterCommit(digit, x, y)
+                        onCharacterCommit(digit, touch.x.roundToInt(), touch.y.roundToInt())
                     }
                 }
             }
@@ -228,11 +200,7 @@ fun KeyboardSurface(
                 row.forEachIndexed { keyIndex, key ->
                     val output = if (!arabic && !symbols && shifted) key.uppercase() else key
                     KeyboardKey(output, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) { touch ->
-                        val (centerX, centerY) = keyCenter(rowIndex, keyIndex, row.size)
-                        val (width, height) = keyDimensions(row.size)
-                        val x = centerX + touch.x.roundToInt() - width / 2
-                        val y = centerY + touch.y.roundToInt() - height / 2
-                        onCharacterCommit(output, x, y)
+                        onCharacterCommit(output, touch.x.roundToInt(), touch.y.roundToInt())
                     }
                 }
             }
@@ -276,6 +244,7 @@ private fun KeyboardKey(
 ) {
     val view = LocalView.current
     var keySize by remember { mutableStateOf(IntSize.Zero) }
+    var keyOrigin by remember { mutableStateOf(Offset.Zero) }
     val shape = RoundedCornerShape(9.dp)
     val containerColor = if (accent) colors.candidate else colors.key
     val contentColor = if (accent) colors.accent else colors.text
@@ -284,6 +253,7 @@ private fun KeyboardKey(
         modifier = modifier
             .height(keyHeightDp.dp)
             .onSizeChanged { keySize = it }
+            .onGloballyPositioned { keyOrigin = it.positionInRoot() }
             .clip(shape)
             .background(containerColor)
             .pointerInput(hapticsEnabled, keyHeightDp) {
@@ -291,7 +261,7 @@ private fun KeyboardKey(
                     if (hapticsEnabled) {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }
-                    onClick(touch)
+                    onClick(Offset(keyOrigin.x + touch.x, keyOrigin.y + touch.y))
                 }
             }
             .semantics {
@@ -300,7 +270,7 @@ private fun KeyboardKey(
                     if (hapticsEnabled) {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }
-                    onClick(Offset(keySize.width / 2f, keySize.height / 2f))
+                    onClick(Offset(keyOrigin.x + keySize.width / 2f, keyOrigin.y + keySize.height / 2f))
                     true
                 }
             },
