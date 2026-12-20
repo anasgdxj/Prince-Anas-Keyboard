@@ -23,13 +23,13 @@ import java.lang.reflect.Method;
  * logic can continue to find and configure the original controls.
  */
 public final class LauncherUi {
-    private static final int MIDNIGHT = Color.rgb(11, 18, 32);
-    private static final int SURFACE = Color.rgb(18, 29, 48);
-    private static final int RAISED = Color.rgb(27, 41, 64);
-    private static final int GOLD = Color.rgb(213, 181, 109);
-    private static final int IVORY = Color.rgb(244, 240, 230);
-    private static final int MUTED = Color.rgb(174, 184, 200);
-    private static final int BORDER = Color.rgb(87, 76, 52);
+    private static final int MIDNIGHT = Color.rgb(13, 15, 20);
+    private static final int SURFACE = Color.rgb(22, 25, 34);
+    private static final int RAISED = Color.rgb(29, 34, 45);
+    private static final int GOLD = Color.rgb(245, 183, 66);
+    private static final int IVORY = Color.WHITE;
+    private static final int MUTED = Color.rgb(148, 155, 164);
+    private static final int BORDER = Color.rgb(42, 48, 59);
 
     private static final int ID_TITLE = 0x7f080015;
     private static final int ID_SCROLL = 0x7f080040;
@@ -92,7 +92,7 @@ public final class LauncherUi {
         smallMark.setContentDescription("شعار كيبورد البرنس أنس");
         header.addView(smallMark, new LinearLayout.LayoutParams(dp(activity, 46), dp(activity, 46)));
 
-        TextView title = text(activity, ID_TITLE, "Prince Anas Keyboard", 18, GOLD, true);
+        TextView title = text(activity, ID_TITLE, "كيبورد البرنس أنس", 18, IVORY, true);
         title.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -1, 1f);
         titleParams.rightMargin = dp(activity, 12);
@@ -128,7 +128,7 @@ public final class LauncherUi {
         emblem.setContentDescription("شعار البرنس أنس");
         hero.addView(emblem, new LinearLayout.LayoutParams(dp(activity, 92), dp(activity, 92)));
 
-        TextView welcome = text(activity, View.NO_ID, "أهلاً بك في كيبورد البرنس أنس", 19, IVORY, true);
+        TextView welcome = text(activity, View.NO_ID, "ابدأ تجربة كتابة أكثر سلاسة", 19, IVORY, true);
         welcome.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams welcomeParams = new LinearLayout.LayoutParams(-1, -2);
         welcomeParams.topMargin = dp(activity, 10);
@@ -311,7 +311,7 @@ public final class LauncherUi {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);
-        drawable.setStroke(dpStatic(1), BORDER);
+        drawable.setStroke(dpStatic(1), Color.rgb(42, 48, 59));
         return drawable;
     }
 
