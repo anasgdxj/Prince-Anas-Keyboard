@@ -502,6 +502,16 @@ fun KeyboardWorkbench(
                     handleCharacterKey(output, rowIndex, keyIndex, rowCount)
                 },
                 onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
+                onSwipeWord = { word ->
+                    if (settings.swipeTypingEnabled && !arabic && settings.suggestionsEnabled && dictReady) {
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        lastExpansion = null
+                        onTextChange(text + word)
+                        typedWord = word
+                        typedCodes = word.map { listOf(it.code) }
+                        refreshSuggestions(word, typedCodes)
+                    }
+                },
                 onShiftClick = {
                     keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
                     shifted = !shifted

@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -29,14 +30,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +86,7 @@ fun KeyboardSurface(
     onSpaceClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onEnterClick: () -> Unit,
+    onSwipeWord: (String) -> Unit = {},
     applyOuterBorder: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -98,6 +107,11 @@ fun KeyboardSurface(
 
     val shape = if (applyOuterBorder) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp)
 
+    val swipeKeyCenters = remember { mutableStateMapOf<Char, Offset>() }
+    var swipeBoardOrigin by remember { mutableStateOf(Offset.Zero) }
+    val swipeRadiusPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val latestOnSwipeWord by rememberUpdatedState(onSwipeWord)
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier = modifier
@@ -108,7 +122,44 @@ fun KeyboardSurface(
                     if (applyOuterBorder) Modifier.border(1.dp, boardBorder, shape) else Modifier,
                 )
                 .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)
-                .onSizeChanged(onBoardSizeChanged),
+                .onSizeChanged(onBoardSizeChanged)
+                .onGloballyPositioned { swipeBoardOrigin = it.positionInRoot() }
+                .then(
+                    if (settings.swipeTypingEnabled && !arabic && !symbols) {
+                        Modifier.pointerInput(settings.swipeTypingEnabled, arabic, symbols) {
+                            val visited = StringBuilder()
+                            fun appendNearest(position: Offset) {
+                                val rootPoint = swipeBoardOrigin + position
+                                val nearest = swipeKeyCenters.entries.minByOrNull { entry ->
+                                    val dx = entry.value.x - rootPoint.x
+                                    val dy = entry.value.y - rootPoint.y
+                                    dx * dx + dy * dy
+                                } ?: return
+                                val dx = nearest.value.x - rootPoint.x
+                                val dy = nearest.value.y - rootPoint.y
+                                if (dx * dx + dy * dy <= swipeRadiusPx * swipeRadiusPx &&
+                                    (visited.isEmpty() || visited.last() != nearest.key)
+                                ) visited.append(nearest.key)
+                            }
+                            detectDragGestures(
+                                onDragStart = { position ->
+                                    visited.clear()
+                                    appendNearest(position)
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    appendNearest(change.position)
+                                },
+                                onDragEnd = {
+                                    val word = visited.toString()
+                                    visited.clear()
+                                    if (word.length >= 3) latestOnSwipeWord(word)
+                                },
+                                onDragCancel = { visited.clear() },
+                            )
+                        }
+                    } else Modifier,
+                ),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             // Candidate Strip
@@ -242,6 +293,17 @@ fun KeyboardSurface(
                             },
                             modifier = Modifier
                                 .weight(1f)
+                                .then(
+                                    if (!arabic && !symbols && key.length == 1 && key[0] in 'a'..'z') {
+                                        Modifier.onGloballyPositioned { coordinates ->
+                                            val position = coordinates.positionInRoot()
+                                            swipeKeyCenters[key[0]] = Offset(
+                                                position.x + coordinates.size.width / 2f,
+                                                position.y + coordinates.size.height / 2f,
+                                            )
+                                        }
+                                    } else Modifier,
+                                )
                                 .testTag("key_${rowIndex}_$keyIndex"),
                         )
                     }

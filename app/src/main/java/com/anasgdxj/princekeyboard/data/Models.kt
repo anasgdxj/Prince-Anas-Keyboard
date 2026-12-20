@@ -47,6 +47,7 @@ data class KeyboardSettings(
     val numberRowEnabled: Boolean = false,
     val keyHeightDp: Int = 47,
     val keyboardTheme: KeyboardThemeId = KeyboardThemeId.MIDNIGHT,
+    val swipeTypingEnabled: Boolean = false,
 )
 
 data class FirstRunPreferences(

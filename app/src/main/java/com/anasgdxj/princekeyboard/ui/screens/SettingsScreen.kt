@@ -140,6 +140,14 @@ fun SettingsScreen(
         )
 
         ToggleSettingCard(
+            title = stringResource(R.string.settings_swipe_typing_title),
+            description = stringResource(R.string.settings_swipe_typing_desc),
+            checked = settings.swipeTypingEnabled,
+            onCheckedChange = { checked -> onUpdate { it.copy(swipeTypingEnabled = checked) } },
+            testTag = "toggle_swipe_typing",
+        )
+
+        ToggleSettingCard(
             title = stringResource(R.string.settings_number_row_title),
             description = stringResource(R.string.settings_number_row_desc),
             checked = settings.numberRowEnabled,

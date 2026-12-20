@@ -49,6 +49,7 @@ object AppBackupCodec {
                     put("vibration_enabled", settings.vibrationEnabled)
                     put("sound_enabled", settings.soundEnabled)
                     put("number_row_enabled", settings.numberRowEnabled)
+                    put("swipe_typing_enabled", settings.swipeTypingEnabled)
                     put("key_height_dp", settings.keyHeightDp.coerceIn(40, 60))
                     put("keyboard_theme", settings.keyboardTheme.id)
                 },
@@ -94,6 +95,11 @@ object AppBackupCodec {
             vibrationEnabled = settingsObject.requiredBoolean("vibration_enabled"),
             soundEnabled = settingsObject.requiredBoolean("sound_enabled"),
             numberRowEnabled = settingsObject.requiredBoolean("number_row_enabled"),
+            swipeTypingEnabled = if (settingsObject.has("swipe_typing_enabled")) {
+                settingsObject.requiredBoolean("swipe_typing_enabled")
+            } else {
+                false
+            },
             keyHeightDp = settingsObject.requiredInteger("key_height_dp").also {
                 if (it !in 40..60) throw IllegalArgumentException("ارتفاع المفاتيح في النسخة الاحتياطية خارج النطاق.")
             },

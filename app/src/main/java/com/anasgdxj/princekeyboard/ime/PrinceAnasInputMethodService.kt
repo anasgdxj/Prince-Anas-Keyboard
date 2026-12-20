@@ -165,6 +165,7 @@ class PrinceAnasInputMethodService :
                             handleCharacterKey(output, rowIndex, keyIndex, rowCount)
                         },
                         onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
+                        onSwipeWord = { word -> handleSwipeWord(word) },
                         onShiftClick = {
                             triggerFeedback()
                             shiftedState = !shiftedState
@@ -242,6 +243,7 @@ class PrinceAnasInputMethodService :
     internal val isShiftedForTest: Boolean get() = shiftedState
     internal val isDictReadyForTest: Boolean get() = dictReadyState
     internal val isArabicDictionaryReadyForTest: Boolean get() = arabicDictionaryReadyState
+    internal val isSwipeTypingEnabledForTest: Boolean get() = settingsState.swipeTypingEnabled
     internal val engineModeForTest: String get() = dictionaryEngine.engineModeLabel
 
     internal fun activeConnection(): InputConnection? =
@@ -271,6 +273,7 @@ class PrinceAnasInputMethodService :
         clearComposing()
     }
     internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
+    internal fun triggerSwipeWordForTest(word: String) = handleSwipeWord(word)
     internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
         val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
         handleCharacterKey(alt, 0, 0, 10)
@@ -376,6 +379,23 @@ class PrinceAnasInputMethodService :
         } else {
             clearComposing()
         }
+    }
+
+    private fun handleSwipeWord(word: String) {
+        val normalized = word.lowercase()
+        if (!settingsState.swipeTypingEnabled || arabicState || symbolsState ||
+            normalized.length !in 3..32 || normalized.any { it !in 'a'..'z' } ||
+            !shouldShowSuggestionsForEditor()
+        ) return
+        val ic = activeConnection() ?: return
+        triggerFeedback()
+        if (!ic.commitText(normalized, 1)) {
+            clearComposing()
+            return
+        }
+        typedWord = normalized
+        typedCodes = normalized.map { listOf(it.code) }
+        refreshSuggestions()
     }
 
     private fun handleSpaceKey() {

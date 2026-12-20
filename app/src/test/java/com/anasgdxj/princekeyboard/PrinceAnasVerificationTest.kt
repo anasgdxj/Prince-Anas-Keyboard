@@ -34,6 +34,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -194,6 +195,7 @@ class PrinceAnasVerificationTest {
                 suggestionsEnabled = true,
                 vibrationEnabled = false,
                 soundEnabled = false,
+                swipeTypingEnabled = true,
             ),
         )
         val autotextRepo = AutotextRepository(context)
@@ -261,6 +263,8 @@ class PrinceAnasVerificationTest {
         service.triggerLanguageToggleForTest()
         assertFalse(service.isArabicForTest)
         assertFalse(settingsStore.loadKeyboardSettings().arabic)
+        assertTrue("Swipe typing preference must persist", settingsStore.loadKeyboardSettings().swipeTypingEnabled)
+        assertTrue("IME must load the swipe setting", service.isSwipeTypingEnabledForTest)
 
         // 5. English typing + dictionary suggestions + candidate commit
         editText.setText("", android.widget.TextView.BufferType.EDITABLE)
@@ -275,6 +279,15 @@ class PrinceAnasVerificationTest {
         service.triggerCandidateCommitForTest(staleCandidate)
         assertEquals("A stale candidate must not be inserted after cursor movement", "hel", editText.text.toString())
         assertTrue("Moving the cursor must clear stale candidates", service.currentCandidatesForTest.isEmpty())
+
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        service.triggerSwipeWordForTest("hel")
+        assertEquals("Swipe path must commit the traced English letters", "hel", editText.text.toString())
+        val swipeCandidates = service.currentCandidatesForTest
+        assertTrue("Swipe typing must feed the English suggestion engine", swipeCandidates.isNotEmpty())
+        service.triggerCandidateCommitForTest(swipeCandidates.first())
+        assertEquals("Swipe suggestion must replace the traced word", swipeCandidates.first(), editText.text.toString())
 
         editText.setText("", android.widget.TextView.BufferType.EDITABLE)
         editText.setSelection(0)
@@ -447,6 +460,7 @@ class PrinceAnasVerificationTest {
             numberRowEnabled = true,
             keyHeightDp = 56,
             keyboardTheme = KeyboardThemeId.CARBON,
+            swipeTypingEnabled = true,
         )
         val firstRun = FirstRunPreferences(click = "1", skipNextTime = false)
         val shortcuts = listOf(
@@ -470,6 +484,10 @@ class PrinceAnasVerificationTest {
             shortcuts = emptyList(),
         )
         assertTrue(AppBackupCodec.decode(encoded).shortcuts.isEmpty())
+        val oldBackupSettings = JSONObject(encoded).getJSONObject("settings")
+        oldBackupSettings.remove("swipe_typing_enabled")
+        val oldBackup = JSONObject(encoded).apply { put("settings", oldBackupSettings) }
+        assertFalse("Backups created before swipe typing must restore it as disabled", AppBackupCodec.decode(oldBackup.toString()).settings.swipeTypingEnabled)
 
         val invalidVersion = encoded.replace("\"version\": 1", "\"version\": 99")
         assertThrows(IllegalArgumentException::class.java) {

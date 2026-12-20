@@ -57,6 +57,11 @@ class SettingsStore(context: Context) {
                 } else {
                     false
                 },
+                swipeTypingEnabled = if (parsed.has("swipe_typing_enabled")) {
+                    parsed.optBoolean("swipe_typing_enabled", false)
+                } else {
+                    false
+                },
                 keyHeightDp = rawHeight.coerceIn(40, 60),
                 keyboardTheme = themeId,
             )
@@ -78,6 +83,7 @@ class SettingsStore(context: Context) {
                 put("vibration_enabled", next.vibrationEnabled)
                 put("sound_enabled", next.soundEnabled)
                 put("number_row_enabled", next.numberRowEnabled)
+                put("swipe_typing_enabled", next.swipeTypingEnabled)
                 put("key_height_dp", next.keyHeightDp.coerceIn(40, 60))
                 put("keyboard_theme", next.keyboardTheme.id)
             }
