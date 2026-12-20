@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import argparse
 import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 TITLE_MARKER = r"\u0645\u0627\u0644\u062c\u062f\u064a\u062f"
 BODY_MARKER = r"\u0645\u0631\u062d\u0628\u0627"
 
@@ -61,15 +59,22 @@ def main() -> None:
     parser.add_argument("--project", required=True, type=Path)
     args = parser.parse_args()
 
-    manifest = args.project / "AndroidManifest.xml"
+    apktool_metadata = args.project / "apktool.yml"
     smali_file = args.project / "smali/com/Prince/Fahd/HomeActivity.smali"
-    if not manifest.is_file() or not smali_file.is_file():
-        raise SystemExit("Release notes patch requires AndroidManifest.xml and HomeActivity.smali")
+    if not apktool_metadata.is_file() or not smali_file.is_file():
+        raise SystemExit("Release notes patch requires apktool.yml and HomeActivity.smali")
 
-    root = ET.parse(manifest).getroot()
-    version = root.get(ANDROID_NS + "versionName", "").strip()
+    metadata_text = apktool_metadata.read_text(encoding="utf-8")
+    version_info = re.search(r"(?ms)^versionInfo:\\s*\\n((?:^[ \\t].*(?:\\n|$))*)", metadata_text)
+    if not version_info:
+        raise SystemExit("APKTool versionInfo block is missing")
+    version_match = re.search(
+        r"(?m)^[ \\t]+versionName:\\s*['\\\"]?([^'\\\\"\\s#]+)",
+        version_info.group(1),
+    )
+    version = version_match.group(1).strip() if version_match else ""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", version):
-        raise SystemExit(f"Manifest versionName is missing or invalid: {version!r}")
+        raise SystemExit(f"APKTool versionInfo.versionName is missing or invalid: {version!r}")
 
     lines = smali_file.read_text(encoding="utf-8").splitlines()
     replace_const_string(lines, TITLE_MARKER, TITLE_TEMPLATE.format(version=version), "release title")
