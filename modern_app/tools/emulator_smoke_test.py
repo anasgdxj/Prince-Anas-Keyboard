@@ -157,8 +157,9 @@ home_screen_ok = (
 )
 home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
 
-# HomeActivity can show a one-time release-notes dialog and a first-use guide.
-# Dismiss these through their real UI nodes before validating the redesigned home.
+# HomeActivity can show a one-time release-notes dialog and a first-use TapTarget.
+# Close release notes through its own button, then cancel the guide with Android Back.
+# Restart the launcher once so Home is captured without any first-run overlay.
 home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-initial-hierarchy.xml")
 if "مالجديد في الإصدار" in home_tree or "ما الجديد في الإصدار" in home_tree:
     for _ in range(4):
@@ -169,13 +170,22 @@ if "مالجديد في الإصدار" in home_tree or "ما الجديد في 
     if not tap_node(changelog_bottom, "حسناً"):
         raise RuntimeError("RELEASE_NOTES_DIALOG_NOT_DISMISSIBLE")
     time.sleep(3)
-    home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-after-release-notes.xml")
 
-if tap_node(home_tree, "إعداد لوحة المفاتيح"):
-    time.sleep(2)
-    home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
-else:
-    save("home-window-hierarchy.xml", home_tree)
+adb("shell", "input", "keyevent", "KEYCODE_BACK", check=False)
+time.sleep(1)
+adb("shell", "am", "force-stop", PKG, check=False, timeout=10)
+home_relaunch = adb("shell", "am", "start", "-W", "-n", launcher_component,
+                    check=False, timeout=120)
+save("home-clean-relaunch.txt", home_relaunch)
+time.sleep(12)
+home_activity_state = adb("shell", "dumpsys", "activity", "activities", check=False, timeout=30)
+save("home-activity-state.txt", home_activity_state)
+home_resumed = [
+    line.strip() for line in home_activity_state.splitlines()
+    if "mResumedActivity" in line or "topResumedActivity" in line or "ResumedActivity:" in line
+]
+home_ok = any("com.Prince.Fahd.HomeActivity" in line for line in home_resumed)
+home_tree = capture_hierarchy("/sdcard/home-window.xml", "home-window-hierarchy.xml")
 
 try:
     home_screen = subprocess.run(["adb", "exec-out", "screencap", "-p"],
