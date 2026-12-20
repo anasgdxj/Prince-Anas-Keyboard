@@ -200,6 +200,8 @@ jobs:
           # compiled native Java UI while retaining their legacy Activities and callbacks.
           python3 modern_app/tools/patch_splash_ui.py --project work/output/apktool-full | tee work/output/splash-ui-bridge.log
           python3 modern_app/tools/patch_home_ui.py --project work/output/apktool-full | tee work/output/home-ui-bridge.log
+          python3 modern_app/tools/patch_home_update_ui.py --project work/output/apktool-full | tee work/output/home-update-center-bridge.log
+          grep -q 'HOME_UPDATE_CENTER_LEGACY_CALLBACK=REPLACED' work/output/home-update-center-bridge.log
           python3 modern_app/tools/patch_setup_ui.py --project work/output/apktool-full | tee work/output/setup-ui-bridge.log
           grep -q 'SETUP_LEGACY_NULL_GUARDS=PASS' work/output/setup-ui-bridge.log
           python3 modern_app/tools/patch_themes_home_ui.py --project work/output/apktool-full | tee work/output/themes-home-ui-bridge.log
@@ -235,7 +237,7 @@ jobs:
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
           grep -q "PrinceAnasApp_Official" modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
           grep -q "UpdateCenterUi.show(activity)" modern_app/ui_src/com/anasgdxj/princekeyboard/ui/LauncherUi.java
-          grep -q "UpdateCenterUi.show(activity)" modern_app/ui_src/com/anasgdxj/princekeyboard/ui/HomeUi.java
+          grep -q "UpdateCenterUi;->show(Landroid/app/Activity;)V" 'work/output/apktool-full/smali/com/Prince/Fahd/HomeActivity$5.smali'
           grep -q "android.permission.INTERNET" work/output/apktool-full/AndroidManifest.xml
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/PrinceIconView.java
           python3 - <<'PY'
@@ -556,6 +558,10 @@ jobs:
             work/output/home-screen.png
             work/output/window-hierarchy.xml
             work/output/home-window-hierarchy.xml
+            work/output/home-window-scrolled-hierarchy.xml
+            work/output/update-center-window-hierarchy.xml
+            work/output/update-center-screen.png
+            work/output/window-hierarchy-after-system-dialog.xml
             work/output/activity-state.txt
             work/output/home-activity-state.txt
             work/output/app-process-logcat.txt
