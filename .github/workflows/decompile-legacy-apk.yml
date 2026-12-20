@@ -234,6 +234,8 @@ jobs:
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/KeyboardDesignSystem.java
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
           grep -q "PrinceAnasApp_Official" modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/UpdateCenterUi.java
+          grep -q "UpdateCenterUi.show(activity)" modern_app/ui_src/com/anasgdxj/princekeyboard/ui/LauncherUi.java
+          grep -q "UpdateCenterUi.show(activity)" modern_app/ui_src/com/anasgdxj/princekeyboard/ui/HomeUi.java
           grep -q "android.permission.INTERNET" work/output/apktool-full/AndroidManifest.xml
           test -s modern_app/gradle/app/src/main/java/com/anasgdxj/princekeyboard/ui/PrinceIconView.java
           python3 - <<'PY'
@@ -290,6 +292,7 @@ jobs:
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/AutoTextEditorUi;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/KeyboardDesignSystem;' \
               --required-class 'Lcom/anasgdxj/princekeyboard/ui/PrinceIconView;' \
+              --required-class 'Lcom/anasgdxj/princekeyboard/ui/UpdateCenterUi;' \
               2>&1 | tee work/output/ui-bridge-dex-injection.log
             mv work/output/Prince-Anas-Keyboard-bridged-unsigned.apk work/output/Prince-Anas-Keyboard-unsigned.apk
 
@@ -525,6 +528,43 @@ jobs:
           sha256sum work/output/Prince-Anas-Keyboard-release.apk | tee work/output/release-apk.sha256
           rm -f work/prince-anas-release.jks
 
+      - name: Validate the rebuilt app on an Android emulator
+        if: success() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="work/output/Prince-Anas-Keyboard-release.apk"
+            if [ ! -s "$APK" ]; then
+              APK="work/output/Prince-Anas-Keyboard-aligned-unsigned.apk"
+            fi
+            test -s "$APK"
+            cp "$APK" work/output/Prince-Anas-Keyboard-phase1-release.apk
+            python3 modern_app/tools/emulator_smoke_test.py
+
+      - name: Upload Android runtime UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-runtime-ui-evidence
+          path: |
+            work/output/runtime-screen.png
+            work/output/home-screen.png
+            work/output/window-hierarchy.xml
+            work/output/home-window-hierarchy.xml
+            work/output/activity-state.txt
+            work/output/home-activity-state.txt
+            work/output/app-process-logcat.txt
+            work/output/initial-launch-result.txt
+            work/output/home-activity-launch.txt
+            work/output/input-method-state.txt
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload aligned unsigned APK for diagnostics
         if: always() && hashFiles('work/output/Prince-Anas-Keyboard-aligned-unsigned.apk') != ''
         uses: actions/upload-artifact@v4
@@ -597,7 +637,7 @@ jobs:
             echo "- Decoded XML files (full decode): $(find work/output/apktool-full -type f -name '*.xml' 2>/dev/null | wc -l)"
             echo
             echo "A buildable APK is produced only from a complete APKTool decode containing the original Smali classes. Fallback decode trees are diagnostic only and are never treated as a valid app source."
-            echo "The workflow preserves the configured Prince Anas application ID. Device runtime testing is not performed by this CI workflow."
+            echo "The workflow preserves the configured Prince Anas application ID. The Android emulator UI smoke test must pass before the signed release APK is uploaded."
           } > work/output/RESULT.md
           cat work/output/RESULT.md
           cd work
