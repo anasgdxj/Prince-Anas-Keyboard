@@ -25,7 +25,7 @@ android {
                 arguments += listOf("-DANDROID_STL=c++_static")
                 targets += listOf("jni_latinime_pt2_new")
             }
-    }
+        }
     }
 
     buildFeatures {
