@@ -170,8 +170,8 @@ def update_manifest(project: Path, report: list[str]) -> None:
         ("com.applisto.appcloner.name", AR_NAME),
         ("com.applisto.appcloner.originalName", AR_NAME),
         ("com.applisto.appcloner.originalPackageName", encoded_package),
-        ("com.applisto.appcloner.versionCode", "1"),
-        ("com.applisto.appcloner.versionName", "1.0.0"),
+        ("com.applisto.appcloner.versionCode", "2"),
+        ("com.applisto.appcloner.versionName", "1.0.1"),
     ):
         pattern = re.compile(r'<meta-data\b[^>]*android:name="' + re.escape(meta_name) + r'"[^>]*/>')
         match = pattern.search(text)
@@ -205,7 +205,7 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
     text = re.sub(r"^apkFileName:.*$", "apkFileName: Prince-Anas-Keyboard.apk", text, flags=re.MULTILINE)
     text, version_count = re.subn(
         r"(?ms)^versionInfo:\n(?:^[ \t].*\n?)+",
-        "versionInfo:\n  versionCode: 1\n  versionName: 1.0.0\n",
+        "versionInfo:\n  versionCode: 2\n  versionName: 1.0.1\n",
         text,
         count=1,
     )
@@ -220,7 +220,7 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
             text = re.sub(r"(?m)^sdkInfo:$", f"sdkInfo:\n  {key}: {value}", text, count=1)
     path.write_text(text, encoding="utf-8")
     report.append("Set min SDK to 24 and target SDK to 30 in Apktool metadata")
-    report.append("Set new-app version metadata to 1 / 1.0.0")
+    report.append("Set new-app version metadata to 2 / 1.0.1")
 
 def update_resources(project: Path, report: list[str]) -> None:
     res = project / "res"
@@ -237,6 +237,10 @@ def update_resources(project: Path, report: list[str]) -> None:
         resource_text = strings.read_text(encoding="utf-8")
         for old, new in OLD_LINKS.items():
             resource_text = resource_text.replace(old, new)
+        resource_text = resource_text.replace("ما الجديد في الإصدار 8.0", "ما الجديد في الإصدار 1.0.1")
+        resource_text = resource_text.replace("مالجديد في الإصدار 8.0", "ما الجديد في الإصدار 1.0.1")
+        resource_text = resource_text.replace("الإصدار الثامن", "الإصدار 1.0.1")
+        resource_text = resource_text.replace("الاصدار الثامن", "الإصدار 1.0.1")
         for old, new in (
             ("كيبورد البرنس فهودي V8", AR_NAME),
             ("كيبورد البرنس فهودي", AR_NAME),
@@ -769,10 +773,12 @@ def brand_transform(value: str) -> str:
     value = value.replace("فهودى", "أنس")
     value = value.replace("فهدي", "أنس")
     value = value.replace("فـهـهـودي", "أنـس")
-    value = value.replace("مالجديد في الإصدار 8.0", "مالجديد في كيبورد البرنس أنس")
-    value = value.replace("ما الجديد في الإصدار 8.0", "ما الجديد في كيبورد البرنس أنس")
-    value = value.replace("الإصدار الثامن", "الإصدار الموحّد")
-    value = value.replace("الاصدار الثامن", "الإصدار الموحّد")
+    value = value.replace("مالجديد في الإصدار 8.0", "ما الجديد في الإصدار 1.0.1")
+    value = value.replace("ما الجديد في الإصدار 8.0", "ما الجديد في الإصدار 1.0.1")
+    value = value.replace("الإصدار الثامن", "الإصدار 1.0.1")
+    value = value.replace("الاصدار الثامن", "الإصدار 1.0.1")
+    value = value.replace("كيبورد البرنس فهودي الإصدار الثامن ينطلق بميزات خرافية", "كيبورد البرنس أنس — الإصدار 1.0.1 بتصميم متجدد وميزات مطوّرة")
+    value = value.replace("كيبورد البرنس فهودي الإصدار 8.0 ينطلق بميزات خرافية", "كيبورد البرنس أنس — الإصدار 1.0.1 بتصميم متجدد وميزات مطوّرة")
     value = re.sub(r"Prince\s+Fahoodi(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
     value = re.sub(r"Prince\s+Fahood(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
     value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
