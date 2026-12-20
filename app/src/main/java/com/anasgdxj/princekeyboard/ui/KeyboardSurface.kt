@@ -3,8 +3,8 @@ package com.anasgdxj.princekeyboard.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +31,8 @@ private val TextColor = Color(0xFFF5F0E6)
 @Composable
 fun KeyboardSurface(
     initialArabic: Boolean,
+    candidates: List<String>,
+    onCandidateCommit: (String) -> Unit,
     onLanguageChange: (Boolean) -> Unit,
     onCommit: (String) -> Unit,
     onDelete: () -> Unit,
@@ -60,6 +62,27 @@ fun KeyboardSurface(
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        if (!arabic && candidates.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                candidates.take(5).forEach { candidate ->
+                    Button(
+                        onClick = { onCandidateCommit(candidate) },
+                        modifier = Modifier.weight(1f).height(36.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF35465E),
+                            contentColor = Accent
+                        )
+                    ) {
+                        Text(candidate, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
+        }
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -103,7 +126,7 @@ private fun KeyboardKey(
         onClick = onClick,
         modifier = modifier.height(47.dp),
         shape = RoundedCornerShape(9.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (accent) Color(0xFF42516A) else Key,
             contentColor = if (accent) Accent else TextColor
