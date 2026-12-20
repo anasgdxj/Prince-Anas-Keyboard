@@ -1,49 +1,49 @@
-# Google AI Studio import contract — Android native app only
+# Google AI Studio import — native Android project
 
-## Important status
+## Project status
 
-The product in this repository is a **native Android Input Method Editor (IME)** named Prince Anas Keyboard. It is not a website, PWA, or web wrapper.
+The repository now contains a conventional root-level Android Gradle project:
+- `settings.gradle.kts`, root `build.gradle.kts`, and `gradle.properties`
+- `app/build.gradle.kts`
+- `app/src/main/AndroidManifest.xml`
+- Kotlin source under `app/src/main/java`
+- Jetpack Compose UI and an actual Android `InputMethodService`
+- Input-method metadata under `app/src/main/res/xml/method.xml`
 
-The current build pipeline reconstructs the executable app from a legacy APK using APKTool, preserves legacy DEX/Smali, adds Java UI bridges and native libraries, then packages and signs an APK. The repository currently does **not** contain a complete, conventional Android Studio source project at its root (no root `settings.gradle(.kts)`, `app/build.gradle(.kts)`, or complete `app/src/main` tree). Therefore GitHub import alone cannot turn the reconstructed APK/DEX into fully editable Kotlin source.
+This is a **first native source migration slice**, not a complete source-level port of every legacy feature. It currently implements a working basic Arabic/English keyboard path and setup screen. Legacy dictionaries, suggestions, themes catalogue, settings, autotext database/editor, auxiliary activities and remote services still need migration. Do not claim full feature parity.
 
-**Do not present a React/Vite/HTML web recreation as the Android app. Do not replace the keyboard with a WebView or PWA. Do not claim the current repository is already a complete editable Kotlin project.**
+The legacy APK pipeline remains under `.github/workflows/decompile-legacy-apk.yml`. It is intentionally preserved as the production reference while source parity is developed.
 
-## Google AI Studio import steps
+## Import into Google AI Studio
 
-1. Open Google AI Studio Build mode.
-2. Use **Add files (+) → Import from GitHub** and choose `anasgdxj/Prince-Anas-Keyboard`.
-3. If AI Studio asks for an app platform, choose **Android / Native Android**, not Web.
-4. Before accepting generated changes, inspect the Code view. A valid native Android project must contain, at minimum:
-   - `settings.gradle.kts` (or `settings.gradle`)
-   - root `build.gradle.kts` (or `build.gradle`)
-   - `app/build.gradle.kts` (or `app/build.gradle`)
-   - `app/src/main/AndroidManifest.xml`
-   - Kotlin/Java source under `app/src/main/java` or `app/src/main/kotlin`
-   - IME service declaration and `res/xml/method.xml` (or equivalent input-method metadata)
-5. If the generated project contains `package.json`, React, Vite, HTML pages, or a browser-only preview as its application implementation, stop: that is a web project, not this Android keyboard.
-6. Do not overwrite the repository's existing APK reconstruction workflow or release-signing configuration during import.
+1. Open Google AI Studio Build.
+2. Select **Android** as the platform (not Web).
+3. Use **Add files (+) → Import from GitHub**.
+4. Select `anasgdxj/Prince-Anas-Keyboard` and branch `feat/official-update-center`.
+5. Verify that Code view opens the root `settings.gradle.kts` and the `app/` Android module.
+6. Keep the project in Android mode. Reject React, Vite, HTML, PWA or WebView substitutions.
 
-## Required native-source migration before claiming full editability
+## Native app contract
 
-The current legacy runtime must be migrated into a conventional Android Gradle project while preserving the actual keyboard behavior. This is a source migration, not a visual redesign. It must include:
+- App: Prince Anas Keyboard / كيبورد البرنس أنس
+- Application ID: `com.anasgdxj.princekeyboard`
+- Language/UI: Kotlin + Jetpack Compose
+- IME: `com.anasgdxj.princekeyboard.ime.PrinceKeyboardService`
+- Input-method permission: `android.permission.BIND_INPUT_METHOD`
+- Official updates: https://t.me/PrinceAnasApp_Official
 
-- The real IME service, lifecycle, `InputConnection` text insertion/deletion, composing text and selection behavior.
-- Arabic and English keyboard layouts, key codes, language switching, candidate/suggestion UI and dictionary integration.
-- Existing app screens, settings, themes, preferences and shortcut/autotext database behavior.
-- Native engine/JNI implementation and supported ABI libraries, or a verified replacement with equivalent behavior.
-- Original resources, drawables, fonts, sounds and required XML metadata.
-- Application ID `com.anasgdxj.princekeyboard`, display identity **كيبورد البرنس أنس / Prince Anas Keyboard**, and Telegram update channel `https://t.me/PrinceAnasApp_Official`.
-- A reproducible Gradle build, wrapper, unit/static tests and APK packaging.
-- A safe signing setup that reads credentials from CI secrets only. Never commit JKS/keystore files, passwords, API keys or signing tokens.
+## Source migration rules
 
-The source migration must be reviewed against `modern_app/UI_FUNCTION_MAP.md` and `GEMINI.md`. Keep `legacy_reference/` immutable. Keep the existing APK reconstruction pipeline available until the new native source build has passed equivalent package, IME, ABI, signing and physical-device tests.
+1. Continue porting actual behavior from `modern_app/UI_FUNCTION_MAP.md` and `GEMINI.md`; do not make screens that only look functional.
+2. Preserve the keyboard service lifecycle, `InputConnection` operations, Arabic/English key mapping, dictionaries, suggestions, user dictionary and language switching.
+3. Port settings and theme persistence with compatible data migrations.
+4. Keep the existing autotext database schema and connect shortcut editing to the actual suggestion/input engine.
+5. Rebuild the original native dictionary/JNI functionality or replace it only after equivalent behavior and ABI tests.
+6. Preserve the existing APK reconstruction pipeline until the new source project has passed feature parity, signature and physical-device tests.
+7. Never commit keystores, signing passwords, API tokens or user data.
 
-## Prompt to use after the repository is imported
+## Build and validation
 
-> Work on the existing **Prince Anas Keyboard native Android application**, not a website. The required output is a complete, editable Kotlin/Java Android Gradle project. First inspect the repository and report that the current production APK is reconstructed from legacy DEX/Smali and is not yet a conventional editable Android source project. Do not generate React, Vite, HTML, a PWA, or a WebView replacement. Migrate the real keyboard runtime and every existing screen/feature into native Android source, preserving the IME service, InputConnection behavior, Arabic/English layouts, dictionaries, suggestions, themes, settings, preferences, shortcut database and native engine. Preserve applicationId `com.anasgdxj.princekeyboard` and the Prince Anas identity. Do not delete or replace the legacy build pipeline, do not invent implementations for unverified behavior, and do not claim completion until the Gradle project builds and the keyboard is tested on a physical Android device. Make changes in small reviewable commits and list any behavior that remains unported.
+Run `gradle assembleDebug` with JDK 17 and Android SDK 36. The CI workflow `.github/workflows/native-android-source.yml` builds the project and validates the IME manifest without launching an emulator.
 
-## Current readiness
-
-- Native Android APK build: available through the existing GitHub Actions workflow.
-- Conventional editable Android Gradle source project: **not yet present at repository root**.
-- Safe one-click AI Studio native import as a complete editable keyboard: **not yet ready**; complete the native-source migration first.
+The debug APK is for source validation only. Do not use it to overwrite an installed release because debug signing is not the release signing identity. Do not publish an update until the release key and package compatibility are verified.

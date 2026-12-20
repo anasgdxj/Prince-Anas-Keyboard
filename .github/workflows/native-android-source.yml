@@ -1,0 +1,78 @@
+name: Native Android source build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feat/official-update-center"
+    paths:
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - "app/**"
+      - ".github/workflows/native-android-source.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-android-source-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile editable Kotlin Android project
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build native Android debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee native-android-build.log
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk | tee native-android-apk.sha256
+          aapt dump badging app/build/outputs/apk/debug/app-debug.apk | head -n 8 | tee native-android-badging.txt
+
+      - name: Verify the IME manifest contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml > native-android-manifest.txt
+          grep -q 'com.anasgdxj.princekeyboard.ime.PrinceKeyboardService' native-android-manifest.txt
+          grep -q 'android.permission.BIND_INPUT_METHOD' native-android-manifest.txt
+          grep -q 'android.view.InputMethod' native-android-manifest.txt
+          grep -q 'android.view.im' native-android-manifest.txt
+          echo "NATIVE_IME_MANIFEST_CONTRACT=PASS"
+
+      - name: Upload native Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-native-android-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            native-android-build.log
+            native-android-apk.sha256
+            native-android-badging.txt
+            native-android-manifest.txt
+          if-no-files-found: error
+          retention-days: 14
