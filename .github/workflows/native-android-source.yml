@@ -91,6 +91,17 @@ jobs:
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | head -n 8 | tee native-android-badging.txt
 
+      - name: Test original dictionaries with the host LatinIME engine (ASan/UBSan)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PRINCE_TEST_DICTS="$GITHUB_WORKSPACE/app/src/main/assets/dictionaries/raw_en_binary.dict:$GITHUB_WORKSPACE/app/src/main/assets/dictionaries/raw-en_en_binary.dict"
+          CMAKE="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          test -x "$CMAKE"
+          "$CMAKE" -S modern_app/native/latinime_legacy -B work/latinime-engine-test -DCMAKE_BUILD_TYPE=Debug
+          "$CMAKE" --build work/latinime-engine-test --parallel 2 --target handle_registry_test engine_dictionary_test
+          ctest --test-dir work/latinime-engine-test --verbose --output-on-failure | tee native-android-dictionary-engine-tests.txt
+
       - name: Verify the JNI registration contract
         shell: bash
         run: |
@@ -130,6 +141,7 @@ jobs:
             native-android-build.log
             native-android-apk.sha256
             native-android-dictionary-assets.txt
+            native-android-dictionary-engine-tests.txt
             native-android-badging.txt
             native-android-manifest.txt
             native-android-jni-libraries.txt
