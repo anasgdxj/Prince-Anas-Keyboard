@@ -10,7 +10,7 @@ The repository now contains a conventional root-level Android Gradle project:
 - Jetpack Compose UI and an actual Android `InputMethodService`
 - Input-method metadata under `app/src/main/res/xml/method.xml`
 
-This is a **first native source migration slice**, not a complete source-level port of every legacy feature. It currently implements a basic Arabic/English keyboard path, setup screen, verified original dictionary assets, JNI dictionary facade and a first English next-word candidate path. Full keystroke prediction/correction, secondary dictionary integration, theme catalogue, complete settings, autotext database/editor, auxiliary activities and remote services still need migration. Do not claim full feature parity.
+This is a **first native source migration slice**, not a complete source-level port of every legacy feature. It currently implements a basic Arabic/English keyboard path, setup screen, both verified original dictionary assets, JNI dictionary facade and an English next-word candidate strip backed by both dictionaries. Full keystroke prediction/correction, user dictionary, theme catalogue, complete settings, autotext database/editor, auxiliary activities and remote services still need migration. Do not claim full feature parity.
 
 The legacy APK pipeline remains under `.github/workflows/decompile-legacy-apk.yml`. It is intentionally preserved as the production reference while source parity is developed.
 
