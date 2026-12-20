@@ -24,6 +24,11 @@ THEME_NAMES = (
     "silver_luxury",
     "warm_sand",
     "classic_light",
+    "carbon_black",
+    "porcelain_white",
+    "aurora_color",
+    "mono_contrast",
+    "rose",
 )
 THEME_LABELS = (
     "الذهبي الملكي",
@@ -32,6 +37,19 @@ THEME_LABELS = (
     "الفضي الفاخر",
     "الرملي الدافئ",
     "الفاتح الكلاسيكي",
+    "أسود كربوني",
+    "أبيض خزفي",
+    "ألوان الشفق",
+    "أبيض وأسود",
+    "وردي هادئ",
+)
+PICKER_LABELS = (
+    "الذهبي الملكي", "الليل الكحلي", "الأسود النقي",
+    "الفضي الفاخر", "الرملي الدافئ", "الفاتح الكلاسيكي",
+    "الذهبي الملكي", "الليل الكحلي", "الأسود النقي",
+    "الذهبي الملكي", "الليل الكحلي", "الأسود النقي",
+    "الفضي الفاخر", "الرملي الدافئ", "الفاتح الكلاسيكي",
+    "أسود كربوني", "أبيض خزفي", "ألوان الشفق", "أبيض وأسود", "وردي هادئ",
 )
 SKIN_SELECTOR_FIELD = "iput-object v0, p0, Lcom/android/inputmethod/latin/SkinSelector;->names:[Ljava/lang/String;"
 
@@ -54,25 +72,26 @@ def parse_theme_ids(public_xml: Path) -> list[str]:
 def remap_calibration(calibration: Path, theme_ids: list[str]) -> None:
     source = calibration.read_text(encoding="utf-8")
     array_pattern = re.compile(r"(\.array-data\s+4\s*\n)(.*?)(\n\s*\.end array-data)", re.S)
+    expected_entries = 9 + len(theme_ids)
     candidates = []
     for match in array_pattern.finditer(source):
         body = match.group(2)
         values = re.findall(r"^\s*(0x[0-9a-fA-F]+)\s*$", body, re.M)
-        if len(values) >= 15 and "0x7f03000f" in [v.lower() for v in values]:
+        if len(values) == expected_entries and "0x7f03000f" in [v.lower() for v in values]:
             candidates.append((match, values))
     if len(candidates) != 1:
-        raise RuntimeError(f"Expected one 15-entry Calibration.THEMES array, found {len(candidates)}")
+        raise RuntimeError(
+            f"Expected one {expected_entries}-entry Calibration.THEMES array, found {len(candidates)}"
+        )
 
     match, values = candidates[0]
-    if len(values) != 15:
-        raise RuntimeError(f"Unexpected Calibration.THEMES length: {len(values)}")
     lines = match.group(2).splitlines()
     index = 0
     output = []
     for line in lines:
         if re.fullmatch(r"\s*0x[0-9a-fA-F]+\s*", line):
             if index < 9:
-                replacement = theme_ids[index % len(theme_ids)]
+                replacement = theme_ids[index % 6]
                 indent = line[:len(line) - len(line.lstrip())]
                 output.append(indent + replacement)
             else:
@@ -80,8 +99,8 @@ def remap_calibration(calibration: Path, theme_ids: list[str]) -> None:
             index += 1
         else:
             output.append(line)
-    if index != 15:
-        raise RuntimeError(f"Could not safely parse all 15 theme resource IDs: {index}")
+    if index != expected_entries:
+        raise RuntimeError(f"Could not safely parse all {expected_entries} theme resource IDs: {index}")
     body = "\n".join(output)
     source = source[:match.start(2)] + body + source[match.end(2):]
     calibration.write_text(source, encoding="utf-8")
@@ -102,37 +121,36 @@ def rebuild_theme_picker(skin_selector: Path) -> None:
     field_at = source.find(SKIN_SELECTOR_FIELD)
     if field_at < 0:
         raise RuntimeError("SkinSelector names field assignment was not found")
+    if len(PICKER_LABELS) != 20:
+        raise RuntimeError(f"Expected 20 theme picker labels, found {len(PICKER_LABELS)}")
 
     allocation = source.rfind("new-array v0, v0, [Ljava/lang/String;", 0, field_at)
     if allocation < 0:
         raise RuntimeError("SkinSelector names array allocation was not found")
-
-    allocation_line = source.rfind("\n", 0, allocation) + 1
+    allocation_line = source.rfind("\\n", 0, allocation) + 1
     prefix = source[:allocation_line]
-    size_match = list(re.finditer(r"^\s*const/(?:4|16) v0,\s*0x[0-9a-fA-F]+\s*$", prefix, re.M))
+    size_match = list(re.finditer(
+        r"^\\s*const/(?:4|16) v0,\\s*0x[0-9a-fA-F]+\\s*$", prefix, re.M
+    ))
     if not size_match:
         raise RuntimeError("SkinSelector names array size register was not found")
     start = size_match[-1].start()
 
     block = [
         "    # ANAS_THEME_CATALOG_BEGIN",
-        "    const/4 v0, 0x6",
+        "    const/16 v0, 0x14",
         "    new-array v0, v0, [Ljava/lang/String;",
     ]
-    for index, label in enumerate(THEME_LABELS):
+    for index, label in enumerate(PICKER_LABELS):
         block.extend([
-            f"    const/4 v1, 0x{index:x}",
+            f"    const/16 v1, 0x{index:x}",
             f'    const-string v2, "{smali_escape(label)}"',
             "    aput-object v2, v0, v1",
         ])
-    block.extend([
-        "    # ANAS_THEME_CATALOG_END",
-        SKIN_SELECTOR_FIELD,
-    ])
+    block.extend(["    # ANAS_THEME_CATALOG_END", SKIN_SELECTOR_FIELD])
     end = field_at + len(SKIN_SELECTOR_FIELD)
-    source = source[:start] + "\n".join(block) + source[end:]
+    source = source[:start] + "\\n".join(block) + source[end:]
     skin_selector.write_text(source, encoding="utf-8")
-
 
 def png_chunk(kind: bytes, data: bytes) -> bytes:
     body = kind + data
@@ -161,9 +179,9 @@ def render_keycap(width: int, height: int, pressed: bool) -> bytes:
                         samples.append((0, 0, 0, 0))
                     else:
                         t = max(0.0, min(1.0, py))
-                        base = (31 - int(15*t), 45 - int(27*t), 69 - int(43*t))
+                        base = (13 - int(3*t), 15 - int(4*t), 20 - int(5*t))
                         if sd > -0.018:
-                            color = (213, 181, 109)
+                            color = (245, 183, 66)
                         elif pressed:
                             color = (min(255, base[0]+13), min(255, base[1]+13), min(255, base[2]+13))
                         else:
@@ -247,14 +265,19 @@ def main() -> int:
         if calibration_text.count(theme_id) < 1:
             raise RuntimeError(f"New Anas theme is not referenced by Calibration: {theme_id}")
     selector_text = selector.read_text(encoding="utf-8")
-    if "ANAS_THEME_CATALOG_BEGIN" not in selector_text or "const/4 v0, 0x6" not in selector_text:
+    if "ANAS_THEME_CATALOG_BEGIN" not in selector_text or "const/16 v0, 0x14" not in selector_text:
         raise RuntimeError("The six-item Anas theme catalog was not installed")
 
     report = [
         "LEGACY_SKIN_INDICES_0_TO_8=REMAPPED_TO_PRINCE_ANAS_DESIGNS",
         "EXISTING_SAVED_THEME_PREFERENCES=COMPATIBLE",
-        "THEME_PICKER=6_PRINCE_ANAS_DESIGNS_ONLY",
+        "THEME_PICKER=20_COMPATIBLE_LAYOUT_OPTIONS",
         f"LEGACY_PRINCE_FAHD_KEYCAP_ASSETS_RESTYLED={keycaps}",
+        "CARBON_BLACK_THEME=INDEX_15",
+        "PORCELAIN_WHITE_THEME=INDEX_16",
+        "AURORA_COLOR_THEME=INDEX_17",
+        "MONO_CONTRAST_THEME=INDEX_18",
+        "ROSE_THEME=INDEX_19",
         f"LEGACY_PRINCE_FAHD_LOGO_IMAGES_REPLACED={legacy_logos}",
         "KEY_CODES=UNCHANGED",
         "IME_SERVICE=UNCHANGED",
