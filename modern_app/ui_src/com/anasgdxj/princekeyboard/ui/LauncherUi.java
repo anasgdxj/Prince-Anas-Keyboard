@@ -204,6 +204,7 @@ public final class LauncherUi {
         bind(activity, findById(rowThree, ID_LANGUAGES), "Abo_Smhan_Language");
         bind(activity, findById(rowThree, ID_ABOUT), "Abo_Smhan_About");
 
+        KeyboardDesignSystem.animateOnEnter(root);
         return root;
     }
 
@@ -222,6 +223,7 @@ public final class LauncherUi {
         target.setOnClickListener(view -> {
             try {
                 method.invoke(activity, view);
+                KeyboardDesignSystem.animateNavigation(activity);
             } catch (IllegalAccessException | InvocationTargetException e) {
                 Throwable cause = e instanceof InvocationTargetException && e.getCause() != null
                         ? e.getCause() : e;
@@ -250,11 +252,10 @@ public final class LauncherUi {
         card.setClickable(true);
         card.setFocusable(true);
 
-        ImageView icon = new ImageView(a);
+        PrinceIconView icon = new PrinceIconView(a, PrinceIconView.iconForDescription(label));
         icon.setId(imageId);
-        icon.setImageResource(drawable);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        icon.setColorFilter(GOLD);
+        icon.setPadding(dp(a, 5), dp(a, 5), dp(a, 5), dp(a, 5));
         icon.setContentDescription(label);
         card.addView(icon, new LinearLayout.LayoutParams(dp(a, 38), dp(a, 38)));
 

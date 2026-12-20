@@ -141,6 +141,7 @@ public final class AboutUi {
         LinearLayout.LayoutParams creditParams = new LinearLayout.LayoutParams(-1, -2);
         creditParams.topMargin = dp(activity, 18);
         content.addView(credit, creditParams);
+        KeyboardDesignSystem.animateOnEnter(root);
         return root;
     }
 
@@ -193,13 +194,11 @@ public final class AboutUi {
     }
 
     private static ImageView image(Activity a, int id, int drawable, String description) {
-        ImageView v = new ImageView(a);
+        PrinceIconView v = new PrinceIconView(a, PrinceIconView.iconForDescription(description));
         v.setId(id);
-        v.setImageResource(drawable);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         v.setPadding(dp(a, 8), dp(a, 8), dp(a, 8), dp(a, 8));
         v.setBackground(round(RAISED, dp(a, 12)));
-        v.setColorFilter(GOLD);
         v.setContentDescription(description);
         return v;
     }

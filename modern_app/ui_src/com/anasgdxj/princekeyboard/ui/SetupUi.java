@@ -33,10 +33,11 @@ public final class SetupUi {
   CheckBox remember=new CheckBox(a); remember.setId(0x7f0800c7); remember.setText("عدم إظهار صفحة الإعداد مرة أخرى"); remember.setTextColor(FG); remember.setTextSize(13); remember.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD)); remember.setPadding(dp(a,8),dp(a,12),dp(a,8),dp(a,8)); card.addView(remember,match());
   LinearLayout divider=linear(a,0x7f080066,0); divider.setBackgroundColor(GOLD); root.addView(divider,new LinearLayout.LayoutParams(-1,dp(a,1)));
   LinearLayout footer=linear(a,0x7f080065,0); footer.setGravity(Gravity.CENTER); footer.addView(text(a,0x7f08004a,"Prince Anas Keyboard",12,MUTED,true),match()); root.addView(footer,new LinearLayout.LayoutParams(-1,dp(a,42)));
+  KeyboardDesignSystem.animateOnEnter(root);
   return root;
  }
  private static LinearLayout linear(Activity a,int id,int orientation){LinearLayout v=new LinearLayout(a);v.setId(id);v.setOrientation(orientation);v.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return v;}
- private static ImageView image(Activity a,int id,int drawable,String desc){ImageView v=new ImageView(a);v.setId(id);v.setImageResource(drawable);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setContentDescription(desc);return v;}
+ private static ImageView image(Activity a,int id,int drawable,String desc){PrinceIconView v=new PrinceIconView(a,PrinceIconView.iconForDescription(desc));v.setId(id);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setContentDescription(desc);return v;}
  private static TextView text(Activity a,int id,String s,float size,int color,boolean bold){TextView v=new TextView(a);if(id!=View.NO_ID)v.setId(id);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setTypeface(Typeface.create("sans-serif",bold?1:0));v.setTextDirection(View.TEXT_DIRECTION_RTL);return v;}
  private static Button button(Activity a,int id,String s){Button v=new Button(a);v.setId(id);v.setText(s);v.setAllCaps(false);v.setTextSize(15);v.setTextColor(FG);v.setTypeface(Typeface.DEFAULT_BOLD);v.setMinHeight(dp(a,50));v.setBackground(round(RAISED,dp(a,14)));return v;}
  private static LinearLayout.LayoutParams buttonParams(Activity a,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(a,52));p.topMargin=dp(a,top);return p;}

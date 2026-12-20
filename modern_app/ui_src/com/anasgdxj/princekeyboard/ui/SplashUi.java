@@ -77,6 +77,7 @@ public final class SplashUi {
         subtitleParams.topMargin = dp(activity, 8);
         root.addView(subtitle, subtitleParams);
 
+        KeyboardDesignSystem.animateOnEnter(root);
         return root;
     }
 
