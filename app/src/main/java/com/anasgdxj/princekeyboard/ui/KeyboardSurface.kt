@@ -2,6 +2,7 @@ package com.anasgdxj.princekeyboard.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -141,6 +149,16 @@ fun KeyboardSurface(
         return x to y
     }
 
+    fun keyDimensions(rowSize: Int): Pair<Int, Int> {
+        val hPad = (4.dp.value * density.density).roundToInt()
+        val hGap = (3.dp.value * density.density).roundToInt()
+        val usableWidth = (keyboardSize.width - 2 * hPad - (rowSize - 1) * hGap)
+            .coerceAtLeast(rowSize)
+        val width = (usableWidth / rowSize).coerceAtLeast(1)
+        val height = (safeKeyHeight * density.density).roundToInt().coerceAtLeast(1)
+        return width to height
+    }
+
     val rows = when {
         symbols -> SymbolRows
         arabic -> ArabicRows
@@ -194,8 +212,11 @@ fun KeyboardSurface(
                 else listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 digits.forEachIndexed { index, digit ->
-                    KeyboardKey(digit, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) {
-                        val (x, y) = keyCenter(0, index, digits.size, numberOffset = false)
+                    KeyboardKey(digit, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) { touch ->
+                        val (centerX, centerY) = keyCenter(0, index, digits.size, numberOffset = false)
+                        val (width, height) = keyDimensions(digits.size)
+                        val x = centerX + touch.x.roundToInt() - width / 2
+                        val y = centerY + touch.y.roundToInt() - height / 2
                         onCharacterCommit(digit, x, y)
                     }
                 }
@@ -206,8 +227,11 @@ fun KeyboardSurface(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 row.forEachIndexed { keyIndex, key ->
                     val output = if (!arabic && !symbols && shifted) key.uppercase() else key
-                    KeyboardKey(output, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) {
-                        val (x, y) = keyCenter(rowIndex, keyIndex, row.size)
+                    KeyboardKey(output, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) { touch ->
+                        val (centerX, centerY) = keyCenter(rowIndex, keyIndex, row.size)
+                        val (width, height) = keyDimensions(row.size)
+                        val x = centerX + touch.x.roundToInt() - width / 2
+                        val y = centerY + touch.y.roundToInt() - height / 2
                         onCharacterCommit(output, x, y)
                     }
                 }
@@ -234,8 +258,8 @@ fun KeyboardSurface(
             KeyboardKey("مسافة", Modifier.weight(4f), colors, safeKeyHeight, hapticsEnabled) {
                 onCommit(" ")
             }
-            KeyboardKey("⌫", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = onDelete)
-            KeyboardKey("↵", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = onEnter)
+            KeyboardKey("⌫", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = { onDelete() })
+            KeyboardKey("↵", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = { onEnter() })
         }
     }
 }
@@ -248,22 +272,46 @@ private fun KeyboardKey(
     keyHeightDp: Float,
     hapticsEnabled: Boolean,
     accent: Boolean = false,
-    onClick: () -> Unit
+    onClick: (Offset) -> Unit
 ) {
     val view = LocalView.current
-    Button(
-        onClick = {
-            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onClick()
-        },
-        modifier = modifier.height(keyHeightDp.dp),
-        shape = RoundedCornerShape(9.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (accent) colors.candidate else colors.key,
-            contentColor = if (accent) colors.accent else colors.text
-        )
+    var keySize by remember { mutableStateOf(IntSize.Zero) }
+    val shape = RoundedCornerShape(9.dp)
+    val containerColor = if (accent) colors.candidate else colors.key
+    val contentColor = if (accent) colors.accent else colors.text
+
+    Box(
+        modifier = modifier
+            .height(keyHeightDp.dp)
+            .onSizeChanged { keySize = it }
+            .clip(shape)
+            .background(containerColor)
+            .pointerInput(hapticsEnabled, keyHeightDp) {
+                detectTapGestures { touch ->
+                    if (hapticsEnabled) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    }
+                    onClick(touch)
+                }
+            }
+            .semantics {
+                role = Role.Button
+                onClick(label = label) {
+                    if (hapticsEnabled) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    }
+                    onClick(Offset(keySize.width / 2f, keySize.height / 2f))
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            label,
+            color = contentColor,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
