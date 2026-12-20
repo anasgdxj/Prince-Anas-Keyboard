@@ -178,11 +178,10 @@ home_ui_ok = bool(home_tree) and all(label in home_tree for label in expected_ho
 if not home_ui_ok:
     update_center_ok = False
 else:
-    if not tap_node(home_tree, "التحديثات والاختصارات"):
-        adb("shell", "input", "swipe", "160", "560", "160", "220", "350", check=False)
-        time.sleep(1)
-        home_tree = capture_hierarchy("/sdcard/home-window-scrolled.xml",
-                                      "home-window-scrolled-hierarchy.xml")
+    adb("shell", "input", "swipe", "160", "560", "160", "220", "350", check=False)
+    time.sleep(1)
+    home_tree = capture_hierarchy("/sdcard/home-window-scrolled.xml",
+                                  "home-window-scrolled-hierarchy.xml")
     if tap_node(home_tree, "التحديثات والاختصارات"):
         time.sleep(2)
         update_tree = capture_hierarchy("/sdcard/update-center-window.xml",
