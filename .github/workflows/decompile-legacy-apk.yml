@@ -176,6 +176,7 @@ jobs:
           python3 modern_app/tools/patch_release_notes.py --project "$PROJECT_DIR" | tee work/output/release-notes-patch.log
           grep -q 'RELEASE_NOTES_TEXT=PRINCE_ANAS_REFRESHED' work/output/release-notes-patch.log
           grep -q 'LEGACY_VERSION_8_0=REMOVED' work/output/release-notes-patch.log
+          grep -q 'LEGACY_RESOURCE_LABELS=REMOVED' work/output/release-notes-patch.log
           python3 modern_app/tools/create_launcher_icon.py work/output/apktool-full --with-brand-logo | tee work/output/launcher-icon.log
           python3 modern_app/tools/redesign_legacy_ui.py work/output/apktool-full | tee work/output/ui-redesign.log
           python3 modern_app/tools/restyle_preferences.py work/output/apktool-full | tee work/output/settings-redesign.log
@@ -542,7 +543,6 @@ jobs:
           api-level: 30
           arch: x86_64
           target: google_apis
-          profile: Pixel_2
           cores: 2
           ram-size: 2048M
           heap-size: 512M
