@@ -66,6 +66,10 @@
     <string name="settings_backup_exported">تم تصدير النسخة الاحتياطية.</string>
     <string name="settings_backup_export_error">تعذر تصدير النسخة الاحتياطية.</string>
     <string name="settings_backup_import_error">تعذر استعادة النسخة الاحتياطية.</string>
+    <string name="settings_backup_confirm_title">تأكيد استبدال البيانات</string>
+    <string name="settings_backup_confirm_message">سيتم استبدال إعدادات الكيبورد والاختصارات الحالية بنسخة تحتوي على %1$d اختصاراً. لا يمكن التراجع عن ذلك من داخل التطبيق.</string>
+    <string name="settings_backup_confirm">استعادة واستبدال</string>
+    <string name="settings_backup_cancel">إلغاء</string>
     <string name="settings_footer_note">تُحفظ الإعدادات تلقائياً على الجهاز وتُطبّق فوراً على لوحة التجربة المباشرة.</string>
 
     <!-- Themes Screen -->

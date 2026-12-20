@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,7 +25,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +69,8 @@ fun SettingsScreen(
     val backupExportedToast = stringResource(R.string.settings_backup_exported)
     val backupExportError = stringResource(R.string.settings_backup_export_error)
     val backupImportError = stringResource(R.string.settings_backup_import_error)
+    var pendingBackupContent by remember { mutableStateOf<String?>(null) }
+    var pendingBackupShortcutCount by remember { mutableStateOf(0) }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -88,14 +97,28 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IllegalArgumentException(backupImportError)
+                val preview = withContext(Dispatchers.IO) {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > AppBackupCodec.MAX_BACKUP_BYTES) {
+                                throw IllegalArgumentException("حجم النسخة الاحتياطية يتجاوز 2 ميغابايت.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalArgumentException(backupImportError)
+                    val content = bytes.toString(Charsets.UTF_8)
+                    val validated = AppBackupCodec.decode(content, bytes.size.toLong())
+                    content to validated.shortcuts.size
                 }
-                if (bytes.size > AppBackupCodec.MAX_BACKUP_BYTES) {
-                    throw IllegalArgumentException("حجم النسخة الاحتياطية يتجاوز 2 ميغابايت.")
-                }
-                onImportBackup(bytes.toString(Charsets.UTF_8), bytes.size.toLong())
+                pendingBackupContent = preview.first
+                pendingBackupShortcutCount = preview.second
             } catch (error: Exception) {
                 onNotify(error.message ?: backupImportError, ToastTone.ERROR)
             }
@@ -255,6 +278,63 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = PrinceColors.Muted,
             modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+
+    if (pendingBackupContent != null) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingBackupContent = null
+                pendingBackupShortcutCount = 0
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_backup_confirm_title),
+                    color = PrinceColors.Ivory,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.settings_backup_confirm_message,
+                        pendingBackupShortcutCount,
+                    ),
+                    color = PrinceColors.Muted,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val content = pendingBackupContent ?: return@TextButton
+                        pendingBackupContent = null
+                        pendingBackupShortcutCount = 0
+                        try {
+                            onImportBackup(content, content.toByteArray(Charsets.UTF_8).size.toLong())
+                        } catch (error: Exception) {
+                            onNotify(error.message ?: backupImportError, ToastTone.ERROR)
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_backup_confirm),
+                        color = PrinceColors.Gold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingBackupContent = null
+                        pendingBackupShortcutCount = 0
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_backup_cancel),
+                        color = PrinceColors.Muted,
+                    )
+                }
+            },
+            containerColor = PrinceColors.Panel,
         )
     }
 }
