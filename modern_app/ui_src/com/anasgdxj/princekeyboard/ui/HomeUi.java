@@ -9,6 +9,10 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.provider.Settings;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -54,12 +58,12 @@ public final class HomeUi {
     private static final int ID_BUTTON1 = 0x7f080035;
     private static final int ID_BUTTON2 = 0x7f0800aa;
 
-    private static final int COLOR_MIDNIGHT = Color.rgb(11, 18, 32);
-    private static final int COLOR_SURFACE = Color.rgb(18, 29, 48);
-    private static final int COLOR_RAISED = Color.rgb(27, 41, 64);
-    private static final int COLOR_GOLD = Color.rgb(213, 181, 109);
-    private static final int COLOR_TEXT = Color.rgb(244, 240, 230);
-    private static final int COLOR_MUTED = Color.rgb(174, 184, 200);
+    private static final int COLOR_MIDNIGHT = Color.rgb(13, 15, 20);
+    private static final int COLOR_SURFACE = Color.rgb(22, 25, 34);
+    private static final int COLOR_RAISED = Color.rgb(29, 34, 45);
+    private static final int COLOR_GOLD = Color.rgb(245, 183, 66);
+    private static final int COLOR_TEXT = Color.WHITE;
+    private static final int COLOR_MUTED = Color.rgb(148, 155, 164);
 
     private HomeUi() {}
 
@@ -87,13 +91,35 @@ public final class HomeUi {
         header.setPadding(dp(activity, 18), dp(activity, 6), dp(activity, 14), dp(activity, 6));
         header.setBackgroundColor(COLOR_SURFACE);
 
-        TextView brand = text(activity, ID_TEXT1, "كيبورد البرنس أنس", 20, COLOR_TEXT, true);
+        ImageView brandMark = new ImageView(activity);
+        brandMark.setImageBitmap(BrandMark.create());
+        brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandMark.setContentDescription("شعار A");
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 34));
+        markParams.leftMargin = dp(activity, 8);
+        header.addView(brandMark, markParams);
+
+        TextView brand = text(activity, ID_TEXT1, "كيبورد البرنس أنس", 18, COLOR_TEXT, true);
         brand.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         ImageView menu = image(activity, ID_IMAGE3, 0x7f0204a6, "قائمة التطبيق");
         LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 44));
         menuParams.leftMargin = dp(activity, 4);
+        PrinceIconView settingsAction = new PrinceIconView(activity,
+                PrinceIconView.iconForDescription("الإعدادات"));
+        settingsAction.setContentDescription("الإعدادات");
+        settingsAction.setBackground(round(COLOR_RAISED, dp(activity, 12)));
+        settingsAction.setPadding(dp(activity, 10), dp(activity, 10), dp(activity, 10), dp(activity, 10));
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40));
+        settingsParams.leftMargin = dp(activity, 6);
+        header.addView(settingsAction, settingsParams);
+        settingsAction.setOnClickListener(v -> {
+            KeyboardDesignSystem.animatePress(v);
+            View destination = activity.findViewById(ID_LINEAR19);
+            if (destination != null) destination.performClick();
+        });
+
         header.addView(menu, menuParams);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 62)));
@@ -105,7 +131,7 @@ public final class HomeUi {
 
         // Gold signature bar. The old Activity intentionally styles this ID.
         LinearLayout accent = linear(activity, ID_LINEAR8, LinearLayout.HORIZONTAL);
-        accent.setBackground(round(COLOR_GOLD, dp(activity, 36)));
+        accent.setBackground(round(Color.rgb(42, 48, 59), dp(activity, 36)));
         body.addView(accent, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 5)));
 
@@ -140,7 +166,7 @@ public final class HomeUi {
         hero.addView(statusRow, statusParams);
 
         TextView status = text(activity, ID_TEXT3,
-                "مرحباً بك في كيبورد البرنس أنس", 13, COLOR_MUTED, false);
+                activationSummary(activity), 12, isInputMethodDefault(activity) ? KeyboardDesignSystem.SUCCESS : COLOR_MUTED, true);
         status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
         status.setMarqueeRepeatLimit(-1);
@@ -163,7 +189,34 @@ public final class HomeUi {
         scroll.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        Button tryKeyboard = button(activity, ID_BUTTON1, "إضغط هنا لتجربة الكيبورد");
+        TextView testLabel = text(activity, View.NO_ID, "تجربة كتابة مباشرة", 13, COLOR_MUTED, true);
+        testLabel.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams testLabelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        testLabelParams.bottomMargin = dp(activity, 6);
+        content.addView(testLabel, testLabelParams);
+
+        EditText quickTest = new EditText(activity);
+        quickTest.setHint("اكتب هنا لتجربة لوحة المفاتيح...");
+        quickTest.setTextColor(COLOR_TEXT);
+        quickTest.setHintTextColor(COLOR_MUTED);
+        quickTest.setTextSize(15);
+        quickTest.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        quickTest.setTextDirection(View.TEXT_DIRECTION_RTL);
+        quickTest.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        quickTest.setSingleLine(false);
+        quickTest.setMinLines(1);
+        quickTest.setMaxLines(3);
+        quickTest.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        quickTest.setPadding(dp(activity, 14), dp(activity, 10), dp(activity, 14), dp(activity, 10));
+        quickTest.setBackground(round(COLOR_SURFACE, dp(activity, 14)));
+        LinearLayout.LayoutParams quickTestParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54));
+        quickTestParams.bottomMargin = dp(activity, 9);
+        content.addView(quickTest, quickTestParams);
+
+        Button tryKeyboard = button(activity, ID_BUTTON1, "تجربة الكيبورد الآن");
         content.addView(tryKeyboard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54)));
 
@@ -194,7 +247,7 @@ public final class HomeUi {
         addTile(secondRow, languages, activity);
 
         Button follow = button(activity, ID_BUTTON2,
-                "تابع البرنس أنس من هنا لمتابعة التفعيل");
+                "قنوات التحديثات والدعم");
         LinearLayout.LayoutParams followParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54));
         followParams.topMargin = dp(activity, 14);
@@ -211,15 +264,15 @@ public final class HomeUi {
         SharedPreferences.Editor editor = prefs.edit();
         boolean changed = false;
         if (prefs.getString("colour", "").isEmpty()) {
-            editor.putString("colour", "#D5B56D");
+            editor.putString("colour", "#F5B742");
             changed = true;
         }
         if (prefs.getString("colourBackgrund", "").isEmpty()) {
-            editor.putString("colourBackgrund", "#121D30");
+            editor.putString("colourBackgrund", "#161922");
             changed = true;
         }
         if (prefs.getString("colourText", "").isEmpty()) {
-            editor.putString("colourText", "#F4F0E6");
+            editor.putString("colourText", "#FFFFFF");
             changed = true;
         }
         if (changed) {
@@ -306,8 +359,35 @@ public final class HomeUi {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);
-        drawable.setStroke(dpStatic(1), COLOR_GOLD);
+        drawable.setStroke(dpStatic(1), Color.rgb(42, 48, 59));
         return drawable;
+    }
+
+    private static boolean isInputMethodEnabled(Activity activity) {
+        Object service = activity.getSystemService(Activity.INPUT_METHOD_SERVICE);
+        if (!(service instanceof InputMethodManager)) return false;
+        java.util.List<InputMethodInfo> methods =
+                ((InputMethodManager) service).getEnabledInputMethodList();
+        if (methods == null) return false;
+        for (InputMethodInfo info : methods) {
+            if (activity.getPackageName().equals(info.getPackageName())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isInputMethodDefault(Activity activity) {
+        String current = Settings.Secure.getString(
+                activity.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        if (current == null) return false;
+        android.content.ComponentName component =
+                android.content.ComponentName.unflattenFromString(current);
+        return component != null && activity.getPackageName().equals(component.getPackageName());
+    }
+
+    private static String activationSummary(Activity activity) {
+        if (!isInputMethodEnabled(activity)) return "لوحة المفاتيح غير مفعّلة بعد";
+        if (isInputMethodDefault(activity)) return "لوحة المفاتيح مفعّلة والاختيار الافتراضي جاهز";
+        return "مفعّلة — اخترها كلوحة مفاتيح افتراضية";
     }
 
     private static int dp(Activity a, int value) {
