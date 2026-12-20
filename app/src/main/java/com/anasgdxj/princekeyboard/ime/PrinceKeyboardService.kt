@@ -16,6 +16,7 @@ import com.anasgdxj.princekeyboard.ui.KeyboardSurface
 
 class PrinceKeyboardService : InputMethodService() {
     private var dictionaryEngines: List<LegacyLatinImeEngine> = emptyList()
+    private var activeProximityLayout: LatinImeProximityLayout? = null
 
     override fun onCreateInputView(): View {
         val keyboardPreferences = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
@@ -37,7 +38,7 @@ class PrinceKeyboardService : InputMethodService() {
 
                 fun updateTypedSuggestions(): List<String> {
                     if (typedCodes.isEmpty()) return emptyList()
-                    val codes = typedCodes.map(IntArray::copyOf)
+                    val codes = typedCodes.map { it.copyOf() }
                     val x = typedX.toIntArray()
                     val y = typedY.toIntArray()
                     return engines
@@ -71,24 +72,22 @@ class PrinceKeyboardService : InputMethodService() {
                         clearComposingState()
                         candidatesState = emptyList()
                     },
-                    onProximityLayout = { layout: LatinImeProximityLayout? ->
-                        if (layout == null) {
+                    onProximityLayout = { layout ->
+                        activeProximityLayout = layout
+                        if (layout != null) {
                             engines.forEach { engine ->
-                                runCatching { engine.close() }
+                                runCatching { engine.configureProximity(layout) }
                             }
-                            return@KeyboardSurface
-                        }
-                        engines.forEach { engine ->
-                            runCatching { engine.configureProximity(layout) }
                         }
                     },
                     onCharacterCommit = { text, x, y ->
                         val connection = currentInputConnection
                         val character = text.singleOrNull()
-                        if (character != null && character in 'a'..'z' || character != null && character in 'A'..'Z') {
-                            val layout = getActiveProximityLayout()
+                        val isLatinLetter = character?.let { it in 'a'..'z' || it in 'A'..'Z' } == true
+                        if (isLatinLetter) {
+                            val layout = activeProximityLayout
                             if (layout != null) {
-                                val primaryCode = character.lowercaseChar().code
+                                val primaryCode = character!!.lowercaseChar().code
                                 typedCodes.add(layout.proximityCodesAt(x, y, primaryCode))
                                 typedX.add(x)
                                 typedY.add(y)
@@ -160,14 +159,11 @@ class PrinceKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        activeProximityLayout = null
         dictionaryEngines.forEach { engine -> engine.close() }
         dictionaryEngines = emptyList()
         super.onDestroy()
     }
-
-    private fun getActiveProximityLayout(): LatinImeProximityLayout? = activeProximityLayout
-
-    private var activeProximityLayout: LatinImeProximityLayout? = null
 
     private fun ensureDictionaryEngines(): List<LegacyLatinImeEngine> {
         if (dictionaryEngines.isNotEmpty()) return dictionaryEngines
