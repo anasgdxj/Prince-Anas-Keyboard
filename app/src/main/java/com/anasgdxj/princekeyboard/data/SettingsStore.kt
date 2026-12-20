@@ -75,6 +75,16 @@ class SettingsStore(context: Context) {
         }
     }
 
+    fun saveLegacyThemeSelection(themeId: KeyboardThemeId) {
+        val legacyIndex = KeyboardConstants.getThemeOption(themeId).legacyIndex
+        val editor = legacyDefaultPreferences.edit()
+            .putString(LEGACY_EXTERNAL_SKIN_KEY, "")
+        if (legacyIndex.isNotEmpty()) {
+            editor.putString(LEGACY_THEME_KEY, legacyIndex)
+        }
+        editor.apply()
+    }
+
     fun saveKeyboardSettings(next: KeyboardSettings) {
         try {
             val json = JSONObject().apply {
@@ -186,6 +196,7 @@ class SettingsStore(context: Context) {
         private const val LEGACY_CHECKBOX_KEY = "Checkbox1"
         private const val LEGACY_DEFAULT_PREFS_SUFFIX = "_preferences"
         private const val LEGACY_THEME_KEY = "pref_keyboard_layout_20100902"
+        private const val LEGACY_EXTERNAL_SKIN_KEY = "external_skin"
         private const val DEFAULT_KEY_HEIGHT = 47
     }
 }

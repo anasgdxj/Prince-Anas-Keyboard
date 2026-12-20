@@ -567,6 +567,38 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `selecting a built in theme updates legacy index and clears external skin`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val legacyDefault = context.getSharedPreferences(
+            context.packageName + "_preferences",
+            Context.MODE_PRIVATE,
+        )
+        val store = SettingsStore(context)
+        val mappings = listOf(
+            KeyboardThemeId.CARBON to "15",
+            KeyboardThemeId.CERAMIC to "16",
+            KeyboardThemeId.TWILIGHT to "17",
+            KeyboardThemeId.MONOCHROME to "18",
+            KeyboardThemeId.PINK to "19",
+        )
+
+        try {
+            mappings.forEach { (themeId, expectedIndex) ->
+                legacyDefault.edit()
+                    .putString("external_skin", "previous-external-skin")
+                    .commit()
+
+                store.saveLegacyThemeSelection(themeId)
+
+                assertEquals(expectedIndex, legacyDefault.getString("pref_keyboard_layout_20100902", null))
+                assertEquals("", legacyDefault.getString("external_skin", null))
+            }
+        } finally {
+            legacyDefault.edit().remove("pref_keyboard_layout_20100902").remove("external_skin").commit()
+        }
+    }
+
+    @Test
     fun `key feedback closes idempotently and ignores events after close`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val feedback = KeyFeedback(context)

@@ -105,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTheme(themeId: KeyboardThemeId) {
+        settingsStore.saveLegacyThemeSelection(themeId)
         updateSettings { it.copy(keyboardTheme = themeId) }
         notify("تم تطبيق المظهر.")
     }
