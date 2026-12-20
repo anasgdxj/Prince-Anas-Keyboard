@@ -72,11 +72,11 @@
     <string name="languages_title">اللغات والزخرفة</string>
     <string name="languages_description">اختر لغة البداية. يمكن التبديل بين العربية والإنجليزية من زر الكرة الأرضية داخل لوحة المفاتيح.</string>
     <string name="languages_arabic_label">العربية</string>
-    <string name="languages_arabic_detail">تخطيط عربي قياسي مع صف الأرقام الاختياري</string>
+    <string name="languages_arabic_detail">تخطيط عربي مع اقتراحات محلية للكلمات العربية الفصحى</string>
     <string name="languages_english_label">English</string>
     <string name="languages_english_detail">QWERTY مع اقتراحات القاموس الثنائي وتصحيح القرب</string>
     <string name="languages_start_badge">لغة البداية</string>
-    <string name="languages_note">المحرك الأصلي المتاح حالياً يتضمن تخطيط العربية والإنجليزية فقط. لا تتوفر بعد حزم لغات إضافية أو خطوط زخرفية مستقلة.</string>
+    <string name="languages_note">العربية تستخدم قائمة كلمات فصحى مرتبة حسب التكرار، والإنجليزية تستخدم القاموس الثنائي الأصلي. لا تتوفر بعد لهجات عربية أو تحليل صرفي أو لغات إضافية.</string>
     <string name="languages_set_arabic">تم تعيين العربية لغة بداية.</string>
     <string name="languages_set_english">تم تعيين English لغة بداية.</string>
 
@@ -127,7 +127,7 @@
 
     <!-- About Screen -->
     <string name="about_title">حول التطبيق</string>
-    <string name="about_description">لوحة مفاتيح عربية وإنجليزية بمحرك اقتراحات محلي.</string>
+    <string name="about_description">لوحة مفاتيح عربية وإنجليزية باقتراحات محلية دون اتصال.</string>
     <string name="about_instagram">Instagram</string>
     <string name="about_youtube">YouTube</string>
 
@@ -142,7 +142,8 @@
     <string name="workbench_placeholder_ar">اكتب هنا أو استخدم أزرار الكيبورد بالأسفل (جرّب كتابة اختصار ثم مسافة)...</string>
     <string name="workbench_placeholder_en">Type here or tap keys below to test live binary dictionary suggestions...</string>
     <string name="workbench_expanded_prefix">تم التوسيع تلقائياً:</string>
-    <string name="workbench_strip_ar">لوحة البرنس أنس</string>
+    <string name="workbench_strip_ar">اكتب لتظهر الاقتراحات العربية</string>
+    <string name="workbench_strip_ar_ready">اقتراحات عربية محلية جاهزة</string>
     <string name="workbench_strip_symbols">الأرقام والرموز</string>
     <string name="workbench_strip_ready">اكتب لتظهر الاقتراحات من القاموس</string>
     <string name="workbench_strip_loading">جارٍ تحميل القاموس...</string>
@@ -152,6 +153,6 @@
     <string name="workbench_key_space">مسافة</string>
     <string name="workbench_key_delete_cd">حذف</string>
     <string name="workbench_key_enter_cd">سطر جديد</string>
-    <string name="workbench_dict_note">القاموس الثنائي الإنجليزي (raw_en_binary.dict + raw-en_en_binary.dict) مدمج محلياً داخل التطبيق، مع دعم توسيع اختصارات النصوص عند الضغط على مسافة.</string>
+    <string name="workbench_dict_note">الإنجليزية تستخدم محرك LatinIME الثنائي الأصلي. العربية تستخدم قائمة محلية من نحو 10 آلاف كلمة فصحى مرتبة بالتكرار؛ وهي للإكمال بالبادئة وليست محللاً صرفياً أو نموذجاً للهجات.</string>
     <string name="toast_dismiss_cd">إغلاق التنبيه</string>
 </resources>

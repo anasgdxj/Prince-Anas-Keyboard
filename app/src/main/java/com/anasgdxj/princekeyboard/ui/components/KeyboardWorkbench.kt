@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.anasgdxj.princekeyboard.R
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
@@ -69,6 +70,8 @@ fun KeyboardWorkbench(
     onFindExpansion: (String) -> String?,
     onNotify: (String) -> Unit,
     dictReady: Boolean,
+    arabicDictReady: Boolean,
+    arabicDictionary: ArabicFrequencyDictionary,
     dictionaryEngine: BinaryDictionaryEngine,
     keyFeedback: KeyFeedback,
     focusSignal: Long,
@@ -94,11 +97,15 @@ fun KeyboardWorkbench(
         candidates = emptyList()
     }
 
-    LaunchedEffect(settings.suggestionsEnabled, dictReady) {
-        if (!settings.suggestionsEnabled || !dictReady) {
+    LaunchedEffect(settings.suggestionsEnabled, dictReady, arabicDictReady, arabic) {
+        if (!settings.suggestionsEnabled || typedWord.isEmpty() || symbols) {
             candidates = emptyList()
-        } else if (typedWord.isNotEmpty() && !arabic && !symbols) {
+        } else if (arabic && arabicDictReady) {
+            candidates = arabicDictionary.getSuggestions(typedWord)
+        } else if (!arabic && dictReady) {
             candidates = dictionaryEngine.getSuggestions(typedWord, typedCodes)
+        } else {
+            candidates = emptyList()
         }
     }
 
@@ -174,10 +181,12 @@ fun KeyboardWorkbench(
     }
 
     fun refreshSuggestions(word: String, codes: List<List<Int>>) {
-        candidates = if (!settings.suggestionsEnabled || word.isEmpty() || !dictReady) {
-            emptyList()
-        } else {
-            dictionaryEngine.getSuggestions(word, codes)
+        candidates = when {
+            !settings.suggestionsEnabled || word.isEmpty() -> emptyList()
+            arabic && arabicDictReady -> arabicDictionary.getSuggestions(word)
+            arabic -> emptyList()
+            dictReady -> dictionaryEngine.getSuggestions(word, codes)
+            else -> emptyList()
         }
     }
 
@@ -186,8 +195,15 @@ fun KeyboardWorkbench(
         lastExpansion = null
         onTextChange(text + output)
 
+        val isArabicLetter = arabic && !symbols && output.isNotEmpty() &&
+            output.all(ArabicFrequencyDictionary::isArabicLetter)
         val isLatinLetter = output.length == 1 && output[0].isLetter() && output[0].code in 65..122
-        if (isLatinLetter && settings.suggestionsEnabled && !arabic && !symbols) {
+        if (isArabicLetter && settings.suggestionsEnabled) {
+            val nextWord = typedWord + output
+            typedWord = nextWord
+            typedCodes = emptyList()
+            refreshSuggestions(nextWord, emptyList())
+        } else if (isLatinLetter && settings.suggestionsEnabled && !arabic && !symbols) {
             val lowerCode = output[0].lowercaseChar().code
             val alternatives = if (proximityLayout != null && boardSize.width > 0) {
                 val hPad = 4
@@ -236,7 +252,7 @@ fun KeyboardWorkbench(
 
         val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
         clearComposing()
-        candidates = if (settings.suggestionsEnabled && previousWord.isNotEmpty() && dictReady) {
+        candidates = if (!arabic && settings.suggestionsEnabled && previousWord.isNotEmpty() && dictReady) {
             dictionaryEngine.getBigrams(previousWord)
         } else {
             emptyList()
@@ -252,7 +268,7 @@ fun KeyboardWorkbench(
         }
         onTextChange(updated)
         clearComposing()
-        candidates = if (settings.suggestionsEnabled && dictReady) {
+        candidates = if (!arabic && settings.suggestionsEnabled && dictReady) {
             dictionaryEngine.getBigrams(candidate)
         } else {
             emptyList()
@@ -269,8 +285,9 @@ fun KeyboardWorkbench(
         onTextChange(text.dropLast(charCount))
 
         if (typedWord.isNotEmpty()) {
-            val nextWord = typedWord.dropLast(1)
-            val nextCodes = typedCodes.dropLast(1)
+            val lastTypedCodePoint = Character.codePointBefore(typedWord, typedWord.length)
+            val nextWord = typedWord.dropLast(Character.charCount(lastTypedCodePoint))
+            val nextCodes = if (arabic) emptyList() else typedCodes.dropLast(1)
             typedWord = nextWord
             typedCodes = nextCodes
             refreshSuggestions(nextWord, nextCodes)
@@ -410,10 +427,14 @@ fun KeyboardWorkbench(
                     value = text,
                     onValueChange = { value ->
                         onTextChange(value)
-                        val match = Regex("[A-Za-z]+$").find(value)?.value
-                        if (match != null && settings.suggestionsEnabled && !arabic && dictReady) {
+                        val match = if (arabic) {
+                            ArabicFrequencyDictionary.trailingArabicWord(value)
+                        } else {
+                            Regex("[A-Za-z]+$").find(value)?.value
+                        }
+                        if (match != null && settings.suggestionsEnabled) {
                             typedWord = match
-                            val fallbackCodes = match.lowercase().map { listOf(it.code) }
+                            val fallbackCodes = if (arabic) emptyList() else match.lowercase().map { listOf(it.code) }
                             typedCodes = fallbackCodes
                             refreshSuggestions(match, fallbackCodes)
                         } else {
@@ -475,7 +496,7 @@ fun KeyboardWorkbench(
                 shifted = shifted,
                 symbols = symbols,
                 candidates = candidates,
-                dictReady = dictReady,
+                dictReady = if (arabic) arabicDictReady else dictReady,
                 onBoardSizeChanged = { boardSize = it },
                 onCharacterKey = { output, rowIndex, keyIndex, rowCount ->
                     handleCharacterKey(output, rowIndex, keyIndex, rowCount)

@@ -119,7 +119,7 @@ fun KeyboardSurface(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!arabic && !symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
+                if (!symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
                     candidates.take(5).forEachIndexed { idx, candidate ->
                         Box(
                             modifier = Modifier
@@ -155,9 +155,10 @@ fun KeyboardSurface(
                         Text(
                             text = stringResource(
                                 when {
-                                    arabic -> R.string.workbench_strip_ar
                                     symbols -> R.string.workbench_strip_symbols
                                     !settings.suggestionsEnabled -> R.string.workbench_strip_off
+                                    arabic && dictReady -> R.string.workbench_strip_ar_ready
+                                    arabic -> R.string.workbench_strip_loading
                                     dictReady -> R.string.workbench_strip_ready
                                     else -> R.string.workbench_strip_loading
                                 },

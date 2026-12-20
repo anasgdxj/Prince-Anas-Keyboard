@@ -14,6 +14,7 @@ import com.anasgdxj.princekeyboard.data.PublishedRelease
 import com.anasgdxj.princekeyboard.data.SettingsStore
 import com.anasgdxj.princekeyboard.data.ToastMessage
 import com.anasgdxj.princekeyboard.data.ToastTone
+import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.services.UpdateCenter
@@ -35,6 +36,7 @@ data class MainUiState(
     val skipSetupNextTime: Boolean = true,
     val sampleText: String = "",
     val dictReady: Boolean = false,
+    val arabicDictReady: Boolean = false,
     val shortcuts: List<KeyboardShortcut> = emptyList(),
     val updateState: UpdateCenterUiState = UpdateCenterUiState(),
     val toast: ToastMessage? = null,
@@ -45,6 +47,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
     private val autotextRepository = AutotextRepository(application)
     val dictionaryEngine = BinaryDictionaryEngine()
+    val arabicDictionary = ArabicFrequencyDictionary()
     val keyFeedback = KeyFeedback(application)
 
     private var toastSeq = 0L
@@ -66,6 +69,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val loaded = dictionaryEngine.ensureLoaded(application.applicationContext)
             _uiState.update { it.copy(dictReady = loaded) }
+        }
+        viewModelScope.launch {
+            val loaded = arabicDictionary.ensureLoaded(application.applicationContext)
+            _uiState.update { it.copy(arabicDictReady = loaded) }
         }
     }
 
@@ -148,6 +155,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportShortcutsJson(): String = autotextRepository.exportJson()
 
     fun exportShortcutsCsv(): String = autotextRepository.exportCsv()
+
+    override fun onCleared() {
+        dictionaryEngine.close()
+        arabicDictionary.close()
+        super.onCleared()
+    }
 
     fun checkForUpdates() {
         if (_uiState.value.updateState.checking) return
