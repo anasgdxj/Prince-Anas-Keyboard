@@ -2,6 +2,11 @@ name: Import verified legacy LatinIME dictionaries
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "feat/official-update-center"
+    paths:
+      - ".github/workflows/import-legacy-dictionaries.yml"
 
 permissions:
   contents: write
