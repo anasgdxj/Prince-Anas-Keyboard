@@ -8,16 +8,16 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
-TITLE_MARKER = r"\\u0645\\u0627\\u0644\\u062c\\u062f\\u064a\\u062f"
-BODY_MARKER = r"\\u0645\\u0631\\u062d\\u0628\\u0627"
+TITLE_MARKER = r"\u0645\u0627\u0644\u062c\u062f\u064a\u062f"
+BODY_MARKER = r"\u0645\u0631\u062d\u0628\u0627"
 
 TITLE_TEMPLATE = "ما الجديد في الإصدار {version}"
 BODY_TEMPLATE = (
-    "مرحباً بك في Prince Anas Keyboard.\\n\\n"
-    "هذا الإصدار يقدّم تجربة أوضح بهوية ANAS GDXJ:\\n"
-    "• واجهة رئيسية وإعدادات وثيمات بتصميم موحّد.\\n"
-    "• مركز تحديثات رسمي مرتبط بقناة تيليجرام.\\n"
-    "• تحسينات على لوحة المفاتيح والثبات.\\n\\n"
+    "مرحباً بك في Prince Anas Keyboard.\n\n"
+    "هذا الإصدار يقدّم تجربة أوضح بهوية ANAS GDXJ:\n"
+    "• واجهة رئيسية وإعدادات وثيمات بتصميم موحّد.\n"
+    "• مركز تحديثات رسمي مرتبط بقناة تيليجرام.\n"
+    "• تحسينات على لوحة المفاتيح والثبات.\n\n"
     "تابع قناة Prince Anas Keyboard الرسمية لمعرفة الإصدارات الجديدة."
 )
 
@@ -26,14 +26,14 @@ def smali_escape(value: str) -> str:
     output: list[str] = []
     for char in value:
         codepoint = ord(char)
-        if char == "\\\\":
-            output.append("\\\\\\\\")
+        if char == "\\":
+            output.append("\\\\")
         elif char == '"':
-            output.append('\\\\"')
-        elif char == "\\n":
-            output.append("\\\\n")
+            output.append('\\"')
+        elif char == "\n":
+            output.append("\\n")
         elif codepoint > 0x7E:
-            output.append(f"\\\\u{codepoint:04x}")
+            output.append(f"\\u{codepoint:04x}")
         else:
             output.append(char)
     return "".join(output)
@@ -49,7 +49,7 @@ def replace_const_string(lines: list[str], marker: str, value: str, label: str) 
         raise SystemExit(f"Expected exactly one {label} constant in HomeActivity.smali; found {len(matches)}")
 
     index = matches[0]
-    match = re.match(r'^(\\s*const-string\\s+v\\d+,\\s*)"(?:[^"\\\\]|\\\\.)*"(\\s*)$', lines[index])
+    match = re.match(r'^(\s*const-string\s+v\d+,\s*)"(?:[^"\\]|\\.)*"(\s*)$', lines[index])
     if not match:
         raise SystemExit(f"Could not safely parse the {label} Smali constant")
 
@@ -75,7 +75,7 @@ def main() -> None:
     replace_const_string(lines, TITLE_MARKER, TITLE_TEMPLATE.format(version=version), "release title")
     replace_const_string(lines, BODY_MARKER, BODY_TEMPLATE, "release notes body")
 
-    output = "\\n".join(lines) + "\\n"
+    output = "\n".join(lines) + "\n"
     if "8.0" in output:
         raise SystemExit("A stale 8.0 version string remains in HomeActivity.smali")
     if "Prince Anas Keyboard" not in output or "قناة تيليجرام" not in BODY_TEMPLATE:
