@@ -34,6 +34,10 @@ public final class PrinceIconView extends ImageView {
     public static Icon iconForDescription(String description) {
         String value = description == null ? "" : description;
         if (value.contains("قائمة")) return Icon.MENU;
+        if (value.contains("إغلاق")) return Icon.CLOSE;
+        if (value.contains("قنوات")) return Icon.SHARE;
+        if (value.contains("متابعة") || value.contains("التالي")) return Icon.CHECK;
+        if (value.contains("مسح")) return Icon.DELETE;
         if (value.contains("رجوع")) return Icon.BACK;
         if (value.contains("اختصار")) return Icon.SHORTCUTS;
         if (value.contains("ثيم") || value.contains("معرض") || value.contains("مظهر")) return Icon.PALETTE;

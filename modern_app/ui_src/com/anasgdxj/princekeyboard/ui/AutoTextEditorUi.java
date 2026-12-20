@@ -432,7 +432,7 @@ public final class AutoTextEditorUi {
     }
 
     private static int importShortcuts(Activity activity, List<Shortcut> shortcuts) throws Exception {
-        SQLiteDatabase db = activity.openOrCreateDatabase(DATABASE_NAME, Activity.MODE_PRIVATE, null);
+        SQLiteDatabase db = editorDatabase(activity);
         int changed = 0;
         db.beginTransaction();
         try {
@@ -452,10 +452,25 @@ public final class AutoTextEditorUi {
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
-            db.close();
         }
         markDatabaseChanged();
         return changed;
+    }
+
+    /**
+     * Reuse AutoTextEditor's SQLiteOpenHelper connection. The legacy cursor is open
+     * while this Activity is visible, so opening a second connection can contend
+     * with its read transaction during import.
+     */
+    private static SQLiteDatabase editorDatabase(Activity activity) throws Exception {
+        java.lang.reflect.Field field = activity.getClass().getDeclaredField("db");
+        field.setAccessible(true);
+        Object helper = field.get(activity);
+        if (helper == null) {
+            throw new IOException("قاعدة اختصارات لوحة المفاتيح غير مهيأة");
+        }
+        java.lang.reflect.Method method = helper.getClass().getMethod("getWritableDatabase");
+        return (SQLiteDatabase) method.invoke(helper);
     }
 
     private static void markDatabaseChanged() {
@@ -488,7 +503,7 @@ public final class AutoTextEditorUi {
     }
 
     private static JSONArray readShortcuts(Activity activity) throws Exception {
-        SQLiteDatabase db = activity.openOrCreateDatabase(DATABASE_NAME, Activity.MODE_PRIVATE, null);
+        SQLiteDatabase db = editorDatabase(activity);
         JSONArray result = new JSONArray();
         try (Cursor cursor = db.rawQuery("SELECT key, value FROM autotext ORDER BY key COLLATE NOCASE", null)) {
             while (cursor.moveToNext()) {
@@ -497,8 +512,6 @@ public final class AutoTextEditorUi {
                 item.put("value", cursor.getString(1));
                 result.put(item);
             }
-        } finally {
-            db.close();
         }
         return result;
     }

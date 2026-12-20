@@ -58,6 +58,8 @@ public final class KeyboardDesignSystem {
         view.setTranslationY(dp(view.getContext(), 9));
         view.post(() -> {
             if (view.getParent() == null) {
+                view.setAlpha(1f);
+                view.setTranslationY(0f);
                 return;
             }
             view.animate()
