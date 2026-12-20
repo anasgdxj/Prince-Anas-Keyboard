@@ -1,35 +1,26 @@
-# Prince Anas Keyboard — كيبورد البرنس أنس
+# كيبورد البرنس أنس — Prince Anas Keyboard (Android)
 
-React + TypeScript + Vite web rewrite of the **Prince Anas Keyboard** application, preserving the core features, visual identity, binary dictionaries, text shortcut codec, and GitHub release update center.
+An Arabic and English keyboard studio rewritten natively in **Kotlin** and **Jetpack Compose** with Material Design 3.
 
-## Features Ported
+## Features
 
-- **First-Run Setup (`setup`)**: Guided setup flow with persistent skip preference (`click` / `Checkbox1`) and direct activation of the live keyboard workbench.
-- **Home Dashboard (`home`)**: Midnight navy & gold dashboard matching the original palette with quick access to all six management screens and the official Telegram channel.
-- **Live Interactive Keyboard Surface**: Arabic, English (QWERTY), and Symbols layouts with Shift, Globe language switcher, optional Arabic/Latin number row, adjustable key height (`40–60 px`), Web Audio key click synthesis, Vibration API haptics, and real-time text expansion on Space.
-- **Authentic Binary Dictionary Engine**: Reads the repository's original AOSP LatinIME Format v1 dictionaries (`public/dictionaries/raw_en_binary.dict` and `public/dictionaries/raw-en_en_binary.dict`) directly in the browser for prefix matching, proximity-key suggestions, and bigram next-word predictions.
-- **Writing Settings (`settings`)**: Auto-saved preferences for suggestions, number row, vibration, sound, and key height.
-- **Theme Gallery (`themes`)**: All six built-in themes (`midnight`, `carbon`, `ceramic`, `twilight`, `monochrome`, `pink`) with legacy index mapping (`15`–`19`).
-- **Languages (`languages`)**: Default starting language selector (Arabic / English).
-- **Text Shortcuts (`shortcuts`)**: Full CRUD backed by `localStorage` (`autotext.db::autotext`), case-insensitive lookup, live Space-bar expansion, and RFC-4180 CSV + `prince-anas-shortcuts` JSON import/export with size and length validation.
-- **Update Center (`updates`)**: Live HTTPS check against GitHub Releases (`anasgdxj/Prince-Anas-Keyboard`) with trusted URL validation, version comparison against `v1.1.0`, and APK release details.
-- **About (`about`)**: Brand emblem and official Telegram, Instagram, and YouTube links.
+- **Live Interactive Keyboard Surface**: Arabic and English QWERTY layouts, symbols mode, Shift toggle, optional number row, adjustable key height (40–60 dp), haptic vibration, and synthesized key click audio feedback.
+- **Bundled Binary Dictionary Engine**: Native Kotlin reader for AOSP LatinIME Format v1 binary dictionaries (`raw_en_binary.dict` and `raw-en_en_binary.dict`) loaded from `app/src/main/assets/dictionaries/`, supporting exact prefix matching, proximity-grid typo correction, and bigram next-word suggestions.
+- **6 Built-in Themes**: Midnight Navy (`الليل الملكي`), Carbon Black (`أسود كربوني`), Ceramic White (`أبيض خزفي`), Twilight (`ألوان الشفق`), Monochrome (`أبيض وأسود`), and Soft Pink (`وردي هادئ`), preserving legacy theme index compatibility.
+- **Text Shortcuts (Autotext)**: Add, edit, and delete expansion shortcuts persisted on device, automatic expansion on Space in the live keyboard preview, and JSON/CSV import and export via Android's zero-permission Storage Access Framework.
+- **Language & First-Run Setup**: Choose default startup language (Arabic or English) and manage the welcome setup screen preference.
+- **GitHub Release Update Center**: Checks `https://api.github.com/repos/anasgdxj/Prince-Anas-Keyboard/releases/latest` over HTTPS with trusted URL verification for release pages and APK downloads.
+- **Adaptive RTL Interface**: Built with bundled `IBM Plex Sans Arabic`, `DM Sans`, and `IBM Plex Mono` fonts, edge-to-edge layout, and responsive phone/tablet layouts.
 
-## Development
+## Project Structure
 
-```bash
-npm install
-npm run dev      # Starts Vite on http://0.0.0.0:3000
-npm run lint     # Type-checks with tsc --noEmit
-npm run build    # Builds production bundle into dist/
-```
+- `app/src/main/java/com/example/MainActivity.kt` — App shell, edge-to-edge RTL layout, adaptive split/stacked studio view, and navigation.
+- `app/src/main/java/com/example/ui/` — ViewModel, Material 3 theme, shared components (`BrandMark`, `KeyboardWorkbench`, `ScreenHeader`, `ToastBanner`), and all 8 screens.
+- `app/src/main/java/com/example/engine/` — `BinaryDictionaryEngine`, `ProximityLayout`, and `KeyFeedback`.
+- `app/src/main/java/com/example/data/` — `Models`, `SettingsStore`, `AutotextRepository`, and `ShortcutFileCodec`.
+- `app/src/main/java/com/example/services/UpdateCenter.kt` — GitHub release checker.
+- `app/src/main/assets/dictionaries/` — Bundled English binary dictionaries.
 
-## Browser Limitations
+## Notices
 
-- Web browsers cannot register a system-level Android Input Method Editor (`InputMethodService`), launch Android system keyboard settings, or install APKs. Those actions focus the embedded live interactive keyboard or open the official GitHub release page.
-- Persistence uses browser `localStorage` instead of Android `SharedPreferences` and SQLite `autotext.db`.
-- Native C++ JNI dictionary acceleration is replaced with a TypeScript Format v1 binary dictionary reader using the same dictionary files.
-
-## License & Notices
-
-See `LICENSES/Apache-2.0.txt` and `NOTICE.md`.
+See `NOTICE.md` and `LICENSES/Apache-2.0.txt` for third-party licensing details.

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">كيبورد البرنس أنس</string>
+    <string name="brand_latin">PRINCE ANAS</string>
+    <string name="brand_latin_full">PRINCE ANAS KEYBOARD</string>
+    <string name="brand_subtitle">لوحة مفاتيح عربية وإنجليزية</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_themes">المظاهر</string>
+    <string name="nav_shortcuts">الاختصارات</string>
+    <string name="nav_updates">التحديثات</string>
+    <string name="nav_back">رجوع</string>
+    <string name="action_try_keyboard">تجربة الكيبورد</string>
+    <string name="action_try_keyboard_now">تجربة الكيبورد الآن</string>
+    <string name="action_open_setup">خطوات الإعداد</string>
+
+    <!-- Setup Screen -->
+    <string name="setup_title">مرحباً بك في كيبورد البرنس أنس</string>
+    <string name="setup_description">فعّل لوحة المفاتيح أو اختبر تخطيطها ومظهرها ومحرك الاقتراحات مباشرة هنا في التطبيق.</string>
+    <string name="setup_enable_try">تفعيل وتجربة لوحة المفاتيح</string>
+    <string name="setup_select_keyboard">اختيار كيبورد البرنس أنس</string>
+    <string name="setup_skip_next_time">لا تعرض هذه الصفحة عند فتح التطبيق لاحقاً</string>
+    <string name="setup_continue">متابعة إلى لوحة التحكم</string>
+    <string name="setup_toast_enabled">تم تفعيل لوحة التجربة المباشرة بالأسفل.</string>
+    <string name="setup_toast_ready">لوحة البرنس أنس جاهزة للكتابة في حقل الاختبار.</string>
+
+    <!-- Home Screen -->
+    <string name="home_manage_title">إدارة لوحة المفاتيح</string>
+    <string name="home_settings_title">إعدادات الكتابة</string>
+    <string name="home_settings_desc">الاقتراحات، الاهتزاز، الصوت وارتفاع الأزرار</string>
+    <string name="home_themes_title">معرض المظاهر</string>
+    <string name="home_themes_desc">ستة مظاهر مدمجة مع توافق الثيمات القديمة</string>
+    <string name="home_languages_title">اللغات والزخرفة</string>
+    <string name="home_languages_desc">اختيار لغة بداية لوحة المفاتيح</string>
+    <string name="home_shortcuts_title">اختصارات النصوص</string>
+    <string name="home_shortcuts_desc">إضافة وتعديل وحذف اختصارات الكتابة</string>
+    <string name="home_updates_title">مركز التحديثات</string>
+    <string name="home_updates_desc">إصدار التطبيق والقنوات الرسمية وسجل الإصدارات</string>
+    <string name="home_about_title">حول التطبيق</string>
+    <string name="home_about_desc">قنوات البرنس أنس والتحديثات الرسمية</string>
+    <string name="home_telegram_cta">قناة التحديثات الرسمية على Telegram</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">إعدادات الكتابة</string>
+    <string name="settings_suggestions_title">التصحيح والاقتراحات</string>
+    <string name="settings_suggestions_desc">اقتراح الكلمات أثناء الكتابة وبعد المسافة</string>
+    <string name="settings_number_row_title">صف الأرقام</string>
+    <string name="settings_number_row_desc">إظهار الأرقام فوق صف الحروف</string>
+    <string name="settings_vibration_title">اهتزاز المفاتيح</string>
+    <string name="settings_vibration_desc">استجابة لمسية عند الضغط (على الأجهزة الداعمة)</string>
+    <string name="settings_sound_title">صوت المفاتيح</string>
+    <string name="settings_sound_desc">تشغيل صوت نقر خفيف عند الضغط على المفاتيح</string>
+    <string name="settings_key_height_title">ارتفاع الأزرار</string>
+    <string name="settings_footer_note">تُحفظ الإعدادات تلقائياً على الجهاز وتُطبّق فوراً على لوحة التجربة المباشرة.</string>
+
+    <!-- Themes Screen -->
+    <string name="themes_title">معرض المظاهر</string>
+    <string name="themes_description">ستة مظاهر مدمجة. تُحفظ الاختيارات في إعدادات التطبيق ومفتاح الثيم القديم للتوافق.</string>
+    <string name="themes_active">مفعّل</string>
+    <string name="themes_choose">اختيار</string>
+    <string name="themes_applied_toast">تم تطبيق المظهر.</string>
+
+    <!-- Languages Screen -->
+    <string name="languages_title">اللغات والزخرفة</string>
+    <string name="languages_description">اختر لغة البداية. يمكن التبديل بين العربية والإنجليزية من زر الكرة الأرضية داخل لوحة المفاتيح.</string>
+    <string name="languages_arabic_label">العربية</string>
+    <string name="languages_arabic_detail">تخطيط عربي قياسي مع صف الأرقام الاختياري</string>
+    <string name="languages_english_label">English</string>
+    <string name="languages_english_detail">QWERTY مع اقتراحات القاموس الثنائي وتصحيح القرب</string>
+    <string name="languages_start_badge">لغة البداية</string>
+    <string name="languages_note">المحرك الأصلي المتاح حالياً يتضمن تخطيط العربية والإنجليزية فقط. لا تتوفر بعد حزم لغات إضافية أو خطوط زخرفية مستقلة.</string>
+    <string name="languages_set_arabic">تم تعيين العربية لغة بداية.</string>
+    <string name="languages_set_english">تم تعيين English لغة بداية.</string>
+
+    <!-- Shortcuts Screen -->
+    <string name="shortcuts_title">اختصارات النصوص</string>
+    <string name="shortcuts_description">اكتب اختصاراً قصيراً ونصاً كاملاً؛ عند كتابة الاختصار ثم المسافة يستبدله الكيبورد بالنص المحفوظ.</string>
+    <string name="shortcuts_add">إضافة اختصار</string>
+    <string name="shortcuts_import">استيراد</string>
+    <string name="shortcuts_export_json">JSON</string>
+    <string name="shortcuts_export_csv">CSV</string>
+    <string name="shortcuts_empty">لا توجد اختصارات محفوظة حتى الآن.</string>
+    <string name="shortcuts_edit">تعديل</string>
+    <string name="shortcuts_delete">حذف</string>
+    <string name="shortcuts_dialog_new">اختصار جديد</string>
+    <string name="shortcuts_dialog_edit">تعديل الاختصار</string>
+    <string name="shortcuts_key_label">الاختصار</string>
+    <string name="shortcuts_key_placeholder">مثال: س</string>
+    <string name="shortcuts_value_label">النص الكامل</string>
+    <string name="shortcuts_value_placeholder">مثال: السلام عليكم ورحمة الله وبركاته</string>
+    <string name="shortcuts_cancel">إلغاء</string>
+    <string name="shortcuts_save">حفظ</string>
+    <string name="shortcuts_close">إغلاق</string>
+    <string name="shortcuts_saved_toast">تم حفظ الاختصار.</string>
+    <string name="shortcuts_deleted_toast">تم حذف الاختصار.</string>
+    <string name="shortcuts_export_json_toast">تم تصدير ملف JSON.</string>
+    <string name="shortcuts_export_csv_toast">تم تصدير ملف CSV.</string>
+    <string name="shortcuts_save_error">تعذر حفظ الاختصار.</string>
+    <string name="shortcuts_import_error">تعذر استيراد الملف.</string>
+
+    <!-- Update Center Screen -->
+    <string name="updates_title">مركز التحديثات</string>
+    <string name="updates_installed_label">الإصدار المثبّت:</string>
+    <string name="updates_intro">يقرأ مركز التحديثات بيانات آخر إصدار عام منشور في GitHub عبر HTTPS.</string>
+    <string name="updates_check_button">التحقق من آخر إصدار</string>
+    <string name="updates_checking">جارٍ التحقق...</string>
+    <string name="updates_status_idle">لم يتم التحقق من وجود إصدار أحدث في هذه الجلسة.</string>
+    <string name="updates_status_connecting">جارٍ الاتصال بـ GitHub...</string>
+    <string name="updates_status_none">لا يوجد إصدار عام منشور حالياً في مستودع GitHub.</string>
+    <string name="updates_status_current">هذا هو الإصدار المنشور المطابق للإصدار المثبّت.</string>
+    <string name="updates_status_older">آخر إصدار منشور أقدم من الإصدار المثبّت؛ لا تُجرِ خفضاً للإصدار.</string>
+    <string name="updates_latest_header">آخر إصدار منشور</string>
+    <string name="updates_no_apk">لم يُعثر على ملف APK ضمن أصول هذا الإصدار.</string>
+    <string name="updates_download_apk">تنزيل APK الرسمي</string>
+    <string name="updates_open_release">فتح صفحة الإصدار</string>
+    <string name="updates_telegram_title">قناة Telegram الرسمية</string>
+    <string name="updates_open_telegram">فتح قناة التحديثات</string>
+    <string name="updates_disclaimer">لا يثبت التطبيق ملفات APK تلقائياً. نزّل من صفحة الإصدار الرسمية فقط، ولا تحذف النسخة الحالية؛ Android سيتحقق من توافق توقيع APK قبل قبول التحديث.</string>
+
+    <!-- About Screen -->
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_description">لوحة مفاتيح عربية وإنجليزية بمحرك اقتراحات محلي.</string>
+    <string name="about_instagram">Instagram</string>
+    <string name="about_youtube">YouTube</string>
+
+    <!-- Keyboard Workbench -->
+    <string name="workbench_title">تجربة كتابة مباشرة</string>
+    <string name="workbench_copy">نسخ</string>
+    <string name="workbench_copied">تم</string>
+    <string name="workbench_copy_cd">نسخ النص</string>
+    <string name="workbench_clear_cd">مسح النص</string>
+    <string name="workbench_copied_toast">تم نسخ النص.</string>
+    <string name="workbench_copy_error">تعذر النسخ التلقائي.</string>
+    <string name="workbench_placeholder_ar">اكتب هنا أو استخدم أزرار الكيبورد بالأسفل (جرّب كتابة اختصار ثم مسافة)...</string>
+    <string name="workbench_placeholder_en">Type here or tap keys below to test live binary dictionary suggestions...</string>
+    <string name="workbench_expanded_prefix">تم التوسيع تلقائياً:</string>
+    <string name="workbench_strip_ar">لوحة البرنس أنس</string>
+    <string name="workbench_strip_symbols">الأرقام والرموز</string>
+    <string name="workbench_strip_ready">اكتب لتظهر الاقتراحات من القاموس</string>
+    <string name="workbench_strip_loading">جارٍ تحميل القاموس...</string>
+    <string name="workbench_strip_off">الاقتراحات متوقفة</string>
+    <string name="workbench_key_shift_cd">تبديل حالة الأحرف</string>
+    <string name="workbench_key_lang_cd">تبديل اللغة</string>
+    <string name="workbench_key_space">مسافة</string>
+    <string name="workbench_key_delete_cd">حذف</string>
+    <string name="workbench_key_enter_cd">سطر جديد</string>
+    <string name="workbench_dict_note">القاموس الثنائي الإنجليزي (raw_en_binary.dict + raw-en_en_binary.dict) مدمج محلياً داخل التطبيق، مع دعم توسيع اختصارات النصوص عند الضغط على مسافة.</string>
+    <string name="toast_dismiss_cd">إغلاق التنبيه</string>
+</resources>

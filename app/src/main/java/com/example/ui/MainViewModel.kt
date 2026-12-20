@@ -1,0 +1,202 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.constants.KeyboardConstants
+import com.example.data.AutotextRepository
+import com.example.data.FirstRunPreferences
+import com.example.data.KeyboardSettings
+import com.example.data.KeyboardShortcut
+import com.example.data.KeyboardThemeId
+import com.example.data.PageId
+import com.example.data.PublishedRelease
+import com.example.data.SettingsStore
+import com.example.data.ToastMessage
+import com.example.data.ToastTone
+import com.example.engine.BinaryDictionaryEngine
+import com.example.engine.KeyFeedback
+import com.example.services.UpdateCenter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class UpdateCenterUiState(
+    val checking: Boolean = false,
+    val status: String = "لم يتم التحقق من وجود إصدار أحدث في هذه الجلسة.",
+    val latestRelease: PublishedRelease? = null,
+)
+
+data class MainUiState(
+    val currentPage: PageId = PageId.SETUP,
+    val settings: KeyboardSettings = KeyboardSettings(),
+    val skipSetupNextTime: Boolean = true,
+    val sampleText: String = "",
+    val dictReady: Boolean = false,
+    val shortcuts: List<KeyboardShortcut> = emptyList(),
+    val updateState: UpdateCenterUiState = UpdateCenterUiState(),
+    val toast: ToastMessage? = null,
+    val focusWorkbenchSignal: Long = 0L,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val settingsStore = SettingsStore(application)
+    private val autotextRepository = AutotextRepository(application)
+    val dictionaryEngine = BinaryDictionaryEngine()
+    val keyFeedback = KeyFeedback(application)
+
+    private var toastSeq = 0L
+
+    private val _uiState = MutableStateFlow(
+        run {
+            val firstRun = settingsStore.loadFirstRunPreferences()
+            MainUiState(
+                currentPage = if (firstRun.click == "1") PageId.HOME else PageId.SETUP,
+                settings = settingsStore.loadKeyboardSettings(),
+                skipSetupNextTime = firstRun.skipNextTime,
+                shortcuts = autotextRepository.getAll(),
+            )
+        },
+    )
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val loaded = dictionaryEngine.ensureLoaded(application.applicationContext)
+            _uiState.update { it.copy(dictReady = loaded) }
+        }
+    }
+
+    fun navigateTo(page: PageId) {
+        _uiState.update { it.copy(currentPage = page) }
+    }
+
+    fun requestFocusWorkbench() {
+        _uiState.update { it.copy(focusWorkbenchSignal = it.focusWorkbenchSignal + 1L) }
+    }
+
+    fun notify(message: String, tone: ToastTone = ToastTone.NEUTRAL) {
+        toastSeq += 1L
+        _uiState.update {
+            it.copy(toast = ToastMessage(id = toastSeq, message = message, tone = tone))
+        }
+    }
+
+    fun dismissToast() {
+        _uiState.update { it.copy(toast = null) }
+    }
+
+    fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings) {
+        _uiState.update { state ->
+            val next = transform(state.settings)
+            settingsStore.saveKeyboardSettings(next)
+            state.copy(settings = next)
+        }
+    }
+
+    fun selectTheme(themeId: KeyboardThemeId) {
+        updateSettings { it.copy(keyboardTheme = themeId) }
+        notify("تم تطبيق المظهر.")
+    }
+
+    fun selectLanguage(arabic: Boolean) {
+        updateSettings { it.copy(arabic = arabic) }
+        notify(if (arabic) "تم تعيين العربية لغة بداية." else "تم تعيين English لغة بداية.")
+    }
+
+    fun setSkipSetupNextTime(skip: Boolean) {
+        _uiState.update { it.copy(skipSetupNextTime = skip) }
+    }
+
+    fun completeSetup() {
+        val skip = _uiState.value.skipSetupNextTime
+        settingsStore.saveFirstRunPreferences(
+            FirstRunPreferences(
+                click = if (skip) "1" else "0",
+                skipNextTime = skip,
+            ),
+        )
+        navigateTo(PageId.HOME)
+    }
+
+    fun setSampleText(text: String) {
+        _uiState.update { it.copy(sampleText = text) }
+    }
+
+    fun findShortcutExpansion(key: String): String? = autotextRepository.findExpansion(key)
+
+    fun saveShortcut(key: String, value: String, previousKey: String?) {
+        val updated = autotextRepository.save(key, value, previousKey)
+        _uiState.update { it.copy(shortcuts = updated) }
+        notify("تم حفظ الاختصار.")
+    }
+
+    fun deleteShortcut(key: String) {
+        val updated = autotextRepository.delete(key)
+        _uiState.update { it.copy(shortcuts = updated) }
+        notify("تم حذف الاختصار.")
+    }
+
+    fun importShortcuts(content: String, byteSize: Long) {
+        val (count, entries) = autotextRepository.importText(content, byteSize)
+        _uiState.update { it.copy(shortcuts = entries) }
+        notify("تم استيراد $count اختصاراً.")
+    }
+
+    fun exportShortcutsJson(): String = autotextRepository.exportJson()
+
+    fun exportShortcutsCsv(): String = autotextRepository.exportCsv()
+
+    fun checkForUpdates() {
+        if (_uiState.value.updateState.checking) return
+        _uiState.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    checking = true,
+                    status = "جارٍ الاتصال بـ GitHub...",
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val release = UpdateCenter.fetchLatestRelease()
+                val status = if (release == null) {
+                    "لا يوجد إصدار عام منشور حالياً في مستودع GitHub."
+                } else {
+                    when {
+                        UpdateCenter.compareReleaseVersions(
+                            release.tagName,
+                            KeyboardConstants.APP_VERSION,
+                        ) > 0 -> "يتوفر إصدار أحدث: ${release.tagName}"
+                        UpdateCenter.compareReleaseVersions(
+                            release.tagName,
+                            KeyboardConstants.APP_VERSION,
+                        ) == 0 -> "هذا هو الإصدار المنشور المطابق للإصدار المثبّت."
+                        else -> "آخر إصدار منشور أقدم من الإصدار المثبّت؛ لا تُجرِ خفضاً للإصدار."
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateCenterUiState(
+                            checking = false,
+                            status = status,
+                            latestRelease = release,
+                        ),
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateCenterUiState(
+                            checking = false,
+                            status = e.message ?: "تعذر فحص التحديثات.",
+                            latestRelease = null,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
