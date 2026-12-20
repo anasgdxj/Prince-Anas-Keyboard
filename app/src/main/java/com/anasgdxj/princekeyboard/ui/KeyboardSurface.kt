@@ -1,5 +1,6 @@
 package com.anasgdxj.princekeyboard.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -32,27 +33,49 @@ import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
 import kotlin.math.roundToInt
 
-private val Background = Color(0xFF101827)
-private val Key = Color(0xFF26364B)
-private val Accent = Color(0xFFD6B36A)
-private val TextColor = Color(0xFFF5F0E6)
+private data class KeyboardPalette(
+    val background: Color,
+    val key: Color,
+    val accent: Color,
+    val text: Color,
+    val candidate: Color
+)
+
+private fun palette(themeId: String): KeyboardPalette = when (themeId) {
+    "carbon" -> KeyboardPalette(Color(0xFF0D0F14), Color(0xFF20242D),
+        Color(0xFFF5B742), Color.White, Color(0xFF343944))
+    "ceramic" -> KeyboardPalette(Color(0xFFF0F1F4), Color.White,
+        Color(0xFF5B6777), Color(0xFF20242B), Color(0xFFDCE1E8))
+    "twilight" -> KeyboardPalette(Color(0xFF101A26), Color(0xFF26364B),
+        Color(0xFF66B6B0), Color.White, Color(0xFF304D5A))
+    else -> KeyboardPalette(Color(0xFF101827), Color(0xFF26364B),
+        Color(0xFFD6B36A), Color(0xFFF5F0E6), Color(0xFF35465E))
+}
 
 private val EnglishRows = listOf(
     listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
     listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
     listOf("z", "x", "c", "v", "b", "n", "m")
 )
-
 private val ArabicRows = listOf(
     listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
     listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
     listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ")
+)
+private val SymbolRows = listOf(
+    listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+    listOf("@", "#", "$", "%", "&", "-", "+", "(", ")"),
+    listOf("*", "\"", "'", ":", ";", "!", "?")
 )
 
 @Composable
 fun KeyboardSurface(
     initialArabic: Boolean,
     candidates: List<String>,
+    themeId: String,
+    keyHeightDp: Float,
+    numberRowEnabled: Boolean,
+    hapticsEnabled: Boolean,
     onCandidateCommit: (String) -> Unit,
     onLanguageChange: (Boolean) -> Unit,
     onProximityLayout: (LatinImeProximityLayout?) -> Unit,
@@ -63,29 +86,33 @@ fun KeyboardSurface(
 ) {
     var arabic by remember { mutableStateOf(initialArabic) }
     var shifted by remember { mutableStateOf(false) }
+    var symbols by remember { mutableStateOf(false) }
     var keyboardSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
+    val localView = LocalView.current
+    val colors = palette(themeId)
+    val safeKeyHeight = keyHeightDp.coerceIn(40f, 60f)
 
     fun buildProximityLayout(width: Int, height: Int): LatinImeProximityLayout? {
-        if (width <= 0 || height <= 0) return null
-        val horizontalPadding = (4.dp.value * density.density).roundToInt()
-        val verticalPadding = (8.dp.value * density.density).roundToInt()
-        val horizontalGap = (3.dp.value * density.density).roundToInt()
-        val verticalGap = (5.dp.value * density.density).roundToInt()
-        val keyHeight = (47.dp.value * density.density).roundToInt()
+        if (width <= 0 || height <= 0 || arabic || symbols) return null
+        val hPad = (4.dp.value * density.density).roundToInt()
+        val vPad = (8.dp.value * density.density).roundToInt()
+        val hGap = (3.dp.value * density.density).roundToInt()
+        val vGap = (5.dp.value * density.density).roundToInt()
+        val keyHeight = (safeKeyHeight * density.density).roundToInt()
         val candidateHeight = (36.dp.value * density.density).roundToInt()
-        val keyPositions = buildList {
+        val rowOffset = if (numberRowEnabled) 1 else 0
+        val positions = buildList {
             EnglishRows.forEachIndexed { rowIndex, row ->
-                val usableWidth = (width - 2 * horizontalPadding -
-                    (row.size - 1) * horizontalGap).coerceAtLeast(row.size)
+                val usableWidth = (width - 2 * hPad - (row.size - 1) * hGap).coerceAtLeast(row.size)
                 val keyWidth = (usableWidth / row.size).coerceAtLeast(1)
-                row.forEachIndexed { keyIndex, value ->
+                row.forEachIndexed { keyIndex, letter ->
                     add(
                         LatinImeKeyPosition(
-                            charCode = value.single().code,
-                            centerX = horizontalPadding + keyIndex * (keyWidth + horizontalGap) + keyWidth / 2,
-                            centerY = verticalPadding + candidateHeight + verticalGap +
-                                rowIndex * (keyHeight + verticalGap) + keyHeight / 2,
+                            charCode = letter.single().code,
+                            centerX = hPad + keyIndex * (keyWidth + hGap) + keyWidth / 2,
+                            centerY = vPad + candidateHeight + vGap +
+                                (rowIndex + rowOffset) * (keyHeight + vGap) + keyHeight / 2,
                             width = keyWidth,
                             height = keyHeight
                         )
@@ -93,52 +120,55 @@ fun KeyboardSurface(
                 }
             }
         }
-        return buildLatinImeProximityLayout(width, height, keyPositions)
+        return buildLatinImeProximityLayout(width, height, positions)
     }
 
-    fun keyCenter(rowIndex: Int, keyIndex: Int, rowSize: Int): Pair<Int, Int> {
-        val horizontalPadding = (4.dp.value * density.density).roundToInt()
-        val verticalPadding = (8.dp.value * density.density).roundToInt()
-        val horizontalGap = (3.dp.value * density.density).roundToInt()
-        val verticalGap = (5.dp.value * density.density).roundToInt()
-        val keyHeight = (47.dp.value * density.density).roundToInt()
+    fun keyCenter(rowIndex: Int, keyIndex: Int, rowSize: Int, numberOffset: Boolean = true): Pair<Int, Int> {
+        val hPad = (4.dp.value * density.density).roundToInt()
+        val vPad = (8.dp.value * density.density).roundToInt()
+        val hGap = (3.dp.value * density.density).roundToInt()
+        val vGap = (5.dp.value * density.density).roundToInt()
+        val keyHeight = (safeKeyHeight * density.density).roundToInt()
         val candidateHeight = (36.dp.value * density.density).roundToInt()
-        val usableWidth = (keyboardSize.width - 2 * horizontalPadding -
-            (rowSize - 1) * horizontalGap).coerceAtLeast(rowSize)
+        val rowOffset = if (numberOffset && numberRowEnabled && !symbols) 1 else 0
+        val usableWidth = (keyboardSize.width - 2 * hPad - (rowSize - 1) * hGap).coerceAtLeast(rowSize)
         val keyWidth = (usableWidth / rowSize).coerceAtLeast(1)
-        val x = horizontalPadding + keyIndex * (keyWidth + horizontalGap) + keyWidth / 2
-        val y = verticalPadding + candidateHeight + verticalGap +
-            rowIndex * (keyHeight + verticalGap) + keyHeight / 2
+        val x = hPad + keyIndex * (keyWidth + hGap) + keyWidth / 2
+        val y = vPad + candidateHeight + vGap +
+            (rowIndex + rowOffset) * (keyHeight + vGap) + keyHeight / 2
         return x to y
     }
 
-    val rows = if (arabic) ArabicRows else EnglishRows
+    val rows = when {
+        symbols -> SymbolRows
+        arabic -> ArabicRows
+        else -> EnglishRows
+    }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .onSizeChanged { size ->
                 keyboardSize = size
-                onProximityLayout(if (arabic) null else buildProximityLayout(size.width, size.height))
+                onProximityLayout(buildProximityLayout(size.width, size.height))
             }
-            .background(Background)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .background(colors.background)
+            .androidx.compose.foundation.layout.padding(horizontal = 4.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        if (!arabic && candidates.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(36.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+        if (!arabic && !symbols && candidates.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 candidates.take(5).forEach { candidate ->
                     Button(
-                        onClick = { onCandidateCommit(candidate) },
+                        onClick = {
+                            if (hapticsEnabled) localView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onCandidateCommit(candidate)
+                        },
                         modifier = Modifier.weight(1f).height(36.dp),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF35465E),
-                            contentColor = Accent
+                            containerColor = colors.candidate,
+                            contentColor = colors.accent
                         )
                     ) {
                         Text(candidate, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -146,53 +176,61 @@ fun KeyboardSurface(
                 }
             }
         } else {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(36.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (arabic) "لوحة البرنس أنس" else "اكتب لتظهر الاقتراحات",
-                    color = Color(0xFF7F8CA0),
-                    fontSize = 11.sp
+                    if (arabic) "لوحة البرنس أنس" else if (symbols) "الأرقام والرموز" else "اكتب لتظهر الاقتراحات",
+                    color = colors.text.copy(alpha = 0.55f), fontSize = 11.sp
                 )
             }
         }
 
-        rows.forEachIndexed { rowIndex, row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                row.forEachIndexed { keyIndex, key ->
-                    KeyboardKey(
-                        label = if (!arabic && shifted) key.uppercase() else key,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            val (x, y) = keyCenter(rowIndex, keyIndex, row.size)
-                            val output = if (!arabic && shifted) key.uppercase() else key
-                            onCharacterCommit(output, x, y)
-                        }
-                    )
+        if (numberRowEnabled && !symbols) {
+            val digits = if (arabic) listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
+                else listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                digits.forEachIndexed { index, digit ->
+                    KeyboardKey(digit, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) {
+                        val (x, y) = keyCenter(0, index, digits.size, numberOffset = false)
+                        onCharacterCommit(digit, x, y)
+                    }
                 }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            KeyboardKey("⇧", Modifier.weight(1f), accent = true) { shifted = !shifted }
-            KeyboardKey("؟123", Modifier.weight(1.2f)) { onCommit(if (arabic) "؟" else "?") }
-            KeyboardKey("🌐", Modifier.weight(1f), accent = true) {
-                val nextArabic = !arabic
-                arabic = nextArabic
-                shifted = false
-                onLanguageChange(nextArabic)
-                onProximityLayout(if (nextArabic) null else buildProximityLayout(keyboardSize.width, keyboardSize.height))
+        rows.forEachIndexed { rowIndex, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                row.forEachIndexed { keyIndex, key ->
+                    val output = if (!arabic && !symbols && shifted) key.uppercase() else key
+                    KeyboardKey(output, Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled) {
+                        val (x, y) = keyCenter(rowIndex, keyIndex, row.size)
+                        onCharacterCommit(output, x, y)
+                    }
+                }
             }
-            KeyboardKey("مسافة", Modifier.weight(4f)) { onCommit(" ") }
-            KeyboardKey("⌫", Modifier.weight(1.2f), accent = true, onClick = onDelete)
-            KeyboardKey("↵", Modifier.weight(1.2f), accent = true, onClick = onEnter)
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KeyboardKey("⇧", Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled, accent = true) {
+                shifted = !shifted
+            }
+            KeyboardKey(if (symbols) "ABC" else "؟123", Modifier.weight(1.2f),
+                colors, safeKeyHeight, hapticsEnabled) {
+                symbols = !symbols
+                shifted = false
+                onProximityLayout(buildProximityLayout(keyboardSize.width, keyboardSize.height))
+            }
+            KeyboardKey("🌐", Modifier.weight(1f), colors, safeKeyHeight, hapticsEnabled, accent = true) {
+                arabic = !arabic
+                symbols = false
+                shifted = false
+                onLanguageChange(arabic)
+                onProximityLayout(buildProximityLayout(keyboardSize.width, keyboardSize.height))
+            }
+            KeyboardKey("مسافة", Modifier.weight(4f), colors, safeKeyHeight, hapticsEnabled) {
+                onCommit(" ")
+            }
+            KeyboardKey("⌫", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = onDelete)
+            KeyboardKey("↵", Modifier.weight(1.2f), colors, safeKeyHeight, hapticsEnabled, accent = true, onClick = onEnter)
         }
     }
 }
@@ -200,18 +238,25 @@ fun KeyboardSurface(
 @Composable
 private fun KeyboardKey(
     label: String,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
+    colors: KeyboardPalette,
+    keyHeightDp: Float,
+    hapticsEnabled: Boolean,
     accent: Boolean = false,
     onClick: () -> Unit
 ) {
+    val view = LocalView.current
     Button(
-        onClick = onClick,
-        modifier = modifier.height(47.dp),
+        onClick = {
+            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onClick()
+        },
+        modifier = modifier.height(keyHeightDp.dp),
         shape = RoundedCornerShape(9.dp),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (accent) Color(0xFF42516A) else Key,
-            contentColor = if (accent) Accent else TextColor
+            containerColor = if (accent) colors.candidate else colors.key,
+            contentColor = if (accent) colors.accent else colors.text
         )
     ) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
