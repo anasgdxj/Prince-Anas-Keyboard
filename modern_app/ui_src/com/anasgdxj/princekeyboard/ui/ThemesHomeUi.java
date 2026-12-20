@@ -22,12 +22,12 @@ import android.webkit.WebView;
  * using the original resource ID and widget type.
  */
 public final class ThemesHomeUi {
-    private static final int MIDNIGHT = Color.rgb(11, 18, 32);
-    private static final int SURFACE = Color.rgb(18, 29, 48);
-    private static final int RAISED = Color.rgb(27, 41, 64);
-    private static final int GOLD = Color.rgb(213, 181, 109);
-    private static final int IVORY = Color.rgb(244, 240, 230);
-    private static final int MUTED = Color.rgb(174, 184, 200);
+    private static final int MIDNIGHT = Color.rgb(13, 15, 20);
+    private static final int SURFACE = Color.rgb(22, 25, 34);
+    private static final int RAISED = Color.rgb(29, 34, 45);
+    private static final int GOLD = Color.rgb(245, 183, 66);
+    private static final int IVORY = Color.WHITE;
+    private static final int MUTED = Color.rgb(148, 155, 164);
 
     private static final int ID_LINEAR1 = 0x7f080069;
     private static final int ID_LINEAR2 = 0x7f08006a;
@@ -190,7 +190,7 @@ public final class ThemesHomeUi {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
-        d.setStroke(1, Color.rgb(87, 76, 52));
+        d.setStroke(1, Color.rgb(42, 48, 59));
         return d;
     }
 
