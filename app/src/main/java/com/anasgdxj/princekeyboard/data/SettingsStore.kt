@@ -152,7 +152,7 @@ class SettingsStore(context: Context) {
             is String -> rawClick
             is Number -> rawClick.toInt().toString()
             else -> "0"
-        }.takeIf { it == "0" || it == "1" } ?: "0"
+        }.takeIf { it == "0" || it == "1" || it == "2" } ?: "0"
 
         val skipNextTime = when (val checkbox = values[LEGACY_CHECKBOX_KEY]) {
             is Boolean -> checkbox
