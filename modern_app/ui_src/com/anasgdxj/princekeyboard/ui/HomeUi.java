@@ -138,14 +138,14 @@ public final class HomeUi {
         LinearLayout hero = linear(activity, ID_LINEAR13, LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER);
         hero.setPadding(dp(activity, 18), dp(activity, 16), dp(activity, 18), dp(activity, 12));
-        hero.setBackground(round(COLOR_SURFACE, dp(activity, 22)));
+        hero.setBackground(round(COLOR_SURFACE, dp(activity, 16)));
         LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         heroParams.setMargins(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 12));
         body.addView(hero, heroParams);
 
         ImageView setup = image(activity, ID_IMAGE1, 0, "إعداد لوحة المفاتيح");
-        setup.setImageBitmap(BrandMark.create());
+        setup.setImageResource(android.R.drawable.ic_menu_edit);
         hero.addView(setup, new LinearLayout.LayoutParams(dp(activity, 76), dp(activity, 76)));
 
         TextView setupTitle = text(activity, View.NO_ID,
@@ -217,6 +217,8 @@ public final class HomeUi {
         content.addView(quickTest, quickTestParams);
 
         Button tryKeyboard = button(activity, ID_BUTTON1, "تجربة الكيبورد الآن");
+        tryKeyboard.setTextColor(COLOR_MIDNIGHT);
+        tryKeyboard.setBackground(KeyboardDesignSystem.primaryAction(activity));
         content.addView(tryKeyboard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54)));
 
@@ -263,15 +265,15 @@ public final class HomeUi {
         SharedPreferences prefs = activity.getSharedPreferences("color", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit();
         boolean changed = false;
-        if (prefs.getString("colour", "").isEmpty()) {
+        if (prefs.getString("colour", "").isEmpty() || "#D5B56D".equalsIgnoreCase(prefs.getString("colour", "")) || "#C9A227".equalsIgnoreCase(prefs.getString("colour", ""))) {
             editor.putString("colour", "#F5B742");
             changed = true;
         }
-        if (prefs.getString("colourBackgrund", "").isEmpty()) {
+        if (prefs.getString("colourBackgrund", "").isEmpty() || "#121D30".equalsIgnoreCase(prefs.getString("colourBackgrund", "")) || "#0B1220".equalsIgnoreCase(prefs.getString("colourBackgrund", "")) || "#0B1F44".equalsIgnoreCase(prefs.getString("colourBackgrund", ""))) {
             editor.putString("colourBackgrund", "#161922");
             changed = true;
         }
-        if (prefs.getString("colourText", "").isEmpty()) {
+        if (prefs.getString("colourText", "").isEmpty() || "#F4F0E6".equalsIgnoreCase(prefs.getString("colourText", ""))) {
             editor.putString("colourText", "#FFFFFF");
             changed = true;
         }
@@ -285,7 +287,7 @@ public final class HomeUi {
         LinearLayout tile = linear(a, containerId, LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setPadding(dp(a, 10), dp(a, 13), dp(a, 10), dp(a, 12));
-        tile.setBackground(round(COLOR_RAISED, dp(a, 18)));
+        tile.setBackground(round(COLOR_SURFACE, dp(a, 16)));
         tile.setMinimumHeight(dp(a, 132));
         ImageView icon = image(a, imageId, drawableId, label);
         tile.addView(icon, new LinearLayout.LayoutParams(dp(a, 46), dp(a, 46)));
