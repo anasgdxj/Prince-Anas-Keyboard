@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply Prince Anas navy/gold styling to the legacy candidate suggestion strip.
+"""Apply the carbon/amber design to the legacy candidate suggestion strip.
 
 Only presentation resources are edited. CandidateView class, IDs, rendering logic,
 selection/correction callbacks and keyboard layout semantics remain untouched.
@@ -63,7 +63,7 @@ def write_drawables(res: Path) -> None:
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{RAISED.lower()}" android:endColor="{SURFACE.lower()}" />
     <corners android:radius="12dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD.lower()}" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 '''
     (drawable / "pa_candidate_strip.xml").write_text(strip, encoding="utf-8")
@@ -85,7 +85,7 @@ def main() -> int:
     report = [
         "Candidate suggestion strip: carbon surface with a subtle divider",
         "Candidate preview popup: carbon preview surface with a subtle outline and white text",
-        "Suggestion colors: normal=ivory, recommended=gold, other=muted ivory",
+        "Suggestion colors: normal=white, recommended=amber, other=muted",
         "CandidateView implementation, view ID, suggestion ordering, selection and touch callbacks preserved",
         "XML parse and CandidateView contract validation: PASS",
     ]
