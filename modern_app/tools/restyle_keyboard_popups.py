@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restyle popup mini-keyboard panels and key preview surfaces.
+"""Restyle popup mini-keyboard panels and key previews in carbon/amber.
 
 The original LatinKeyboardBaseView, keyBackground references, key dimensions,
 IDs, and runtime IME classes are intentionally untouched. Only root popup
@@ -37,17 +37,17 @@ def write_drawables(res: Path) -> None:
     (draw / "pa_popup_panel.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{SURFACE}" android:endColor="{MIDNIGHT}" />
-    <corners android:radius="14dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''', encoding="utf-8")
     (draw / "pa_key_preview.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF34425A" />
+            <solid android:color="#FF252B35" />
             <corners android:radius="8dp" />
-            <stroke android:width="1dp" android:color="{GOLD}" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
     <item>
