@@ -54,7 +54,7 @@ def tap_node(xml_text, needle):
         if needle not in label:
             continue
         bounds = re.fullmatch(
-            r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
+            r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
             node.attrib.get("bounds", "")
         )
         if not bounds:
@@ -162,7 +162,6 @@ resumed = [line.strip() for line in activity.splitlines()
 expected_activity = any("com.Prince.Fahd.SwitchLangActivity" in line for line in resumed)
 bad_markers = ("FATAL EXCEPTION", "Resources$NotFoundException",
                "ActivityNotFoundException", "FileNotFoundException")
-bad = any(marker in proc_logs for marker in bad_markers)
 expected_labels = ("تفعيل لوحة المفاتيح", "اختيار لوحة المفاتيح")
 ui_ok = bool(tree) and all(label in tree for label in expected_labels)
 expected_home_labels = (
@@ -207,6 +206,7 @@ pids = adb("shell", "pidof", PKG, check=False).split()
 proc_logs = "\n".join(adb("logcat", "-d", "-v", "threadtime", "--pid=" + p,
                           check=False) for p in pids)
 save("app-process-logcat.txt", proc_logs)
+bad = any(marker in proc_logs for marker in bad_markers)
 
 screen_ok = len(screen_data) > 10000 and screen_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10)))
 process_ok = bool(pids)
