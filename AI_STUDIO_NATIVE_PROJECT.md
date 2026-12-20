@@ -23,8 +23,8 @@
 - Remote theme catalogue, comments, rating and related server contracts.
 - The two original binary dictionaries are committed in `app/src/main/assets/dictionaries/`; the installer checks their exact size, LatinIME signature and SHA-256 before copying them to private storage.
 - The Kotlin `LegacyLatinImeEngine` facade manages dictionary/proximity handles, suggestions, bigrams and word validation.
-- The live IME service opens both verified dictionaries and requests bigram candidates after an English word and a space; the candidate strip inserts the next word while preserving the separator.
-- Full keystroke proximity-based corrections, user dictionary and physical-device validation remain pending.
+- The live IME service verifies and installs both dictionary assets, currently opens the primary English dictionary, and requests bigram candidates after an English word and a space; the candidate strip replaces the separator before inserting the selected next word. The secondary dictionary is staged but is not yet opened by the JNI facade.
+- Full keystroke proximity-based corrections, secondary dictionary integration, user dictionary and physical-device validation remain pending.
 
 ## Release safety
 The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
