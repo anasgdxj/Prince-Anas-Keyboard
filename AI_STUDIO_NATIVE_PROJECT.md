@@ -13,18 +13,18 @@
 - Original LatinIME C++ dictionary engine is included through the existing CMake target and is configured for armeabi-v7a, arm64-v8a, x86 and x86_64.
 - Kotlin JNI compatibility classes expose the original BinaryDictionary and ProximityInfo native registration contracts.
 - Separate source-build CI workflow; no emulator is used.
-- CI verifies the exact Kotlin/JNI method descriptors, IME manifest registration, four packaged ABIs and 16 KB ELF LOAD alignment.
+- CI verifies the exact Kotlin/JNI method descriptors, IME manifest registration, both original dictionary payloads and hashes, four packaged ABIs and 16 KB ELF LOAD alignment.
 
 ## Not yet migrated from the legacy runtime
-- Original binary dictionary payloads are not yet present in the native source module; prediction/candidate ranking and user-dictionary integration remain pending.
 - Original keyboard rendering/gestures, composing, cursor movement and selection handling.
 - Full legacy theme catalogue, skin selection, height/size settings and preference persistence.
 - Autotext database and editor integration.
 - Legacy home/setup/about/shortcuts screens and dialogs.
 - Remote theme catalogue, comments, rating and related server contracts.
+- The two original binary dictionaries are committed in `app/src/main/assets/dictionaries/`; the installer checks their exact size, LatinIME signature and SHA-256 before copying them to private storage.
 - The Kotlin `LegacyLatinImeEngine` facade manages dictionary/proximity handles, suggestions, bigrams and word validation.
-- The two original binary dictionary assets are committed. `LegacyLatinImeDictionaryAssets` verifies and installs them into app-private storage.
-- Opening the installed dictionary files through the engine in the live IME service, deriving real key proximity geometry, connecting candidate UI to suggestions and physical-device suggestion tests.
+- The live IME service opens both verified dictionaries and requests bigram candidates after an English word and a space; the candidate strip inserts the next word while preserving the separator.
+- Full keystroke proximity-based corrections, user dictionary and physical-device validation remain pending.
 
 ## Release safety
 The original JNI engine is compiled as part of the editable Android module. CI has verified all four ABI libraries, their 16 KB ELF LOAD alignment, Kotlin/JNI descriptors and the IME manifest. This project still builds a debug APK for source validation. It must not replace an installed release until feature parity, release signing certificate match, ABI checks and physical-device tests are complete. The legacy reconstruction pipeline remains the production fallback during migration.
