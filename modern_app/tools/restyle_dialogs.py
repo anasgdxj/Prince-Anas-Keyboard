@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restyle the main legacy HomeActivity dialogs in Prince Anas navy/gold.
+"""Restyle the main legacy HomeActivity dialogs in the carbon/amber design.
 
 The script changes only presentation attributes and drawable references. It
 asserts that every legacy view ID, view class, text value, onClick name and
@@ -82,31 +82,31 @@ def write_drawables(res: Path) -> None:
         "pa_dialog_panel.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{RAISED}" android:endColor="{SURFACE}" />
-    <corners android:radius="22dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_logo_panel.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="{SURFACE}" />
-    <corners android:radius="18dp" />
-    <stroke android:width="1dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_item.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF34425A" />
-            <corners android:radius="13dp" />
-            <stroke android:width="1.5dp" android:color="{GOLD}" />
+            <solid android:color="#FF252B35" />
+            <corners android:radius="12dp" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="{RAISED}" />
-            <corners android:radius="13dp" />
-            <stroke android:width="1dp" android:color="#FF65563A" />
+            <corners android:radius="12dp" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
 </selector>
@@ -115,7 +115,7 @@ def write_drawables(res: Path) -> None:
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="{MIDNIGHT}" />
     <corners android:radius="12dp" />
-    <stroke android:width="1dp" android:color="{GOLD}" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_confirm.xml": f'''<?xml version="1.0" encoding="utf-8"?>
