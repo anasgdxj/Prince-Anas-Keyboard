@@ -484,6 +484,19 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `app backup preserves explicit legacy return-to-setup click state`() {
+        val content = AppBackupCodec.encode(
+            settings = KeyboardSettings(),
+            firstRun = FirstRunPreferences(click = "2", skipNextTime = false),
+            shortcuts = emptyList(),
+        )
+
+        val restored = AppBackupCodec.decode(content)
+        assertEquals("2", restored.firstRun.click)
+        assertFalse(restored.firstRun.skipNextTime)
+    }
+
+    @Test
     fun `long press alternates cover key Arabic and English keys`() {
         assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["ا"]?.contains("أ") == true)
         assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["ا"]?.contains("إ") == true)

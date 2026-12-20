@@ -159,8 +159,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportAppBackup(): String = AppBackupCodec.encode(
         settings = _uiState.value.settings,
-        firstRun = FirstRunPreferences(
-            click = if (_uiState.value.skipSetupNextTime) "1" else "0",
+        firstRun = settingsStore.loadFirstRunPreferences().copy(
             skipNextTime = _uiState.value.skipSetupNextTime,
         ),
         shortcuts = autotextRepository.getAll(),
@@ -173,6 +172,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsStore.saveFirstRunPreferences(backup.firstRun)
         _uiState.update {
             it.copy(
+                currentPage = if (backup.firstRun.click == "1") PageId.HOME else PageId.SETUP,
                 settings = backup.settings,
                 skipSetupNextTime = backup.firstRun.skipNextTime,
                 shortcuts = restoredShortcuts,

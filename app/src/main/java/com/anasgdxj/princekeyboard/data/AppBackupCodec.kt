@@ -104,7 +104,7 @@ object AppBackupCodec {
         val firstRunObject = root.optJSONObject("first_run")
             ?: throw IllegalArgumentException("النسخة الاحتياطية لا تحتوي حالة الإعداد الأولي.")
         val click = firstRunObject.requiredString("click")
-        if (click != "0" && click != "1") {
+        if (click != "0" && click != "1" && click != "2") {
             throw IllegalArgumentException("حالة الإعداد الأولي غير صالحة.")
         }
         val firstRun = FirstRunPreferences(
