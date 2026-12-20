@@ -122,16 +122,10 @@ public final class LauncherUi {
         hero.setPadding(dp(activity, 18), dp(activity, 18), dp(activity, 18), dp(activity, 18));
         hero.setBackground(round(SURFACE, dp(activity, 24)));
 
-        ImageView emblem = new ImageView(activity);
-        emblem.setImageBitmap(BrandMark.create());
-        emblem.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        emblem.setContentDescription("شعار البرنس أنس");
-        hero.addView(emblem, new LinearLayout.LayoutParams(dp(activity, 92), dp(activity, 92)));
-
         TextView welcome = text(activity, View.NO_ID, "ابدأ تجربة كتابة أكثر سلاسة", 19, IVORY, true);
         welcome.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams welcomeParams = new LinearLayout.LayoutParams(-1, -2);
-        welcomeParams.topMargin = dp(activity, 10);
+        welcomeParams.topMargin = dp(activity, 2);
         hero.addView(welcome, welcomeParams);
 
         TextView hint = text(activity, View.NO_ID,
@@ -247,7 +241,7 @@ public final class LauncherUi {
         LinearLayout card = linear(a, containerId, LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(a, 9), dp(a, compact ? 12 : 14), dp(a, 9), dp(a, compact ? 12 : 14));
-        card.setBackground(round(RAISED, dp(a, 18)));
+        card.setBackground(round(SURFACE, dp(a, 16)));
         card.setMinimumHeight(dp(a, compact ? 118 : 128));
         card.setClickable(true);
         card.setFocusable(true);
