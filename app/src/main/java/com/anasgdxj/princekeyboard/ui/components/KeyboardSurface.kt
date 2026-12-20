@@ -1,0 +1,485 @@
+package com.anasgdxj.princekeyboard.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import com.anasgdxj.princekeyboard.R
+import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.KeyboardThemeId
+import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
+
+/**
+ * Shared Jetpack Compose keyboard surface used by BOTH the in-app preview workbench
+ * and the real system-wide [com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService].
+ * Includes long-press alternate character pickers for Arabic variants/diacritics and English digits/accents.
+ */
+@Composable
+fun KeyboardSurface(
+    settings: KeyboardSettings,
+    arabic: Boolean,
+    shifted: Boolean,
+    symbols: Boolean,
+    candidates: List<String>,
+    dictReady: Boolean,
+    onBoardSizeChanged: (IntSize) -> Unit = {},
+    onCharacterKey: (output: String, rowIndex: Int, keyIndex: Int, rowCount: Int) -> Unit,
+    onCandidateClick: (String) -> Unit,
+    onShiftClick: () -> Unit,
+    onSymbolsClick: () -> Unit,
+    onLanguageClick: () -> Unit,
+    onSpaceClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    onEnterClick: () -> Unit,
+    applyOuterBorder: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val theme = KeyboardConstants.getThemeOption(settings.keyboardTheme)
+    val safeKeyHeightDp = settings.keyHeightDp.coerceIn(40, 60)
+    val rows = when {
+        symbols -> KeyboardConstants.SYMBOL_ROWS
+        arabic -> KeyboardConstants.ARABIC_ROWS
+        else -> KeyboardConstants.ENGLISH_ROWS
+    }
+    val digits = if (arabic) KeyboardConstants.ARABIC_DIGITS else KeyboardConstants.LATIN_DIGITS
+
+    val boardBorder = if (settings.keyboardTheme == KeyboardThemeId.CERAMIC) {
+        PrinceColors.CeramicBorder
+    } else {
+        PrinceColors.DarkBoardBorder
+    }
+
+    val shape = if (applyOuterBorder) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp)
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(theme.background)
+                .then(
+                    if (applyOuterBorder) Modifier.border(1.dp, boardBorder, shape) else Modifier,
+                )
+                .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 6.dp)
+                .onSizeChanged(onBoardSizeChanged),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            // Candidate Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 38.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!arabic && !symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
+                    candidates.take(5).forEachIndexed { idx, candidate ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(theme.candidate)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(),
+                                ) { onCandidateClick(candidate) }
+                                .padding(horizontal = 4.dp)
+                                .testTag("candidate_chip_$idx"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = candidate,
+                                color = theme.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when {
+                                    arabic -> R.string.workbench_strip_ar
+                                    symbols -> R.string.workbench_strip_symbols
+                                    !settings.suggestionsEnabled -> R.string.workbench_strip_off
+                                    dictReady -> R.string.workbench_strip_ready
+                                    else -> R.string.workbench_strip_loading
+                                },
+                            ),
+                            color = theme.text.copy(alpha = 0.6f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // Optional Number Row
+            if (settings.numberRowEnabled && !symbols) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    digits.forEachIndexed { index, digit ->
+                        KeyCap(
+                            label = digit,
+                            height = safeKeyHeightDp.dp,
+                            backgroundColor = theme.key,
+                            textColor = theme.text,
+                            accentColor = theme.accent,
+                            popupBackground = theme.candidate,
+                            fontSize = 15,
+                            alternates = emptyList(),
+                            onClick = { onCharacterKey(digit, -1, index, digits.size) },
+                            onAlternateSelected = {},
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("key_digit_$index"),
+                        )
+                    }
+                }
+            }
+
+            // Letter / Symbol Rows
+            rows.forEachIndexed { rowIndex, row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    row.forEachIndexed { keyIndex, key ->
+                        val output = if (!arabic && !symbols && shifted) {
+                            key.uppercase()
+                        } else {
+                            key
+                        }
+                        val alternates = if (symbols) {
+                            emptyList()
+                        } else {
+                            KeyboardConstants.LONG_PRESS_ALTERNATES[key.lowercase()].orEmpty()
+                        }
+                        val hintLabel = if (!symbols && !arabic && rowIndex == 0 && alternates.isNotEmpty()) {
+                            alternates.first()
+                        } else {
+                            null
+                        }
+
+                        KeyCap(
+                            label = output,
+                            hintLabel = hintLabel,
+                            height = safeKeyHeightDp.dp,
+                            backgroundColor = theme.key,
+                            textColor = theme.text,
+                            accentColor = theme.accent,
+                            popupBackground = theme.candidate,
+                            fontSize = 16,
+                            alternates = alternates,
+                            onClick = { onCharacterKey(output, rowIndex, keyIndex, row.size) },
+                            onAlternateSelected = { alt ->
+                                val committed = if (!arabic && !symbols && shifted && alt.length == 1 && alt[0].isLetter()) {
+                                    alt.uppercase()
+                                } else {
+                                    alt
+                                }
+                                onCharacterKey(committed, rowIndex, keyIndex, row.size)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("key_${rowIndex}_$keyIndex"),
+                        )
+                    }
+                }
+            }
+
+            // Bottom Control Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val shiftCd = stringResource(R.string.workbench_key_shift_cd)
+                KeyCap(
+                    label = "⇧",
+                    height = safeKeyHeightDp.dp,
+                    backgroundColor = if (shifted) theme.accent else theme.candidate,
+                    textColor = if (shifted) theme.background else theme.accent,
+                    accentColor = theme.accent,
+                    popupBackground = theme.candidate,
+                    fontSize = 16,
+                    alternates = emptyList(),
+                    onClick = onShiftClick,
+                    onAlternateSelected = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = shiftCd }
+                        .testTag("key_shift"),
+                )
+
+                KeyCap(
+                    label = if (symbols) "ABC" else "؟123",
+                    height = safeKeyHeightDp.dp,
+                    backgroundColor = theme.key,
+                    textColor = theme.text,
+                    accentColor = theme.accent,
+                    popupBackground = theme.candidate,
+                    fontSize = 12,
+                    alternates = emptyList(),
+                    onClick = onSymbolsClick,
+                    onAlternateSelected = {},
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .testTag("key_symbols"),
+                )
+
+                val langCd = stringResource(R.string.workbench_key_lang_cd)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(safeKeyHeightDp.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(theme.candidate)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(),
+                            onClick = onLanguageClick,
+                        )
+                        .semantics { contentDescription = langCd }
+                        .testTag("key_language"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = theme.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                KeyCap(
+                    label = stringResource(R.string.workbench_key_space),
+                    height = safeKeyHeightDp.dp,
+                    backgroundColor = theme.key,
+                    textColor = theme.text,
+                    accentColor = theme.accent,
+                    popupBackground = theme.candidate,
+                    fontSize = 13,
+                    alternates = emptyList(),
+                    onClick = onSpaceClick,
+                    onAlternateSelected = {},
+                    modifier = Modifier
+                        .weight(3.8f)
+                        .testTag("key_space"),
+                )
+
+                val deleteCd = stringResource(R.string.workbench_key_delete_cd)
+                Box(
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(safeKeyHeightDp.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(theme.candidate)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(),
+                            onClick = onDeleteClick,
+                        )
+                        .semantics { contentDescription = deleteCd }
+                        .testTag("key_delete"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = null,
+                        tint = theme.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                val enterCd = stringResource(R.string.workbench_key_enter_cd)
+                Box(
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(safeKeyHeightDp.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(theme.candidate)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(),
+                            onClick = onEnterClick,
+                        )
+                        .semantics { contentDescription = enterCd }
+                        .testTag("key_enter"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
+                        contentDescription = null,
+                        tint = theme.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun KeyCap(
+    label: String,
+    height: Dp,
+    backgroundColor: Color,
+    textColor: Color,
+    accentColor: Color,
+    popupBackground: Color,
+    fontSize: Int,
+    alternates: List<String>,
+    onClick: () -> Unit,
+    onAlternateSelected: (String) -> Unit,
+    hintLabel: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    var showPopup by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(RoundedCornerShape(9.dp))
+                .background(backgroundColor)
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(),
+                    onClick = onClick,
+                    onLongClick = if (alternates.isNotEmpty()) {
+                        {
+                            if (alternates.size == 1) {
+                                onAlternateSelected(alternates.first())
+                            } else {
+                                showPopup = true
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (hintLabel != null) {
+                Text(
+                    text = hintLabel,
+                    color = textColor.copy(alpha = 0.45f),
+                    fontSize = 9.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 2.dp, end = 4.dp),
+                )
+            }
+            Text(
+                text = label,
+                color = textColor,
+                fontSize = fontSize.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+
+        if (showPopup && alternates.isNotEmpty()) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, -140),
+                onDismissRequest = { showPopup = false },
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = popupBackground,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+                    shadowElevation = 8.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        alternates.forEach { alt ->
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(backgroundColor)
+                                    .clickable {
+                                        showPopup = false
+                                        onAlternateSelected(alt)
+                                    }
+                                    .testTag("popup_alt_$alt"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = alt,
+                                    color = textColor,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

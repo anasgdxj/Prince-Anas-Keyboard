@@ -18,13 +18,19 @@
 
     <!-- Setup Screen -->
     <string name="setup_title">مرحباً بك في كيبورد البرنس أنس</string>
-    <string name="setup_description">فعّل لوحة المفاتيح أو اختبر تخطيطها ومظهرها ومحرك الاقتراحات مباشرة هنا في التطبيق.</string>
-    <string name="setup_enable_try">تفعيل وتجربة لوحة المفاتيح</string>
+    <string name="setup_description">فعّل لوحة المفاتيح من إعدادات النظام للكتابة في جميع التطبيقات، أو اختبر تخطيطها ومظهرها ومحرك الاقتراحات مباشرة هنا.</string>
+    <string name="setup_enable_try">تفعيل كيبورد البرنس أنس</string>
     <string name="setup_select_keyboard">اختيار كيبورد البرنس أنس</string>
     <string name="setup_skip_next_time">لا تعرض هذه الصفحة عند فتح التطبيق لاحقاً</string>
     <string name="setup_continue">متابعة إلى لوحة التحكم</string>
-    <string name="setup_toast_enabled">تم تفعيل لوحة التجربة المباشرة بالأسفل.</string>
-    <string name="setup_toast_ready">لوحة البرنس أنس جاهزة للكتابة في حقل الاختبار.</string>
+    <string name="setup_toast_enabled">افتح إعدادات لوحات المفاتيح لتفعيل كيبورد البرنس أنس.</string>
+    <string name="setup_toast_ready">اختر كيبورد البرنس أنس من قائمة لوحات المفاتيح.</string>
+    <string name="setup_status_enabled">مفعّلة في إعدادات النظام</string>
+    <string name="setup_status_not_enabled">غير مفعّلة بعد في إعدادات النظام</string>
+    <string name="setup_status_selected">مختارة كلوحة افتراضية</string>
+    <string name="setup_status_not_selected">غير مختارة كلوحة افتراضية بعد</string>
+    <string name="ime_subtype_arabic">العربية</string>
+    <string name="ime_subtype_english">English (US)</string>
 
     <!-- Home Screen -->
     <string name="home_manage_title">إدارة لوحة المفاتيح</string>

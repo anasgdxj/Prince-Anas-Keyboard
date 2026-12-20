@@ -1,0 +1,478 @@
+package com.anasgdxj.princekeyboard.ime
+
+import android.inputmethodservice.InputMethodService
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.data.AutotextRepository
+import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
+import com.anasgdxj.princekeyboard.engine.KeyFeedback
+import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
+import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
+import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
+import com.anasgdxj.princekeyboard.ui.components.KeyboardSurface
+import com.anasgdxj.princekeyboard.ui.theme.PrinceAnasTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * System-wide Android [InputMethodService] backed by Jetpack Compose UI,
+ * authentic LatinIME Format v1 binary dictionaries, proximity-grid typo correction,
+ * and autotext shortcut expansion over [InputConnection].
+ */
+class PrinceAnasInputMethodService :
+    InputMethodService(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override val lifecycle: Lifecycle
+        get() = lifecycleRegistry
+
+    override val viewModelStore: ViewModelStore
+        get() = store
+
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateRegistryController.savedStateRegistry
+
+    private lateinit var settingsStore: SettingsStore
+    private lateinit var autotextRepository: AutotextRepository
+    private lateinit var dictionaryEngine: BinaryDictionaryEngine
+    private lateinit var keyFeedback: KeyFeedback
+
+    private var settingsState by mutableStateOf(KeyboardSettings())
+    private var arabicState by mutableStateOf(true)
+    private var shiftedState by mutableStateOf(false)
+    private var symbolsState by mutableStateOf(false)
+    private var dictReadyState by mutableStateOf(false)
+    private var candidatesState by mutableStateOf<List<String>>(emptyList())
+    private var boardSizeState by mutableStateOf(IntSize.Zero)
+
+    private var typedWord = ""
+    private var typedCodes: List<List<Int>> = emptyList()
+    private var proximityLayout: LatinImeProximityLayout? = null
+    private var currentEditorInfo: EditorInfo? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateRegistryController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+
+        settingsStore = SettingsStore(applicationContext)
+        autotextRepository = AutotextRepository(applicationContext)
+        dictionaryEngine = BinaryDictionaryEngine()
+        keyFeedback = KeyFeedback(applicationContext)
+
+        settingsState = settingsStore.loadKeyboardSettings()
+        arabicState = settingsState.arabic
+
+        serviceScope.launch {
+            dictReadyState = dictionaryEngine.ensureLoaded(applicationContext)
+        }
+    }
+
+    override fun onCreateInputView(): View {
+        val decorView = window?.window?.decorView
+        decorView?.setViewTreeLifecycleOwner(this)
+        decorView?.setViewTreeViewModelStoreOwner(this)
+        decorView?.setViewTreeSavedStateRegistryOwner(this)
+
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+
+        return ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycle))
+            setViewTreeLifecycleOwner(this@PrinceAnasInputMethodService)
+            setViewTreeViewModelStoreOwner(this@PrinceAnasInputMethodService)
+            setViewTreeSavedStateRegistryOwner(this@PrinceAnasInputMethodService)
+
+            setContent {
+                PrinceAnasTheme {
+                    val activeSettings = settingsState
+                    val activeArabic = arabicState
+                    val activeSymbols = symbolsState
+                    val boardSize = boardSizeState
+
+                    androidx.compose.runtime.LaunchedEffect(
+                        boardSize.width,
+                        boardSize.height,
+                        activeArabic,
+                        activeSymbols,
+                        activeSettings.keyHeightDp,
+                        activeSettings.numberRowEnabled,
+                    ) {
+                        val built = buildProximity(
+                            width = boardSize.width,
+                            height = boardSize.height,
+                            arabic = activeArabic,
+                            symbols = activeSymbols,
+                            keyHeightDp = activeSettings.keyHeightDp,
+                            numberRowEnabled = activeSettings.numberRowEnabled,
+                        )
+                        proximityLayout = built
+                        dictionaryEngine.updateProximityLayout(built)
+                    }
+
+                    KeyboardSurface(
+                        settings = activeSettings,
+                        arabic = activeArabic,
+                        shifted = shiftedState,
+                        symbols = activeSymbols,
+                        candidates = candidatesState,
+                        dictReady = dictReadyState,
+                        applyOuterBorder = false,
+                        onBoardSizeChanged = { boardSizeState = it },
+                        onCharacterKey = { output, rowIndex, keyIndex, rowCount ->
+                            handleCharacterKey(output, rowIndex, keyIndex, rowCount)
+                        },
+                        onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
+                        onShiftClick = {
+                            triggerFeedback()
+                            shiftedState = !shiftedState
+                        },
+                        onSymbolsClick = {
+                            triggerFeedback()
+                            symbolsState = !symbolsState
+                            shiftedState = false
+                            clearComposing()
+                        },
+                        onLanguageClick = { handleLanguageToggle() },
+                        onSpaceClick = { handleSpaceKey() },
+                        onDeleteClick = { handleDeleteKey() },
+                        onEnterClick = { handleEnterKey() },
+                        modifier = Modifier.navigationBarsPadding(),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        currentEditorInfo = info
+        val latest = settingsStore.loadKeyboardSettings()
+        settingsState = latest
+        arabicState = latest.arabic
+        shiftedState = false
+        symbolsState = false
+        clearComposing()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        clearComposing()
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED) &&
+            lifecycleRegistry.currentState != Lifecycle.State.RESUMED
+        ) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        }
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        if (::dictionaryEngine.isInitialized) {
+            dictionaryEngine.close()
+        }
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        }
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        store.clear()
+        super.onDestroy()
+    }
+
+    internal var inputConnectionOverrideForTest: InputConnection? = null
+    internal val currentCandidatesForTest: List<String> get() = candidatesState
+    internal val isArabicForTest: Boolean get() = arabicState
+    internal val isSymbolsForTest: Boolean get() = symbolsState
+    internal val isShiftedForTest: Boolean get() = shiftedState
+    internal val isDictReadyForTest: Boolean get() = dictReadyState
+    internal val engineModeForTest: String get() = dictionaryEngine.engineModeLabel
+
+    internal fun activeConnection(): InputConnection? =
+        inputConnectionOverrideForTest ?: currentInputConnection
+
+    internal suspend fun ensureDictionariesLoadedForTest(): Boolean {
+        val loaded = dictionaryEngine.ensureLoaded(applicationContext)
+        dictReadyState = loaded
+        return loaded
+    }
+
+    internal fun setEditorInfoForTest(info: EditorInfo?) {
+        currentEditorInfo = info
+    }
+
+    internal fun triggerCharacterForTest(output: String) {
+        handleCharacterKey(output, 0, 0, 10)
+    }
+
+    internal fun triggerSpaceForTest() = handleSpaceKey()
+    internal fun triggerDeleteForTest() = handleDeleteKey()
+    internal fun triggerEnterForTest() = handleEnterKey()
+    internal fun triggerLanguageToggleForTest() = handleLanguageToggle()
+    internal fun triggerSymbolsToggleForTest() {
+        symbolsState = !symbolsState
+        shiftedState = false
+        clearComposing()
+    }
+    internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
+    internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
+        val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
+        handleCharacterKey(alt, 0, 0, 10)
+    }
+
+    private fun triggerFeedback() {
+        keyFeedback.trigger(
+            soundEnabled = settingsState.soundEnabled,
+            vibrationEnabled = settingsState.vibrationEnabled,
+        )
+    }
+
+    private fun clearComposing() {
+        typedWord = ""
+        typedCodes = emptyList()
+        candidatesState = emptyList()
+    }
+
+    private fun refreshSuggestions() {
+        candidatesState = if (!settingsState.suggestionsEnabled || typedWord.isEmpty() || !dictReadyState) {
+            emptyList()
+        } else {
+            dictionaryEngine.getSuggestions(typedWord, typedCodes)
+        }
+    }
+
+    private fun handleCharacterKey(output: String, rowIndex: Int, keyIndex: Int, rowCount: Int) {
+        triggerFeedback()
+        val ic = activeConnection() ?: return
+        ic.commitText(output, 1)
+
+        val isLatinLetter = output.length == 1 && output[0].isLetter() && output[0].code in 65..122
+        if (isLatinLetter && settingsState.suggestionsEnabled && !arabicState && !symbolsState) {
+            val lowerCode = output[0].lowercaseChar().code
+            val layout = proximityLayout
+            val alternatives = if (layout != null && boardSizeState.width > 0) {
+                val safeKeyHeightDp = settingsState.keyHeightDp.coerceIn(40, 60)
+                val hPad = 4
+                val vPad = 8
+                val hGap = 3
+                val vGap = 5
+                val candidateHeight = 36
+                val rowOffset = if (settingsState.numberRowEnabled) 1 else 0
+                val usableWidth = (boardSizeState.width - 2 * hPad - (rowCount - 1) * hGap)
+                    .coerceAtLeast(rowCount)
+                val keyWidth = (usableWidth / rowCount).coerceAtLeast(1)
+                val x = hPad + keyIndex * (keyWidth + hGap) + keyWidth / 2
+                val y = vPad + candidateHeight + vGap +
+                    (rowIndex + rowOffset) * (safeKeyHeightDp + vGap) + safeKeyHeightDp / 2
+                layout.proximityCodesAt(x, y, lowerCode)
+            } else {
+                listOf(lowerCode)
+            }
+            typedWord += output
+            typedCodes = typedCodes + listOf(alternatives)
+            refreshSuggestions()
+        } else {
+            clearComposing()
+        }
+    }
+
+    private fun handleSpaceKey() {
+        triggerFeedback()
+        val ic = activeConnection() ?: return
+        val beforeCursor = ic.getTextBeforeCursor(256, 0)?.toString().orEmpty()
+        val shortcut = Regex("\\S+$").find(beforeCursor)?.value.orEmpty()
+        val expansion = if (shortcut.isNotEmpty()) {
+            autotextRepository.findExpansion(shortcut)
+        } else {
+            null
+        }
+
+        val updatedBeforeSpace = if (expansion != null) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(shortcut.length, 0)
+            ic.commitText("$expansion ", 1)
+            ic.endBatchEdit()
+            beforeCursor.dropLast(shortcut.length) + expansion
+        } else {
+            ic.commitText(" ", 1)
+            beforeCursor
+        }
+
+        val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
+        typedWord = ""
+        typedCodes = emptyList()
+        candidatesState = if (settingsState.suggestionsEnabled && previousWord.isNotEmpty() && dictReadyState) {
+            dictionaryEngine.getBigrams(previousWord)
+        } else {
+            emptyList()
+        }
+    }
+
+    private fun handleCandidateCommit(candidate: String) {
+        triggerFeedback()
+        val ic = activeConnection() ?: return
+        ic.beginBatchEdit()
+        if (typedWord.isNotEmpty()) {
+            val beforeCursor = ic.getTextBeforeCursor(typedWord.length, 0)?.toString().orEmpty()
+            if (beforeCursor == typedWord) {
+                ic.deleteSurroundingText(typedWord.length, 0)
+                ic.commitText(candidate, 1)
+            } else {
+                ic.commitText("$candidate ", 1)
+            }
+        } else {
+            ic.commitText("$candidate ", 1)
+        }
+        ic.endBatchEdit()
+
+        typedWord = ""
+        typedCodes = emptyList()
+        candidatesState = if (settingsState.suggestionsEnabled && dictReadyState) {
+            dictionaryEngine.getBigrams(candidate)
+        } else {
+            emptyList()
+        }
+    }
+
+    private fun handleDeleteKey() {
+        triggerFeedback()
+        val ic = activeConnection() ?: return
+        deleteLastCodePoint(ic)
+
+        if (typedWord.isNotEmpty()) {
+            typedWord = typedWord.dropLast(1)
+            typedCodes = typedCodes.dropLast(1)
+            refreshSuggestions()
+        } else {
+            candidatesState = emptyList()
+        }
+    }
+
+    private fun deleteLastCodePoint(ic: InputConnection) {
+        val selected = ic.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) {
+            ic.commitText("", 1)
+            return
+        }
+        val before = ic.getTextBeforeCursor(2, 0)?.toString()
+        if (!before.isNullOrEmpty()) {
+            val cp = Character.codePointBefore(before, before.length)
+            ic.deleteSurroundingText(Character.charCount(cp), 0)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
+    }
+
+    private fun handleEnterKey() {
+        triggerFeedback()
+        val ic = activeConnection() ?: return
+        clearComposing()
+        val info = currentEditorInfo
+        val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        val noEnterAction = info != null && (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val canPerformAction = !noEnterAction && actionId != EditorInfo.IME_ACTION_NONE &&
+            actionId != EditorInfo.IME_ACTION_UNSPECIFIED
+
+        if (canPerformAction) {
+            if (!ic.performEditorAction(actionId)) {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            }
+        } else {
+            ic.commitText("\n", 1)
+        }
+    }
+
+    private fun handleLanguageToggle() {
+        triggerFeedback()
+        val nextArabic = !arabicState
+        arabicState = nextArabic
+        symbolsState = false
+        shiftedState = false
+        clearComposing()
+        val nextSettings = settingsState.copy(arabic = nextArabic)
+        settingsState = nextSettings
+        settingsStore.saveKeyboardSettings(nextSettings)
+    }
+
+    private fun buildProximity(
+        width: Int,
+        height: Int,
+        arabic: Boolean,
+        symbols: Boolean,
+        keyHeightDp: Int,
+        numberRowEnabled: Boolean,
+    ): LatinImeProximityLayout? {
+        if (width <= 0 || height <= 0 || arabic || symbols) return null
+        val safeKeyHeightDp = keyHeightDp.coerceIn(40, 60)
+        val hPad = 4
+        val vPad = 8
+        val hGap = 3
+        val vGap = 5
+        val candidateHeight = 36
+        val rowOffset = if (numberRowEnabled) 1 else 0
+        val positions = mutableListOf<LatinImeKeyPosition>()
+
+        KeyboardConstants.ENGLISH_ROWS.forEachIndexed { rowIndex, row ->
+            val usableWidth = (width - 2 * hPad - (row.size - 1) * hGap).coerceAtLeast(row.size)
+            val keyWidth = (usableWidth / row.size).coerceAtLeast(1)
+            row.forEachIndexed { keyIndex, letter ->
+                positions.add(
+                    LatinImeKeyPosition(
+                        charCode = letter[0].code,
+                        centerX = hPad + keyIndex * (keyWidth + hGap) + keyWidth / 2,
+                        centerY = vPad + candidateHeight + vGap +
+                            (rowIndex + rowOffset) * (safeKeyHeightDp + vGap) +
+                            safeKeyHeightDp / 2,
+                        width = keyWidth,
+                        height = safeKeyHeightDp,
+                    ),
+                )
+            }
+        }
+        return buildLatinImeProximityLayout(width, height, positions)
+    }
+}

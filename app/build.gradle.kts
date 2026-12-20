@@ -4,15 +4,33 @@ plugins {
 }
 
 android {
-    namespace = "com.example"
+    namespace = "com.anasgdxj.princekeyboard"
     compileSdk = 36
+    ndkVersion = "26.3.11579264"
 
     defaultConfig {
-        applicationId = "com.aistudio.princekeyboard.rpnkzt"
+        applicationId = "com.anasgdxj.princekeyboard"
         minSdk = 24
         targetSdk = 36
         versionCode = 2
         versionName = "1.1.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++11"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/latinime_legacy/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {
@@ -34,7 +52,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debugConfig")
+            // Intentionally unsigned until the original release keystore is provided.
         }
     }
 
@@ -53,6 +71,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -69,4 +93,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.robolectric)
 }

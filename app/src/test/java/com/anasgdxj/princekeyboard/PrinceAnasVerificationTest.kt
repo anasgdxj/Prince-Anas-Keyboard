@@ -1,0 +1,297 @@
+package com.anasgdxj.princekeyboard
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.XmlResourceParser
+import android.os.Looper
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import androidx.test.core.app.ApplicationProvider
+import org.robolectric.Shadows
+import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.data.AutotextRepository
+import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.KeyboardThemeId
+import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
+import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
+import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class PrinceAnasVerificationTest {
+
+    @Test
+    fun `package identity and version match requirements`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("com.anasgdxj.princekeyboard", context.packageName)
+        assertEquals("com.anasgdxj.princekeyboard", BuildConfig.APPLICATION_ID)
+        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals("كيبورد البرنس أنس", context.getString(R.string.app_name))
+        assertFalse(BuildConfig.APPLICATION_ID.contains("example"))
+        assertFalse(BuildConfig.APPLICATION_ID.contains("aistudio"))
+    }
+
+    @Test
+    fun `manifest declares required permissions and IME service registration`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+
+        val pkgInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        val requested = pkgInfo.requestedPermissions?.toSet().orEmpty()
+        assertTrue("INTERNET permission must be declared", requested.contains(Manifest.permission.INTERNET))
+        assertTrue("VIBRATE permission must be declared", requested.contains(Manifest.permission.VIBRATE))
+
+        val component = ComponentName(context, PrinceAnasInputMethodService::class.java)
+        val serviceInfo = pm.getServiceInfo(component, PackageManager.GET_META_DATA)
+        assertTrue("IME service must be exported", serviceInfo.exported)
+        assertEquals("android.permission.BIND_INPUT_METHOD", serviceInfo.permission)
+        assertNotNull("Service metadata must be present", serviceInfo.metaData)
+        assertEquals(R.xml.method, serviceInfo.metaData.getInt("android.view.im"))
+
+        val imeIntent = Intent("android.view.InputMethod")
+        val resolved = pm.queryIntentServices(imeIntent, PackageManager.GET_META_DATA)
+        assertTrue(
+            "InputMethod intent must resolve PrinceAnasInputMethodService",
+            resolved.any {
+                it.serviceInfo.packageName == "com.anasgdxj.princekeyboard" &&
+                    it.serviceInfo.name == PrinceAnasInputMethodService::class.java.name
+            },
+        )
+
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        assertNotNull("InputMethodManager system service must be reachable", imm)
+    }
+
+    @Test
+    fun `method xml defines Arabic and English subtypes`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val parser: XmlResourceParser = context.resources.getXml(R.xml.method)
+        var settingsActivity: String? = null
+        val locales = mutableListOf<String>()
+
+        var eventType = parser.eventType
+        while (eventType != XmlResourceParser.END_DOCUMENT) {
+            if (eventType == XmlResourceParser.START_TAG) {
+                when (parser.name) {
+                    "input-method" -> {
+                        settingsActivity = parser.getAttributeValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "settingsActivity",
+                        )
+                    }
+                    "subtype" -> {
+                        val locale = parser.getAttributeValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "imeSubtypeLocale",
+                        )
+                        if (locale != null) locales.add(locale)
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+        parser.close()
+
+        assertEquals("com.anasgdxj.princekeyboard.MainActivity", settingsActivity)
+        assertTrue("Missing Arabic subtype", locales.contains("ar"))
+        assertTrue("Missing English subtype", locales.contains("en_US"))
+    }
+
+    @Test
+    fun `authentic binary dictionaries exist and report engine mode honestly`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dictFiles = listOf(
+            "dictionaries/raw_en_binary.dict",
+            "dictionaries/raw-en_en_binary.dict",
+        )
+        for (path in dictFiles) {
+            val bytes = context.assets.open(path).use { it.readBytes() }
+            assertTrue("$path should not be empty", bytes.size > 100_000)
+            val magic = ((bytes[0].toInt() and 0xFF) shl 8) + (bytes[1].toInt() and 0xFF)
+            assertEquals("$path magic header must be 0x78B1", 0x78B1, magic)
+        }
+
+        val engine = BinaryDictionaryEngine()
+        assertTrue("BinaryDictionaryEngine must load bundled dictionaries", engine.ensureLoaded(context))
+        assertEquals(NativeBinaryDictionary.isNativeLibraryLoaded(), engine.isNativeActive)
+        if (!engine.isNativeActive) {
+            assertTrue(
+                "Host JVM fallback must report honestly: ${engine.engineModeLabel}",
+                engine.engineModeLabel.contains("Fallback"),
+            )
+        }
+
+        val suggestions = engine.getSuggestions("hel", listOf(listOf('h'.code), listOf('e'.code), listOf('l'.code)))
+        assertTrue("Expected non-empty suggestions for 'hel'", suggestions.isNotEmpty())
+        assertTrue(
+            "Expected suggestions starting with 'hel': $suggestions",
+            suggestions.any { it.startsWith("hel", ignoreCase = true) },
+        )
+        engine.close()
+    }
+
+    @Test
+    fun `IME service types Arabic and English, deletes, toggles, expands shortcuts, and handles long press`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settingsStore = SettingsStore(context)
+        settingsStore.saveKeyboardSettings(
+            KeyboardSettings(
+                arabic = true,
+                suggestionsEnabled = true,
+                vibrationEnabled = false,
+                soundEnabled = false,
+            ),
+        )
+        val autotextRepo = AutotextRepository(context)
+        autotextRepo.save("س", "السلام عليكم ورحمة الله")
+
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        val service = controller.get()
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (!service.isDictReadyForTest && System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(25)
+        }
+        assertTrue("IME dictionaries must load (${service.engineModeForTest})", service.isDictReadyForTest)
+
+        val editText = EditText(context).apply {
+            setText("", android.widget.TextView.BufferType.EDITABLE)
+        }
+        var lastEditorAction: Int? = null
+        val ic = object : BaseInputConnection(editText, true) {
+            override fun getEditable() = editText.text
+            override fun performEditorAction(editorAction: Int): Boolean {
+                lastEditorAction = editorAction
+                return true
+            }
+        }
+        service.inputConnectionOverrideForTest = ic
+
+        // 1. Arabic typing + delete
+        assertTrue(service.isArabicForTest)
+        listOf("م", "ر", "ح", "ب", "ا").forEach { service.triggerCharacterForTest(it) }
+        assertEquals("مرحبا", editText.text.toString())
+
+        service.triggerDeleteForTest()
+        assertEquals("مرحب", editText.text.toString())
+
+        // 2. Shortcut expansion on space
+        editText.setText("س", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(editText.text.length)
+        service.triggerSpaceForTest()
+        assertEquals("السلام عليكم ورحمة الله ", editText.text.toString())
+
+        // 3. Long-press alternates (Arabic alef forms)
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        service.triggerLongPressAlternateForTest("ا", 0)
+        service.triggerLongPressAlternateForTest("ا", 1)
+        assertEquals("أإ", editText.text.toString())
+
+        // 4. Language toggle to English + persistence
+        service.triggerLanguageToggleForTest()
+        assertFalse(service.isArabicForTest)
+        assertFalse(settingsStore.loadKeyboardSettings().arabic)
+
+        // 5. English typing + dictionary suggestions + candidate commit
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+        assertEquals("hel", editText.text.toString())
+        val candidates = service.currentCandidatesForTest
+        assertTrue("Expected live English candidates for 'hel': $candidates", candidates.isNotEmpty())
+        val chosen = candidates.first()
+        service.triggerCandidateCommitForTest(chosen)
+        assertEquals(chosen, editText.text.toString())
+
+        // 6. English long-press alternates (q -> 1, e -> 3 / é)
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0)
+        service.triggerLongPressAlternateForTest("q", 0)
+        service.triggerLongPressAlternateForTest("e", 0)
+        service.triggerLongPressAlternateForTest("e", 1)
+        assertEquals("13é", editText.text.toString())
+
+        // 7. Symbols toggle
+        assertFalse(service.isSymbolsForTest)
+        service.triggerSymbolsToggleForTest()
+        assertTrue(service.isSymbolsForTest)
+        service.triggerCharacterForTest("@")
+        assertEquals("13é@", editText.text.toString())
+        service.triggerSymbolsToggleForTest()
+        assertFalse(service.isSymbolsForTest)
+
+        // 8. Surrogate pair (emoji) deletion safety
+        editText.setText("a\uD83D\uDE00", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(editText.text.length)
+        service.triggerDeleteForTest()
+        assertEquals("a", editText.text.toString())
+
+        // 9. Enter key newline vs EditorInfo search action
+        service.setEditorInfoForTest(EditorInfo().apply { imeOptions = EditorInfo.IME_ACTION_NONE })
+        service.triggerEnterForTest()
+        assertEquals("a\n", editText.text.toString())
+
+        service.setEditorInfoForTest(EditorInfo().apply { imeOptions = EditorInfo.IME_ACTION_SEARCH })
+        service.triggerEnterForTest()
+        assertEquals(EditorInfo.IME_ACTION_SEARCH, lastEditorAction)
+
+        // Cleanup
+        autotextRepo.delete("س")
+        controller.destroy()
+    }
+
+    @Test
+    fun `long press alternates cover key Arabic and English keys`() {
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["ا"]?.contains("أ") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["ا"]?.contains("إ") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["ا"]?.contains("آ") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["q"]?.contains("1") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["p"]?.contains("0") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES["e"]?.contains("é") == true)
+        assertTrue(KeyboardConstants.LONG_PRESS_ALTERNATES.values.all { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `settings store and autotext repository persist correctly`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settingsStore = SettingsStore(context)
+        val updated = KeyboardSettings(
+            arabic = false,
+            suggestionsEnabled = true,
+            vibrationEnabled = true,
+            soundEnabled = true,
+            numberRowEnabled = true,
+            keyHeightDp = 52,
+            keyboardTheme = KeyboardThemeId.CARBON,
+        )
+        settingsStore.saveKeyboardSettings(updated)
+        assertEquals(updated, settingsStore.loadKeyboardSettings())
+
+        val repo = AutotextRepository(context)
+        repo.save("س", "السلام عليكم ورحمة الله")
+        assertEquals("السلام عليكم ورحمة الله", repo.findExpansion("س"))
+        val csv = repo.exportCsv()
+        assertTrue(csv.contains("key,value"))
+        assertTrue(csv.contains("س"))
+        repo.delete("س")
+        assertEquals(null, repo.findExpansion("س"))
+    }
+}

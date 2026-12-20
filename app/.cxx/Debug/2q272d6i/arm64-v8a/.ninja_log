@@ -1,0 +1,11 @@
+# ninja log v5
+7	220	1797792216631442457	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/jni/jni_common.cpp.o	dff781ea3f3d3221
+5	233	1797792216644798851	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/proximity_info.cpp.o	cd0f6c5409acd4c7
+3	306	1797792216718068433	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/bigram_dictionary.cpp.o	d698f67c9b11f04a
+10	402	1797792216751995314	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/unigram_dictionary.cpp.o	f51ac2d0f134f1c9
+220	435	1797792216847112572	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/char_utils.cpp.o	dfbac077734938af
+306	439	1797792216852685041	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/dictionary.cpp.o	3b14b84d8a398ed
+233	613	1797792217027095344	CMakeFiles/jni_latinime_pt2_new.dir/upstream/native/src/correction.cpp.o	51e20eee176dacc0
+1	1819	1797792218229159419	CMakeFiles/jni_latinime_pt2_new.dir/source/native/jni/com_android_inputmethod_keyboard_ProximityInfo.cpp.o	2542b901f6240a99
+2	1942	1797792218352967721	CMakeFiles/jni_latinime_pt2_new.dir/source/native/jni/com_android_inputmethod_latin_BinaryDictionary.cpp.o	3f2c21c3d0babe6e
+1942	2034	1797792218440894380	/app/applet/app/build/intermediates/cxx/Debug/2q272d6i/obj/arm64-v8a/libjni_latinime_pt2_new.so	dbbce8fc626f27fd
