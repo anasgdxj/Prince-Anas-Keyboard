@@ -154,6 +154,11 @@ def render_png(size: int, circular: bool = False) -> bytes:
     )
 
 
+def png(size: int) -> bytes:
+    """Backward-compatible square PNG API used by redesign_legacy_ui.py."""
+    return render_png(size, circular=False)
+
+
 ADAPTIVE_BG_XML = """<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient
