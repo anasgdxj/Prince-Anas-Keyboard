@@ -2,6 +2,10 @@ package com.anasgdxj.princekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.anasgdxj.princekeyboard.engine.LegacyLatinImeDictionaryAssets
@@ -18,9 +22,7 @@ class PrinceKeyboardService : InputMethodService() {
         return ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
-                androidx.compose.runtime.var candidatesState by androidx.compose.runtime.remember {
-                    androidx.compose.runtime.mutableStateOf(emptyList<String>())
-                }
+                var candidatesState by remember { mutableStateOf(emptyList<String>()) }
                 KeyboardSurface(
                     initialArabic = keyboardPreferences.getBoolean("arabic", true),
                     candidates = candidatesState,
@@ -63,7 +65,7 @@ class PrinceKeyboardService : InputMethodService() {
                     },
                     onEnter = {
                         if (!sendDefaultEditorAction(true)) {
-                            currentInputConnection?.commitText("\n", 1)
+                            currentInputConnection?.commitText("\\n", 1)
                         }
                         candidatesState = emptyList()
                     }
