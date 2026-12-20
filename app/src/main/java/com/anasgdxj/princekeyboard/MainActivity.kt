@@ -125,7 +125,7 @@ private fun PrinceAnasDashboard() {
         "themes" -> ThemesScreen(preferences) { page = "home" }
         "shortcuts" -> ShortcutsScreen(repository) { page = "home" }
         "about" -> AboutScreen { page = "home" }
-        "updates" -> UpdatesScreen { page = "home" }
+        "updates" -> UpdateCenterScreen { page = "home" }
         else -> HomeScreen(
             onSettings = { page = "settings" },
             onThemes = { page = "themes" },
@@ -579,42 +579,6 @@ private fun ShortcutsScreen(repository: AutotextRepository, onBack: () -> Unit) 
             dismissButton = {
                 TextButton(onClick = { editorVisible = false }) { Text("إلغاء", color = Muted) }
             }
-        )
-    }
-}
-
-@Composable
-private fun UpdatesScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val version = remember(context) {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "غير معروف"
-        }.getOrDefault("غير متاح")
-    }
-
-    ScreenFrame("مركز التحديثات", onBack) {
-        Column(
-            modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp))
-                .border(1.dp, Border, RoundedCornerShape(22.dp)).padding(20.dp)
-        ) {
-            Text("Prince Anas Keyboard", color = Gold, fontSize = 12.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("الإصدار الحالي: " + version, color = Ivory, fontSize = 20.sp,
-                fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            Text("لضمان سلامة التحديث، احتفظ بمعرّف التطبيق وتوقيع المطوّر ولا تحذف النسخة المثبّتة.",
-                color = Muted, fontSize = 12.sp, lineHeight = 19.sp,
-                modifier = Modifier.padding(top = 8.dp))
-        }
-        ExternalAction("قناة التحديثات الرسمية", "التنبيهات وروابط النسخ") {
-            openExternal(context, "https://t.me/PrinceAnasApp_Official")
-        }
-        ExternalAction("إصدارات GitHub", "سجل الإصدارات المنشورة") {
-            openExternal(context, "https://github.com/anasgdxj/Prince-Anas-Keyboard/releases")
-        }
-        Text(
-            "لا يتم تثبيت APK تلقائياً من داخل التطبيق حالياً. نزّل النسخة من القناة الرسمية أو صفحة الإصدارات، وتحقق من أن التوقيع يطابق النسخة المثبّتة قبل التحديث.",
-            color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
-            modifier = Modifier.padding(top = 14.dp)
         )
     }
 }
