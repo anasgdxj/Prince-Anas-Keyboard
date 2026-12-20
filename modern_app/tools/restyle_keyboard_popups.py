@@ -16,10 +16,10 @@ LATIN = "{http://schemas.android.com/apk/res-auto}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 ET.register_namespace("latin", "http://schemas.android.com/apk/res-auto")
 
-MIDNIGHT = "#FF0B1220"
-SURFACE = "#FF121D30"
-GOLD = "#FFD5B56D"
-IVORY = "#FFF4F0E6"
+MIDNIGHT = "#FF0D0F14"
+SURFACE = "#FF161922"
+GOLD = "#FFF5B742"
+IVORY = "#FFFFFFFF"
 
 def structure(root: ET.Element) -> list[tuple[str, str, str]]:
     result = []
@@ -128,8 +128,8 @@ def main() -> int:
         restyle_popup(p)
 
     report = [
-        "Standalone key preview layouts: navy/gold selector and ivory text",
-        "Mini keyboard popup panels: midnight navy gradient and champagne-gold border",
+        "Standalone key preview layouts: carbon selector and white text",
+        "Mini keyboard popup panels: carbon surface and subtle border",
         "LatinKeyboardBaseView implementation and IDs preserved",
         "Per-theme latin:keyBackground references preserved byte-for-byte",
         "Original key geometry, dimensions and view hierarchy preserved",
