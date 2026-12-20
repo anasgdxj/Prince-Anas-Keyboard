@@ -482,6 +482,47 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `verified legacy first run and numeric theme preferences migrate without deleting old data`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val currentPrefs = context.getSharedPreferences(
+            "prince_anas_keyboard_prefs",
+            Context.MODE_PRIVATE,
+        )
+        val oldFirstRun = context.getSharedPreferences("click", Context.MODE_PRIVATE)
+        val oldDefault = context.getSharedPreferences(
+            context.packageName + "_preferences",
+            Context.MODE_PRIVATE,
+        )
+
+        currentPrefs.edit().clear().commit()
+        oldFirstRun.edit().clear()
+            .putString("click", "1")
+            .putBoolean("Checkbox1", false)
+            .commit()
+        oldDefault.edit().clear()
+            .putInt("pref_keyboard_layout_20100902", 15)
+            .putString("external_skin", "legacy-skin-marker")
+            .commit()
+
+        val store = SettingsStore(context)
+        assertEquals(
+            FirstRunPreferences(click = "1", skipNextTime = false),
+            store.loadFirstRunPreferences(),
+        )
+        assertEquals(KeyboardThemeId.CARBON, store.loadKeyboardSettings().keyboardTheme)
+        assertEquals("legacy-skin-marker", oldDefault.getString("external_skin", null))
+        assertEquals("1", oldFirstRun.getString("click", null))
+        assertEquals(
+            FirstRunPreferences(click = "1", skipNextTime = false),
+            store.loadFirstRunPreferences(),
+        )
+
+        currentPrefs.edit().clear().commit()
+        oldFirstRun.edit().clear().commit()
+        oldDefault.edit().clear().commit()
+    }
+
+    @Test
     fun `settings store and autotext repository persist correctly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)

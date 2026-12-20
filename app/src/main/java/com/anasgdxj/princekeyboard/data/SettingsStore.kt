@@ -6,27 +6,36 @@ import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import org.json.JSONObject
 
 class SettingsStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val legacyDefaultPreferences: SharedPreferences =
+        appContext.getSharedPreferences(
+            appContext.packageName + LEGACY_DEFAULT_PREFS_SUFFIX,
+            Context.MODE_PRIVATE,
+        )
+    private val legacyFirstRunPreferences: SharedPreferences =
+        appContext.getSharedPreferences(LEGACY_FIRST_RUN_FILE, Context.MODE_PRIVATE)
 
     fun loadKeyboardSettings(): KeyboardSettings {
         return try {
             val raw = prefs.getString(SETTINGS_KEY, null)
             val parsed = if (raw != null) JSONObject(raw) else JSONObject()
-            val legacyTheme = prefs.getString(LEGACY_THEME_KEY, null)
+            val legacyTheme = readLegacyThemeIndex()
             val fallbackTheme = KeyboardConstants.legacyIndexToThemeId(legacyTheme)
             val rawHeight = if (parsed.has("key_height_dp")) {
                 parsed.optDouble("key_height_dp", DEFAULT_KEY_HEIGHT.toDouble()).toInt()
             } else {
                 DEFAULT_KEY_HEIGHT
             }
-            val themeId = if (parsed.has("keyboard_theme")) {
-                KeyboardThemeId.fromId(parsed.optString("keyboard_theme")) ?: fallbackTheme
+            val storedTheme = if (parsed.has("keyboard_theme")) {
+                KeyboardThemeId.fromId(parsed.optString("keyboard_theme"))
             } else {
-                fallbackTheme
+                null
             }
+            val themeId = storedTheme ?: fallbackTheme
 
-            KeyboardSettings(
+            val settings = KeyboardSettings(
                 arabic = if (parsed.has("arabic")) parsed.optBoolean("arabic", true) else true,
                 suggestionsEnabled = if (parsed.has("suggestions_enabled")) {
                     parsed.optBoolean("suggestions_enabled", true)
@@ -51,6 +60,11 @@ class SettingsStore(context: Context) {
                 keyHeightDp = rawHeight.coerceIn(40, 60),
                 keyboardTheme = themeId,
             )
+
+            if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
+                saveKeyboardSettings(settings)
+            }
+            settings
         } catch (_: Exception) {
             KeyboardSettings()
         }
@@ -67,35 +81,36 @@ class SettingsStore(context: Context) {
                 put("key_height_dp", next.keyHeightDp.coerceIn(40, 60))
                 put("keyboard_theme", next.keyboardTheme.id)
             }
-            val editor = prefs.edit().putString(SETTINGS_KEY, json.toString())
-            val option = KeyboardConstants.getThemeOption(next.keyboardTheme)
-            if (option.legacyIndex.isNotEmpty()) {
-                editor.putString(LEGACY_THEME_KEY, option.legacyIndex)
-                editor.putString(LEGACY_SKIN_KEY, "")
-            } else {
-                editor.remove(LEGACY_THEME_KEY)
-            }
-            editor.apply()
+            prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {
             // Ignore persistence write errors.
         }
     }
 
     fun loadFirstRunPreferences(): FirstRunPreferences {
-        return try {
-            val raw = prefs.getString(FIRST_RUN_KEY, null) ?: return FirstRunPreferences()
-            val parsed = JSONObject(raw)
-            FirstRunPreferences(
-                click = if (parsed.has("click")) parsed.optString("click", "0") else "0",
-                skipNextTime = if (parsed.has("Checkbox1")) {
-                    parsed.optBoolean("Checkbox1", true)
-                } else {
-                    true
-                },
-            )
+        val current = try {
+            val raw = prefs.getString(FIRST_RUN_KEY, null)
+            if (raw == null) {
+                null
+            } else {
+                val parsed = JSONObject(raw)
+                FirstRunPreferences(
+                    click = if (parsed.has("click")) parsed.optString("click", "0") else "0",
+                    skipNextTime = if (parsed.has("Checkbox1")) {
+                        parsed.optBoolean("Checkbox1", true)
+                    } else {
+                        true
+                    },
+                )
+            }
         } catch (_: Exception) {
-            FirstRunPreferences()
+            null
         }
+        if (current != null) return current
+
+        val legacy = readLegacyFirstRunPreferences() ?: return FirstRunPreferences()
+        saveFirstRunPreferences(legacy)
+        return legacy
     }
 
     fun saveFirstRunPreferences(firstRun: FirstRunPreferences) {
@@ -110,12 +125,56 @@ class SettingsStore(context: Context) {
         }
     }
 
+    private fun readLegacyThemeIndex(): String? {
+        val rawValue = legacyDefaultPreferences.all[LEGACY_THEME_KEY]
+            ?: prefs.all[LEGACY_THEME_KEY]
+        return when (rawValue) {
+            is String -> rawValue
+            is Number -> rawValue.toInt().toString()
+            else -> null
+        }
+    }
+
+    private fun isSupportedLegacyTheme(value: String?): Boolean {
+        return value != null && KeyboardConstants.THEME_OPTIONS.any { option ->
+            option.legacyIndex.isNotEmpty() && option.legacyIndex == value
+        }
+    }
+
+    private fun readLegacyFirstRunPreferences(): FirstRunPreferences? {
+        val values = legacyFirstRunPreferences.all
+        if (!values.containsKey(LEGACY_CLICK_KEY) && !values.containsKey(LEGACY_CHECKBOX_KEY)) {
+            return null
+        }
+
+        val rawClick = values[LEGACY_CLICK_KEY]
+        val click = when (rawClick) {
+            is String -> rawClick
+            is Number -> rawClick.toInt().toString()
+            else -> "0"
+        }.takeIf { it == "0" || it == "1" } ?: "0"
+
+        val skipNextTime = when (val checkbox = values[LEGACY_CHECKBOX_KEY]) {
+            is Boolean -> checkbox
+            is String -> checkbox.toBooleanStrictOrNull() ?: true
+            else -> true
+        }
+
+        return FirstRunPreferences(
+            click = click,
+            skipNextTime = skipNextTime,
+        )
+    }
+
     companion object {
         private const val PREFS_NAME = "prince_anas_keyboard_prefs"
         private const val SETTINGS_KEY = "keyboard_settings"
         private const val FIRST_RUN_KEY = "click"
+        private const val LEGACY_FIRST_RUN_FILE = "click"
+        private const val LEGACY_CLICK_KEY = "click"
+        private const val LEGACY_CHECKBOX_KEY = "Checkbox1"
+        private const val LEGACY_DEFAULT_PREFS_SUFFIX = "_preferences"
         private const val LEGACY_THEME_KEY = "pref_keyboard_layout_20100902"
-        private const val LEGACY_SKIN_KEY = "external_skin"
         private const val DEFAULT_KEY_HEIGHT = 47
     }
 }

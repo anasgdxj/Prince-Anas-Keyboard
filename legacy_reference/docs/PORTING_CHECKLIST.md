@@ -12,7 +12,7 @@ Legend:
 - [x] Android launcher activity and native Compose app shell.
 - [x] Setup screen opens Android input-method settings and the IME picker.
 - [x] Setup screen reads live enabled/selected IME status on resume.
-- [~] Preserve the legacy first-run preference file and keys `click`, `click1`, `Checkbox1`. The current `SettingsStore` uses a new preference file and JSON structure; migration from the old preference files has not been implemented or verified.
+- [~] The verified legacy `click` preference file and `click` / `Checkbox1` keys are read and migrated into the native settings store without deleting the original file. Other `click1` and splash preference flows remain unported.
 - [~] Preserve splash preferences `color` and keys `colour`, `colourBackgrund`, `colourText`. They are documented, but no verified migration is present.
 - [ ] Port all nine legacy HomeActivity action handlers and their individual destinations. Current Compose home screen has six direct navigation items; do not treat them as equivalent without mapping each old action.
 - [ ] Port legacy home custom dialogs (`dilaog`, `dialog1`, `call`, `dialog_1`) after identifying each handler's actual behavior.
@@ -42,10 +42,10 @@ Legend:
 - [x] Current settings screen includes suggestions, number row, vibration, sound and key height.
 - [x] Startup language preference Arabic/English.
 - [x] Local settings persistence in the current app's preferences store.
-- [~] Theme legacy-index mapping exists for the currently modelled theme IDs.
+- [x] Theme indices 15–19 are read from legacy default SharedPreferences as either String or numeric values and migrated into native settings; the old `external_skin` preference is not cleared.
 - [ ] Inventory and port all original settings groups: Appearance, Backup, Tweaks, Layout, Languages, Voice, Suggestions and Gestures.
 - [ ] Preserve exact legacy preference filenames, keys, types and defaults where compatible.
-- [ ] Implement a one-time migration with backup/rollback after extracting the original preference schema from the legacy resources/Smali. Do not guess whether any old preference is a string, integer, boolean or set.
+- [~] One-time migration covers the verified first-run and theme-index types only. Remaining preference groups and rollback require an exact type/schema inventory; unknown values are deliberately left untouched.
 - [x] Versioned JSON backup/restore includes keyboard settings, first-run state and shortcuts; import is schema/size validated, previewed, confirmed and uses Android's Storage Access Framework.
 - [ ] Verify defaults and migration from a device with an existing legacy installation/data set.
 
