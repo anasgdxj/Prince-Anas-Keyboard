@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.XmlResourceParser
 import android.os.Looper
+import android.text.InputType
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -255,6 +256,112 @@ class PrinceAnasVerificationTest {
 
         // Cleanup
         autotextRepo.delete("س")
+        controller.destroy()
+    }
+
+    @Test
+    fun `password email url and numeric editors do not receive suggestions or autotext expansion`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settingsStore = SettingsStore(context)
+        settingsStore.saveKeyboardSettings(
+            KeyboardSettings(
+                arabic = false,
+                suggestionsEnabled = true,
+                vibrationEnabled = false,
+                soundEnabled = false,
+            ),
+        )
+
+        val repository = AutotextRepository(context)
+        repository.save("secret", "SHOULD_NOT_EXPAND")
+        repository.save("mail", "SHOULD_NOT_EXPAND")
+        repository.save("web", "SHOULD_NOT_EXPAND")
+
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        val service = controller.get()
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (!service.isDictReadyForTest && System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(25)
+        }
+        assertTrue("IME dictionaries must load before editor-policy checks", service.isDictReadyForTest)
+
+        val editText = EditText(context).apply {
+            setText("", android.widget.TextView.BufferType.EDITABLE)
+        }
+        service.inputConnectionOverrideForTest = BaseInputConnection(editText, true)
+
+        val protectedEditors = listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD to "secret",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD to "secret",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD to "secret",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS to "mail",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS to "mail",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI to "web",
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD to "secret",
+        )
+
+        for ((inputType, shortcut) in protectedEditors) {
+            service.setEditorInfoForTest(EditorInfo().apply { this.inputType = inputType })
+            editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+            listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+            assertTrue(
+                "Suggestions must be suppressed for inputType=$inputType",
+                service.currentCandidatesForTest.isEmpty(),
+            )
+
+            editText.setText(shortcut, android.widget.TextView.BufferType.EDITABLE)
+            editText.setSelection(editText.text.length)
+            service.triggerSpaceForTest()
+            assertEquals(
+                "AutoText must not expand shortcut '$shortcut' for inputType=$inputType",
+                "$shortcut ",
+                editText.text.toString(),
+            )
+        }
+
+        service.setEditorInfoForTest(
+            EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            },
+        )
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+        assertTrue("NO_SUGGESTIONS must be respected", service.currentCandidatesForTest.isEmpty())
+
+        service.setEditorInfoForTest(
+            EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT
+                imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            },
+        )
+        editText.setText("secret", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(editText.text.length)
+        service.triggerSpaceForTest()
+        assertEquals(
+            "NO_PERSONALIZED_LEARNING must prevent custom AutoText expansion",
+            "secret ",
+            editText.text.toString(),
+        )
+
+        service.setEditorInfoForTest(
+            EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT },
+        )
+        editText.setText("", android.widget.TextView.BufferType.EDITABLE)
+        listOf("h", "e", "l").forEach { service.triggerCharacterForTest(it) }
+        assertTrue(
+            "Normal text fields should continue to receive English suggestions",
+            service.currentCandidatesForTest.isNotEmpty(),
+        )
+
+        editText.setText("secret", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(editText.text.length)
+        service.triggerSpaceForTest()
+        assertEquals("Normal text fields should retain shortcut expansion", "SHOULD_NOT_EXPAND ", editText.text.toString())
+
+        repository.delete("secret")
+        repository.delete("mail")
+        repository.delete("web")
         controller.destroy()
     }
 

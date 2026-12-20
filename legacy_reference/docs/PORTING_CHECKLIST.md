@@ -28,6 +28,7 @@ Legend:
 - [x] Native LatinIME C++ source and JNI registration bridge are in the active `app/src/main/cpp/latinime_legacy/` source tree.
 - [~] Native loading and dictionary calls are implemented in source; CI must verify both native ABIs and on-device runtime must confirm the JNI engine is actually active.
 - [~] English proximity suggestions/correction are implemented; verify scoring and touch-coordinate behavior on device.
+- [x] Suggestions are disabled for password, email, URL, numeric and app-managed completion fields; AutoText expansion is restricted to ordinary text fields and respects `IME_FLAG_NO_PERSONALIZED_LEARNING`.
 - [~] Candidate selection and basic text handling exist; complete legacy composing, selection, cursor movement, and editor-action behavior remains to be verified and expanded.
 - [ ] Add/port a genuine Arabic binary predictive dictionary and Arabic language model. The two currently bundled original dictionaries are English; Arabic key layout is not Arabic predictive coverage.
 - [ ] Port swipe/gesture typing and the complete original gesture preference set.

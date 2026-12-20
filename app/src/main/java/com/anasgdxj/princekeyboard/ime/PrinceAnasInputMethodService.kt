@@ -3,6 +3,7 @@ package com.anasgdxj.princekeyboard.ime
 import android.inputmethodservice.InputMethodService
 import android.view.KeyEvent
 import android.view.View
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -277,8 +278,38 @@ class PrinceAnasInputMethodService :
         candidatesState = emptyList()
     }
 
+    private fun shouldShowSuggestionsForEditor(): Boolean {
+        if (!settingsState.suggestionsEnabled) return false
+        val info = currentEditorInfo ?: return true
+        val inputType = info.inputType
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
+        if ((inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) return false
+        if ((inputType and InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0) return false
+
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return variation !in setOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_FILTER,
+        )
+    }
+
+    private fun shouldExpandAutoTextForEditor(): Boolean {
+        val info = currentEditorInfo ?: return true
+        val inputType = info.inputType
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
+        if ((inputType and InputType.TYPE_MASK_VARIATION) != InputType.TYPE_TEXT_VARIATION_NORMAL) return false
+        if ((inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) return false
+        if ((inputType and InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE) != 0) return false
+        return (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+    }
+
     private fun refreshSuggestions() {
-        candidatesState = if (!settingsState.suggestionsEnabled || typedWord.isEmpty() || !dictReadyState) {
+        candidatesState = if (!shouldShowSuggestionsForEditor() || typedWord.isEmpty() || !dictReadyState) {
             emptyList()
         } else {
             dictionaryEngine.getSuggestions(typedWord, typedCodes)
@@ -291,7 +322,7 @@ class PrinceAnasInputMethodService :
         ic.commitText(output, 1)
 
         val isLatinLetter = output.length == 1 && output[0].isLetter() && output[0].code in 65..122
-        if (isLatinLetter && settingsState.suggestionsEnabled && !arabicState && !symbolsState) {
+        if (isLatinLetter && shouldShowSuggestionsForEditor() && !arabicState && !symbolsState) {
             val lowerCode = output[0].lowercaseChar().code
             val layout = proximityLayout
             val alternatives = if (layout != null && boardSizeState.width > 0) {
@@ -325,7 +356,7 @@ class PrinceAnasInputMethodService :
         val ic = activeConnection() ?: return
         val beforeCursor = ic.getTextBeforeCursor(256, 0)?.toString().orEmpty()
         val shortcut = Regex("\\S+$").find(beforeCursor)?.value.orEmpty()
-        val expansion = if (shortcut.isNotEmpty()) {
+        val expansion = if (shortcut.isNotEmpty() && shouldExpandAutoTextForEditor()) {
             autotextRepository.findExpansion(shortcut)
         } else {
             null
@@ -345,7 +376,7 @@ class PrinceAnasInputMethodService :
         val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
         typedWord = ""
         typedCodes = emptyList()
-        candidatesState = if (settingsState.suggestionsEnabled && previousWord.isNotEmpty() && dictReadyState) {
+        candidatesState = if (shouldShowSuggestionsForEditor() && previousWord.isNotEmpty() && dictReadyState) {
             dictionaryEngine.getBigrams(previousWord)
         } else {
             emptyList()
@@ -354,6 +385,10 @@ class PrinceAnasInputMethodService :
 
     private fun handleCandidateCommit(candidate: String) {
         triggerFeedback()
+        if (!shouldShowSuggestionsForEditor()) {
+            clearComposing()
+            return
+        }
         val ic = activeConnection() ?: return
         ic.beginBatchEdit()
         if (typedWord.isNotEmpty()) {
@@ -371,7 +406,7 @@ class PrinceAnasInputMethodService :
 
         typedWord = ""
         typedCodes = emptyList()
-        candidatesState = if (settingsState.suggestionsEnabled && dictReadyState) {
+        candidatesState = if (shouldShowSuggestionsForEditor() && dictReadyState) {
             dictionaryEngine.getBigrams(candidate)
         } else {
             emptyList()
