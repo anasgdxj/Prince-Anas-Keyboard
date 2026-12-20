@@ -289,7 +289,9 @@ class PrinceAnasVerificationTest {
         val editText = EditText(context).apply {
             setText("", android.widget.TextView.BufferType.EDITABLE)
         }
-        service.inputConnectionOverrideForTest = BaseInputConnection(editText, true)
+        service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+            override fun getEditable() = editText.text
+        }
 
         val protectedEditors = listOf(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD to "secret",
