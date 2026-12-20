@@ -12,7 +12,7 @@ Legend:
 - [x] Android launcher activity and native Compose app shell.
 - [x] Setup screen opens Android input-method settings and the IME picker.
 - [x] Setup screen reads live enabled/selected IME status on resume.
-- [~] The verified legacy `click` preference file and `click` / `Checkbox1` keys are read and migrated into the native settings store without deleting the original file. Other `click1` and splash preference flows remain unported.
+- [~] The verified legacy `click` preference file and `click` / `Checkbox1` keys (including `click="2"` to return to setup) are read and migrated into the native settings store without deleting the original file. Other `click1` and splash preference flows remain unported.
 - [~] Preserve splash preferences `color` and keys `colour`, `colourBackgrund`, `colourText`. They are documented, but no verified migration is present.
 - [ ] Port all nine legacy HomeActivity action handlers and their individual destinations. Current Compose home screen has six direct navigation items; do not treat them as equivalent without mapping each old action.
 - [ ] Port legacy home custom dialogs (`dilaog`, `dialog1`, `call`, `dialog_1`) after identifying each handler's actual behavior.

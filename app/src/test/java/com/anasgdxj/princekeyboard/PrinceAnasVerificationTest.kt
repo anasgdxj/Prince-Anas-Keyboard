@@ -548,6 +548,28 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `legacy click value two keeps the explicit route back to setup`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val currentPrefs = context.getSharedPreferences(
+            "prince_anas_keyboard_prefs",
+            Context.MODE_PRIVATE,
+        )
+        val oldFirstRun = context.getSharedPreferences("click", Context.MODE_PRIVATE)
+
+        currentPrefs.edit().clear().commit()
+        oldFirstRun.edit().clear()
+            .putString("click", "2")
+            .putBoolean("Checkbox1", true)
+            .commit()
+
+        val migrated = SettingsStore(context).loadFirstRunPreferences()
+        assertEquals(FirstRunPreferences(click = "2", skipNextTime = true), migrated)
+        assertEquals("2", oldFirstRun.getString("click", null))
+
+        currentPrefs.edit().clear().commit()
+        oldFirstRun.edit().clear().commit()
+    }
+    @Test
     fun `settings store and autotext repository persist correctly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)
