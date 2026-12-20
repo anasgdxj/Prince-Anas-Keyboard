@@ -57,3 +57,12 @@ Never commit the keystore, its password, signing tokens, or user data. Preserve 
 - Future builds on this branch intentionally do **not** start an Android emulator. CI performs static build and package checks only.
 - A successful CI build is not proof of real keyboard typing on every physical device. Do not describe input, suggestions, theme persistence or screen-by-screen behavior as fully device-tested until a real-device test is performed.
 - The complete screen-to-code preservation map is in `modern_app/UI_FUNCTION_MAP.md`.
+
+
+## Google AI Studio import — native Android only
+
+This repository is the **Prince Anas Keyboard Android IME**, not a website. When importing it in Google AI Studio, use **Add files (+) → Import from GitHub** and choose **Android / Native Android** if the platform picker is shown. Do not accept a React/Vite/HTML, PWA or WebView recreation as the app.
+
+**Important source limitation:** the current release pipeline reconstructs the installable APK from legacy DEX/Smali and packages Java UI bridges/native libraries. The repository does not yet contain a complete conventional Android Gradle source project at its root. GitHub import does not automatically decompile APK/DEX into editable Kotlin/Java source. Therefore a full native-source migration is still required before this repository can be considered a complete editable AI Studio Android project.
+
+See [AI_STUDIO_IMPORT.md](AI_STUDIO_IMPORT.md) for import checks and the required migration contract. Preserve the existing APK build pipeline and release signing setup during that migration.
