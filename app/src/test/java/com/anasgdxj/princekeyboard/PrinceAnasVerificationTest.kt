@@ -186,6 +186,24 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `legacy autotext database migrates into native shortcuts without deleting source`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("autotext.db")
+        context.getSharedPreferences("prince_anas_autotext_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        val legacy = context.openOrCreateDatabase("autotext.db", Context.MODE_PRIVATE, null)
+        legacy.execSQL("CREATE TABLE autotext (_id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT, value TEXT)")
+        legacy.execSQL("INSERT INTO autotext (key, value) VALUES (?, ?)", arrayOf("م ص", "صلى الله عليه وسلم"))
+        legacy.execSQL("INSERT INTO autotext (key, value) VALUES (?, ?)", arrayOf("بسم", "بسم الله الرحمن الرحيم"))
+        legacy.close()
+
+        val migrated = AutotextRepository(context)
+        assertEquals("صلى الله عليه وسلم", migrated.findExpansion("م ص"))
+        assertEquals("بسم الله الرحمن الرحيم", migrated.findExpansion("بسم"))
+        assertTrue("Original legacy database must remain available", context.getDatabasePath("autotext.db").isFile)
+    }
+
+    @Test
     fun `IME service types Arabic and English, deletes, toggles, expands shortcuts, and handles long press`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)

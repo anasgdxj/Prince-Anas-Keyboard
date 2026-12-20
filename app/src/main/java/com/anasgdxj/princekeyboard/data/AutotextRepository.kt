@@ -2,6 +2,8 @@ package com.anasgdxj.princekeyboard.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Collator
@@ -14,6 +16,61 @@ class AutotextRepository(context: Context) {
     private val collator: Collator = Collator.getInstance(Locale.getDefault()).apply {
         strength = Collator.SECONDARY
     }
+
+    init {
+        migrateLegacyAutotextDatabase()
+    }
+
+    /** Imports the original LatinIME autotext.db once, without modifying or deleting it. */
+    private fun migrateLegacyAutotextDatabase() {
+        if (prefs.contains(STORAGE_KEY)) return
+        val databaseFile: File = prefsDatabaseContext().getDatabasePath(LEGACY_DATABASE_NAME)
+        if (!databaseFile.isFile || databaseFile.length() <= 0L) return
+
+        val imported = mutableListOf<KeyboardShortcut>()
+        try {
+            SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY,
+            ).use { database ->
+                val tableExists = database.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+                    arrayOf(LEGACY_TABLE_NAME),
+                ).use { it.moveToFirst() }
+                if (!tableExists) return
+
+                database.rawQuery(
+                    "SELECT key, value FROM $LEGACY_TABLE_NAME ORDER BY key COLLATE NOCASE LIMIT ?",
+                    arrayOf(ShortcutFileCodec.MAX_ENTRIES.toString()),
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val key = cursor.getString(0)?.trim().orEmpty()
+                        val value = cursor.getString(1).orEmpty()
+                        if (key.isNotEmpty() && value.isNotBlank() &&
+                            key.length <= ShortcutFileCodec.MAX_KEY_LENGTH &&
+                            value.length <= ShortcutFileCodec.MAX_VALUE_LENGTH
+                        ) {
+                            imported.add(KeyboardShortcut(key, value))
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Keep the legacy database untouched; a later app start can retry migration.
+            return
+        }
+
+        if (imported.isNotEmpty()) {
+            try {
+                writeRows(ShortcutFileCodec.normalizeShortcuts(imported))
+            } catch (_: Exception) {
+                // Invalid legacy rows must never prevent the keyboard from starting.
+            }
+        }
+    }
+
+    private fun prefsDatabaseContext(): Context = appContext
 
     private fun readRows(): List<KeyboardShortcut> {
         return try {
