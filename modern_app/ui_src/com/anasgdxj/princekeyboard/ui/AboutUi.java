@@ -1,6 +1,8 @@
 package com.anasgdxj.princekeyboard.ui;
 
 import android.app.Activity;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,12 +16,12 @@ import android.widget.TextView;
 
 /** Native About screen retaining the three legacy social ImageView click targets. */
 public final class AboutUi {
-    private static final int MIDNIGHT = Color.rgb(11, 18, 32);
-    private static final int SURFACE = Color.rgb(18, 29, 48);
-    private static final int RAISED = Color.rgb(27, 41, 64);
-    private static final int GOLD = Color.rgb(213, 181, 109);
-    private static final int IVORY = Color.rgb(244, 240, 230);
-    private static final int MUTED = Color.rgb(174, 184, 200);
+    private static final int MIDNIGHT = Color.rgb(13, 15, 20);
+    private static final int SURFACE = Color.rgb(22, 25, 34);
+    private static final int RAISED = Color.rgb(29, 34, 45);
+    private static final int GOLD = Color.rgb(245, 183, 66);
+    private static final int IVORY = Color.WHITE;
+    private static final int MUTED = Color.rgb(148, 155, 164);
 
     private static final int ID_SCROLL = 0x7f080040;
     private static final int ID_LINEAR1 = 0x7f080069;
@@ -99,7 +101,7 @@ public final class AboutUi {
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout versionCard = infoCard(activity, ID_LINEAR4, ID_IMAGE3, ID_TEXT2,
-                android.R.drawable.ic_menu_info_details, "الإصدار الحالي", "Version: 7.0");
+                android.R.drawable.ic_menu_info_details, "الإصدار الحالي", "Version: " + currentVersion(activity));
         addCard(content, versionCard, activity, 14);
 
         LinearLayout packageCard = infoCard(activity, ID_LINEAR5, ID_IMAGE4, ID_TEXT3,
@@ -221,6 +223,15 @@ public final class AboutUi {
         d.setCornerRadius(radius);
         d.setStroke(1, Color.rgb(87, 76, 52));
         return d;
+    }
+
+    private static String currentVersion(Activity activity) {
+        try {
+            PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            return info.versionName == null || info.versionName.trim().isEmpty() ? "1.0.1" : info.versionName;
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            return "1.0.1";
+        }
     }
 
     private static int dp(Activity a, int value) {
