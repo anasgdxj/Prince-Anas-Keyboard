@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Add eleven selectable Prince Anas keyboard themes to the decoded legacy IME.
+"""Add eleven compatible keyboard skins, including five new color themes.
 
 Each theme is a LatinKeyboardView layout (same attributes as the original skins) plus a
-key-background selector. They are appended to Calibration.THEMES (indices 9-14) and to the
+key-background selector. They are appended to Calibration.THEMES (indices 9-19) and to the
 SkinSelector list, so they use the original skin pipeline: selecting a skin writes the
 pref_keyboard_layout_20100902 preference, the engine re-inflates the keyboard immediately, and
 the choice is persisted by SharedPreferences. Key codes, labels and engine logic are untouched.
@@ -26,7 +26,7 @@ THEMES = [
     ("mono_contrast", "أبيض وأسود", "#ff000000", "#ffffffff", "#ffbfc4cc", "#ffe5e7eb", "#ff000000", False),
     ("rose", "وردي هادئ", "#ff21131d", "#ff492738", "#ff70435b", "#ff8b526b", "#fffff4fa", True),
 ]
-BASE_INDEX = 9  # original skins use 0-8
+BASE_INDEX = 9  # keep original indices 0-8 and append styles at 9-19
 
 
 def shape(color: str) -> str:
