@@ -84,6 +84,7 @@ fun KeyboardSurface(
     arabic: Boolean,
     shifted: Boolean,
     symbols: Boolean,
+    symbolPage: Int = 0,
     emojiMode: Boolean = false,
     emojiCategory: Int = 0,
     clipboardMode: Boolean = false,
@@ -98,6 +99,7 @@ fun KeyboardSurface(
     onCandidateClick: (String) -> Unit,
     onShiftClick: () -> Unit,
     onSymbolsClick: () -> Unit,
+    onSymbolPageToggle: () -> Unit = {},
     onEmojiToggle: () -> Unit = {},
     onEmojiClick: (String) -> Unit = {},
     onEmojiCategoryChange: (Int) -> Unit = {},
@@ -120,7 +122,7 @@ fun KeyboardSurface(
     val safeKeyHeightDp = settings.keyHeightDp.coerceIn(40, 60)
     val rows = when {
         emojiMode -> KeyboardConstants.EMOJI_CATEGORIES.getOrNull(emojiCategory.coerceIn(0, KeyboardConstants.EMOJI_CATEGORIES.lastIndex))?.rows.orEmpty()
-        symbols -> KeyboardConstants.SYMBOL_ROWS
+        symbols -> if (symbolPage == 1) KeyboardConstants.RARE_SYMBOL_ROWS else KeyboardConstants.SYMBOL_ROWS
         arabic -> KeyboardConstants.ARABIC_ROWS
         else -> KeyboardConstants.ENGLISH_ROWS
     }
@@ -144,6 +146,7 @@ fun KeyboardSurface(
     val canRunSwipeGestures = settings.swipeGestures.hasActiveActions()
     val decorationsDescription = stringResource(R.string.workbench_key_decorations_cd)
     val shortcutsDescription = stringResource(R.string.workbench_key_shortcuts_cd)
+    val moreSymbolsDescription = stringResource(R.string.workbench_key_more_symbols_cd)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -536,6 +539,24 @@ fun KeyboardSurface(
                     onAlternateSelected = {},
                     modifier = Modifier.weight(1.2f).testTag("key_symbols"),
                 )
+
+                if (symbols) {
+                    KeyCap(
+                        label = if (symbolPage == 0) "⋯" else "123",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = theme.candidate,
+                        textColor = theme.accent,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 13,
+                        alternates = emptyList(),
+                        onClick = onSymbolPageToggle,
+                        onAlternateSelected = {},
+                        modifier = Modifier.weight(0.75f)
+                            .semantics { contentDescription = moreSymbolsDescription }
+                            .testTag("key_more_symbols"),
+                    )
+                }
 
                 if (!emojiMode) {
                     KeyCap(
