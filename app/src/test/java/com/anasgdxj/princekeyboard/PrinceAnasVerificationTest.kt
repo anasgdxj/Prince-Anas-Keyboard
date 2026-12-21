@@ -15,12 +15,14 @@ import android.widget.EditText
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.Shadows
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
+import com.anasgdxj.princekeyboard.MainActivity
 import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
 import com.anasgdxj.princekeyboard.data.FirstRunPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.PageId
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
@@ -59,6 +61,24 @@ class PrinceAnasVerificationTest {
         assertEquals(-1, UpdateCenter.compareReleaseVersions("1.2.0-alpha", "1.2.0-beta"))
         assertEquals(1, UpdateCenter.compareReleaseVersions("1.2.0", "1.2.0-rc.3"))
         assertEquals(0, UpdateCenter.compareReleaseVersions("not-a-version", "1.2.0"))
+    }
+
+    @Test
+    fun `IME tool page intents route to decorations shortcuts and legacy settings`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val decorationIntent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_PAGE, PageId.DECORATIONS.route)
+        val shortcutsIntent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_PAGE, PageId.SHORTCUTS.route)
+        val settingsIntent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+        val unknownIntent = Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_PAGE, "unknown-page")
+
+        assertEquals(PageId.DECORATIONS, MainActivity.pageFromIntent(decorationIntent))
+        assertEquals(PageId.SHORTCUTS, MainActivity.pageFromIntent(shortcutsIntent))
+        assertEquals(PageId.SETTINGS, MainActivity.pageFromIntent(settingsIntent))
+        assertEquals(null, MainActivity.pageFromIntent(unknownIntent))
     }
 
     @Test
