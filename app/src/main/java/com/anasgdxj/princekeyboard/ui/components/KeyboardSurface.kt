@@ -321,7 +321,7 @@ fun KeyboardSurface(
                             .clip(RoundedCornerShape(8.dp))
                             .background(theme.candidate)
                             .combinedClickable(
-                                interactionSource = interactionSource,
+                                interactionSource = remember { MutableInteractionSource() },
                                 indication = ripple(),
                                 onClickLabel = decoratePreviousLabel,
                                 onLongClickLabel = openDecorationsLabel,
@@ -788,7 +788,7 @@ private fun KeyCap(
                 .clip(RoundedCornerShape(9.dp))
                 .background(backgroundColor)
                 .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(),
                     onClick = onClick,
                     onLongClick = if (alternates.isNotEmpty()) {
