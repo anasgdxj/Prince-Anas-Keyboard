@@ -1,0 +1,32 @@
+name: Legacy extraction bundle audit
+
+on:
+  push:
+    branches:
+      - audit/legacy-extraction-download
+
+permissions:
+  contents: read
+
+jobs:
+  retrieve-source-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download original extraction bundle from this repository's release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --location --fail --retry 3 --retry-delay 2 \
+            "https://github.com/anasgdxj/Prince-Anas-Keyboard/releases/download/v0.1.0/keyboard_prince_fahoodi_extracted_bundle.zip" \
+            --output keyboard_prince_fahoodi_extracted_bundle.zip
+          test -s keyboard_prince_fahoodi_extracted_bundle.zip
+          unzip -tq keyboard_prince_fahoodi_extracted_bundle.zip
+          unzip -l keyboard_prince_fahoodi_extracted_bundle.zip | head -n 120
+      - name: Upload source bundle for static inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-extraction-bundle
+          path: keyboard_prince_fahoodi_extracted_bundle.zip
+          if-no-files-found: error
+          retention-days: 3
