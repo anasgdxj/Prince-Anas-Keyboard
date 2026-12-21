@@ -98,6 +98,7 @@ class PrinceAnasInputMethodService :
     private var arabicState by mutableStateOf(true)
     private var shiftedState by mutableStateOf(false)
     private var symbolsState by mutableStateOf(false)
+    private var symbolPageState by mutableStateOf(0)
     private var emojiState by mutableStateOf(false)
     private var emojiCategoryState by mutableStateOf(0)
     private var clipboardModeState by mutableStateOf(false)
@@ -161,6 +162,7 @@ class PrinceAnasInputMethodService :
                     val activeSettings = settingsState
                     val activeArabic = arabicState
                     val activeSymbols = symbolsState
+                    val activeSymbolPage = symbolPageState
                     val activeEmoji = emojiState
                     val activeEmojiCategory = emojiCategoryState
                     val activeClipboardMode = clipboardModeState
@@ -194,6 +196,7 @@ class PrinceAnasInputMethodService :
                         arabic = activeArabic,
                         shifted = shiftedState,
                         symbols = activeSymbols,
+                        symbolPage = activeSymbolPage,
                         emojiMode = activeEmoji,
                         emojiCategory = activeEmojiCategory,
                         clipboardMode = activeClipboardMode,
@@ -216,6 +219,7 @@ class PrinceAnasInputMethodService :
                             shiftedState = !shiftedState
                         },
                         onSymbolsClick = { handleSymbolsToggle() },
+                        onSymbolPageToggle = { handleSymbolsPageToggle() },
                         onEmojiToggle = { handleEmojiToggle() },
                         onEmojiClick = { emoji -> handleEmojiClick(emoji) },
                         onEmojiCategoryChange = { index -> handleEmojiCategoryChange(index) },
@@ -245,6 +249,7 @@ class PrinceAnasInputMethodService :
         arabicState = latest.arabic
         shiftedState = false
         symbolsState = false
+        symbolPageState = 0
         emojiState = false
         emojiCategoryState = 0
         clipboardModeState = false
@@ -300,6 +305,7 @@ class PrinceAnasInputMethodService :
     internal val currentCandidatesForTest: List<String> get() = candidatesState
     internal val isArabicForTest: Boolean get() = arabicState
     internal val isSymbolsForTest: Boolean get() = symbolsState
+    internal val symbolPageForTest: Int get() = symbolPageState
     internal val isEmojiModeForTest: Boolean get() = emojiState
     internal val emojiCategoryForTest: Int get() = emojiCategoryState
     internal val isShiftedForTest: Boolean get() = shiftedState
@@ -332,6 +338,7 @@ class PrinceAnasInputMethodService :
     internal fun triggerEnterForTest() = handleEnterKey()
     internal fun triggerLanguageToggleForTest() = handleLanguageToggle()
     internal fun triggerSymbolsToggleForTest() = handleSymbolsToggle()
+    internal fun triggerSymbolsPageToggleForTest() = handleSymbolsPageToggle()
     internal fun triggerEmojiToggleForTest() = handleEmojiToggle()
     internal fun triggerEmojiForTest(value: String) = handleEmojiClick(value)
     internal fun triggerEmojiCategoryForTest(index: Int) = handleEmojiCategoryChange(index)
@@ -678,9 +685,17 @@ class PrinceAnasInputMethodService :
     private fun handleSymbolsToggle() {
         triggerFeedback()
         symbolsState = !symbolsState
+        symbolPageState = 0
         emojiState = false
         clipboardModeState = false
         shiftedState = false
+        clearComposing()
+    }
+
+    private fun handleSymbolsPageToggle() {
+        if (!symbolsState) return
+        triggerFeedback()
+        symbolPageState = if (symbolPageState == 0) 1 else 0
         clearComposing()
     }
 
@@ -688,6 +703,7 @@ class PrinceAnasInputMethodService :
         triggerFeedback()
         emojiState = !emojiState
         symbolsState = false
+        symbolPageState = 0
         clipboardModeState = false
         shiftedState = false
         clearComposing()
@@ -831,8 +847,9 @@ class PrinceAnasInputMethodService :
         triggerFeedback()
         val ic = activeConnection() ?: return
         val beforeCursor = ic.getTextBeforeCursor(256, 0)?.toString().orEmpty()
+        val hasSelection = !ic.getSelectedText(0).isNullOrEmpty()
         val shortcut = Regex("\\S+$").find(beforeCursor)?.value.orEmpty()
-        val expansion = if (shortcut.isNotEmpty() && shouldExpandAutoTextForEditor()) {
+        val expansion = if (!hasSelection && shortcut.isNotEmpty() && shouldExpandAutoTextForEditor()) {
             autotextRepository.findExpansion(shortcut)
         } else {
             null
