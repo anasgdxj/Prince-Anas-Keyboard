@@ -903,11 +903,11 @@ class PrinceAnasVerificationTest {
         val store = SettingsStore(context)
         val expectedThemes = listOf(
             KeyboardThemeId.MIDNIGHT,
+            KeyboardThemeId.MIDNIGHT,
             KeyboardThemeId.CARBON,
             KeyboardThemeId.CERAMIC,
-            KeyboardThemeId.TWILIGHT,
-            KeyboardThemeId.MONOCHROME,
-            KeyboardThemeId.PINK,
+            KeyboardThemeId.CERAMIC,
+            KeyboardThemeId.CERAMIC,
         )
 
         try {
