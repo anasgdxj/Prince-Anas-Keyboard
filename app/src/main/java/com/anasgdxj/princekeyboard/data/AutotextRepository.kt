@@ -10,8 +10,9 @@ import java.text.Collator
 import java.util.Locale
 
 class AutotextRepository(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val collator: Collator = Collator.getInstance(Locale.getDefault()).apply {
         strength = Collator.SECONDARY
@@ -285,6 +286,8 @@ class AutotextRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "prince_anas_autotext_prefs"
         private const val STORAGE_KEY = "autotext.db::autotext"
+        private const val LEGACY_DATABASE_NAME = "autotext.db"
+        private const val LEGACY_TABLE_NAME = "autotext"
         private const val FORMAT_NAME = "prince-anas-shortcuts"
     }
 }
