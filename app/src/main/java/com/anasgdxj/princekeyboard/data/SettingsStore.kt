@@ -11,7 +11,7 @@ class SettingsStore(context: Context) {
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val legacyDefaultPreferences: SharedPreferences =
         appContext.getSharedPreferences(
-            appContext.packageName + LEGACY_DEFAULT_PREFS_SUFFIX,
+            LEGACY_BASE_PACKAGE_NAME + LEGACY_DEFAULT_PREFS_SUFFIX,
             Context.MODE_PRIVATE,
         )
     private val legacyFirstRunPreferences: SharedPreferences =
@@ -278,6 +278,7 @@ class SettingsStore(context: Context) {
         private const val LEGACY_CLICK_KEY = "click"
         private const val LEGACY_CHECKBOX_KEY = "Checkbox1"
         private const val LEGACY_DEFAULT_PREFS_SUFFIX = "_preferences"
+        private const val LEGACY_BASE_PACKAGE_NAME = "com.anasgdxj.princekeyboard"
         private const val LEGACY_THEME_KEY = "pref_keyboard_layout_20100902"
         private const val LEGACY_EXTERNAL_SKIN_KEY = "external_skin"
         private const val DEFAULT_KEY_HEIGHT = 47

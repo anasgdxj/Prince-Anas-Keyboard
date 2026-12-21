@@ -210,8 +210,13 @@ class PrinceAnasVerificationTest {
     @Test
     fun `package identity and version match requirements`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("com.anasgdxj.princekeyboard", context.packageName)
-        assertEquals("com.anasgdxj.princekeyboard", BuildConfig.APPLICATION_ID)
+        val expectedApplicationId = if (BuildConfig.DEBUG) {
+            "com.anasgdxj.princekeyboard.preview"
+        } else {
+            "com.anasgdxj.princekeyboard"
+        }
+        assertEquals(expectedApplicationId, context.packageName)
+        assertEquals(expectedApplicationId, BuildConfig.APPLICATION_ID)
         assertEquals(2, BuildConfig.VERSION_CODE)
         assertEquals("1.1.0", BuildConfig.VERSION_NAME)
         assertEquals("Gradle versionName and update-center version must match", BuildConfig.VERSION_NAME, KeyboardConstants.APP_VERSION)
@@ -242,7 +247,7 @@ class PrinceAnasVerificationTest {
         assertTrue(
             "InputMethod intent must resolve PrinceAnasInputMethodService",
             resolved.any {
-                it.serviceInfo.packageName == "com.anasgdxj.princekeyboard" &&
+                it.serviceInfo.packageName == expectedApplicationId &&
                     it.serviceInfo.name == PrinceAnasInputMethodService::class.java.name
             },
         )

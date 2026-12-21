@@ -117,7 +117,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
         }
 
         release {
