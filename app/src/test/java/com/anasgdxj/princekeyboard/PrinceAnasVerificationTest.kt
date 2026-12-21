@@ -84,6 +84,16 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `rare symbols sheet contains selectable unique characters`() {
+        val symbols = KeyboardConstants.RARE_SYMBOL_ROWS.flatten()
+        assertEquals(30, symbols.size)
+        assertEquals(symbols.size, symbols.toSet().size)
+        assertTrue(symbols.contains("∞"))
+        assertTrue(symbols.contains("€"))
+        assertTrue(symbols.contains("→"))
+    }
+
+    @Test
     fun `package identity and version match requirements`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("com.anasgdxj.princekeyboard", context.packageName)
@@ -563,6 +573,11 @@ class PrinceAnasVerificationTest {
         service.triggerSpaceForTest()
         assertEquals("السلام عليكم ورحمة الله ", editText.text.toString())
 
+        editText.setText("س", android.widget.TextView.BufferType.EDITABLE)
+        editText.setSelection(0, 1)
+        service.triggerSpaceForTest()
+        assertEquals("A selected token must not be expanded", " ", editText.text.toString())
+
         // 3. Long-press alternates (Arabic alef forms)
         editText.setText("", android.widget.TextView.BufferType.EDITABLE)
         editText.setSelection(0)
@@ -627,10 +642,18 @@ class PrinceAnasVerificationTest {
         assertFalse(service.isSymbolsForTest)
         service.triggerSymbolsToggleForTest()
         assertTrue(service.isSymbolsForTest)
+        assertEquals(0, service.symbolPageForTest)
         service.triggerCharacterForTest("@")
         assertEquals("13é@", editText.text.toString())
+        service.triggerSymbolsPageToggleForTest()
+        assertEquals("The symbol page key must switch to the rare-symbol sheet", 1, service.symbolPageForTest)
+        service.triggerCharacterForTest("∞")
+        assertEquals("13é@∞", editText.text.toString())
+        service.triggerSymbolsPageToggleForTest()
+        assertEquals(0, service.symbolPageForTest)
         service.triggerSymbolsToggleForTest()
         assertFalse(service.isSymbolsForTest)
+        assertEquals(0, service.symbolPageForTest)
 
         // 8. Built-in emoji keyboard category navigation and InputConnection commit.
         assertFalse(service.isEmojiModeForTest)
