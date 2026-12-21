@@ -17,11 +17,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -40,8 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anasgdxj.princekeyboard.R
-import com.anasgdxj.princekeyboard.data.ArabicDecorationStyle
 import com.anasgdxj.princekeyboard.data.ArabicTextDecorations
+import com.anasgdxj.princekeyboard.data.DecorationGroup
+import com.anasgdxj.princekeyboard.data.DecorationPreferences
 import com.anasgdxj.princekeyboard.ui.components.ScreenHeader
 import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
 
@@ -53,28 +58,31 @@ fun DecorationScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val preferenceStore = remember(context) { DecorationPreferences(context) }
     var sourceText by rememberSaveable { mutableStateOf("") }
-    var selectedStyleId by rememberSaveable { mutableStateOf(ArabicDecorationStyle.ROYAL.id) }
-    val selectedStyle = remember(selectedStyleId) {
-        ArabicDecorationStyle.entries.firstOrNull { it.id == selectedStyleId }
-            ?: ArabicDecorationStyle.ROYAL
-    }
-    val decoratedText = remember(sourceText, selectedStyle) {
-        ArabicTextDecorations.decorate(sourceText, selectedStyle)
+    var selectedGroup by rememberSaveable { mutableStateOf(DecorationGroup.GIRLS) }
+    var selectedStyleId by rememberSaveable { mutableStateOf(ArabicTextDecorations.options.first().id) }
+    var enabledIds by remember { mutableStateOf(preferenceStore.enabledOptionIds()) }
+
+    val groupOptions = remember(selectedGroup) { ArabicTextDecorations.optionsFor(selectedGroup) }
+    val enabledOptions = groupOptions.filter { it.id in enabledIds }
+    val selectedOption = enabledOptions.firstOrNull { it.id == selectedStyleId }
+        ?: enabledOptions.firstOrNull()
+    val decoratedText = remember(sourceText, selectedOption) {
+        selectedOption?.apply(sourceText).orEmpty()
     }
     val sample = stringResource(R.string.decorations_sample)
     val copiedMessage = stringResource(R.string.decorations_copied)
     val copyErrorMessage = stringResource(R.string.decorations_copy_error)
+    val clipboardEmptyMessage = stringResource(R.string.decorations_clipboard_empty)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader(
-            title = stringResource(R.string.decorations_title),
-            onBack = onBack,
-        )
+        ScreenHeader(title = stringResource(R.string.decorations_title), onBack = onBack)
 
         Text(
             text = stringResource(R.string.decorations_description),
@@ -87,9 +95,7 @@ fun DecorationScreen(
             onValueChange = { sourceText = it },
             label = { Text(stringResource(R.string.decorations_input_label)) },
             placeholder = { Text(stringResource(R.string.decorations_input_placeholder)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("decoration_input"),
+            modifier = Modifier.fillMaxWidth().testTag("decoration_input"),
             minLines = 3,
             maxLines = 6,
             shape = RoundedCornerShape(14.dp),
@@ -107,16 +113,94 @@ fun DecorationScreen(
             ),
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val pasted = clipboard.getText()?.text
+                    if (pasted.isNullOrBlank()) onNotify(clipboardEmptyMessage) else sourceText = pasted
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+            ) {
+                Text(stringResource(R.string.decorations_paste_button))
+            }
+            OutlinedButton(
+                onClick = { sourceText = "" },
+                enabled = sourceText.isNotEmpty(),
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+            ) {
+                Text(stringResource(R.string.decorations_clear_button))
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.decorations_groups_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = PrinceColors.Ivory,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DecorationGroup.entries.forEach { group ->
+                FilterChip(
+                    selected = selectedGroup == group,
+                    onClick = {
+                        selectedGroup = group
+                        selectedStyleId = ArabicTextDecorations.optionsFor(group)
+                            .firstOrNull { it.id in enabledIds }?.id.orEmpty()
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (group) {
+                                    DecorationGroup.GIRLS -> R.string.decorations_group_girls
+                                    DecorationGroup.BOYS -> R.string.decorations_group_boys
+                                    DecorationGroup.COPY_PASTE -> R.string.decorations_group_copy_paste
+                                    DecorationGroup.CLASSIC_V3 -> R.string.decorations_group_v3
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
         Text(
             text = stringResource(R.string.decorations_styles_title),
             style = MaterialTheme.typography.titleMedium,
             color = PrinceColors.Ivory,
             fontWeight = FontWeight.SemiBold,
         )
+        Text(
+            text = stringResource(R.string.decorations_toggle_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = PrinceColors.Muted,
+        )
+
+        if (enabledOptions.isEmpty()) {
+            Surface(
+                color = PrinceColors.Raised,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.decorations_no_active_styles),
+                    color = PrinceColors.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ArabicTextDecorations.styles.forEach { style ->
-                val selected = selectedStyle == style
+            groupOptions.forEach { option ->
+                val enabled = option.id in enabledIds
+                val selected = selectedOption?.id == option.id
                 Surface(
                     color = if (selected) PrinceColors.Raised else PrinceColors.Panel,
                     shape = RoundedCornerShape(14.dp),
@@ -124,27 +208,74 @@ fun DecorationScreen(
                         width = if (selected) 2.dp else 1.dp,
                         color = if (selected) PrinceColors.Gold else PrinceColors.Edge,
                     ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .testTag("decoration_style_${style.id}"),
-                    onClick = { selectedStyleId = style.id },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .testTag("decoration_style_${option.id}"),
+                    onClick = { if (enabled) selectedStyleId = option.id },
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) PrinceColors.Gold else PrinceColors.Ivory,
+                            )
+                            Text(
+                                text = option.apply(sourceText.ifBlank { sample }),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = PrinceColors.Ivory,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { checked ->
+                                preferenceStore.setEnabled(option.id, checked)
+                                val updated = if (checked) enabledIds + option.id else enabledIds - option.id
+                                enabledIds = updated
+                                if (!checked && selectedStyleId == option.id) {
+                                    selectedStyleId = groupOptions.firstOrNull { it.id in updated }?.id.orEmpty()
+                                } else if (checked && selectedStyleId.isBlank()) {
+                                    selectedStyleId = option.id
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectedGroup == DecorationGroup.COPY_PASTE) {
+            Text(
+                text = stringResource(R.string.decorations_quick_symbols),
+                style = MaterialTheme.typography.titleMedium,
+                color = PrinceColors.Ivory,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ArabicTextDecorations.quickEmoticons.forEachIndexed { index, emoticon ->
+                    Surface(
+                        color = PrinceColors.Raised,
+                        border = BorderStroke(1.dp, PrinceColors.Edge),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                            .testTag("quick_emoticon_${index}"),
+                        onClick = {
+                            sourceText = if (sourceText.isBlank()) emoticon else "$sourceText $emoticon"
+                        },
                     ) {
                         Text(
-                            text = style.title,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) PrinceColors.Gold else PrinceColors.Ivory,
-                        )
-                        Text(
-                            text = style.apply(sourceText.ifBlank { sample }),
+                            text = emoticon,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = PrinceColors.Ivory,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            color = PrinceColors.Gold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -170,9 +301,7 @@ fun DecorationScreen(
                     text = decoratedText.ifEmpty { stringResource(R.string.decorations_empty) },
                     style = MaterialTheme.typography.bodyLarge,
                     color = PrinceColors.Ivory,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("decoration_preview"),
+                    modifier = Modifier.fillMaxWidth().testTag("decoration_preview"),
                 )
                 Button(
                     onClick = {
@@ -190,15 +319,10 @@ fun DecorationScreen(
                         disabledContainerColor = PrinceColors.Raised,
                         disabledContentColor = PrinceColors.Muted,
                     ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .testTag("decoration_copy_button"),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = null,
-                    )
+                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null)
                     Spacer(modifier = Modifier.height(0.dp))
                     Text(stringResource(R.string.decorations_copy_button))
                 }
@@ -217,9 +341,7 @@ fun DecorationScreen(
             color = PrinceColors.Muted,
         )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -228,9 +350,7 @@ fun DecorationScreen(
                     color = PrinceColors.Raised,
                     border = BorderStroke(1.dp, PrinceColors.Edge),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .heightIn(min = 54.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp))
                         .testTag("diacritic_${index}"),
                     onClick = {
                         sourceText = ArabicTextDecorations.appendDiacritic(sourceText, diacritic)

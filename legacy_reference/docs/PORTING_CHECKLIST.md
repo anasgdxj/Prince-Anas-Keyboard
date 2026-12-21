@@ -103,3 +103,11 @@ Do not report full legacy parity until all applicable items above are complete a
 - [x] Key click audio work is bounded to one queued event so rapid typing does not accumulate stale click sounds; the unit test exercises a burst of 1,000 feedback events and verifies the queue bound.
 - [ ] Physical-device audio/vibration latency, user preference behavior, and IME lifecycle still require testing on Android hardware.
 - [ ] The successful CI artifact is a Debug APK only. It is not a signed release update and must not be installed over an existing production-signed app.
+
+
+## 10. Legacy V8 feature inventory and current native rebuild
+
+The public release archive describes four keyboard content sections (girls, boys, copy/paste, and V3), more than 80 decoration patterns with 24 choices per section and per-pattern enable/disable, Arabic and foreign decorations, rare symbols, dual emoticons/emoji, Arabic and English shortcuts, and separate keyboard/app theme stores. The native app now has a first rebuild of four grouped decoration catalogues with 24 options each (96 total), per-style persisted enable/disable, 25 quick emoticons, Arabic-letter variants, Latin mathematical alphabets, tatweel and manual diacritics. This is a newly implemented catalogue based on the documented feature scope, not a byte-for-byte import of the unavailable old asset database.
+
+Source archive: https://t.me/keyboard_fahd/27 and https://t.me/s/keyboard_fahd?before=45.
+The V8 APK link published from the old host (https://princefahdapp.com/PrinceFahdV8/Prince_Fahd_V8_IOS.apk) could not be fetched in this environment because the hostname failed DNS resolution during inspection. The old SheetDB endpoints also returned Invalid grant; remote theme stores, original per-style datasets and backend flows therefore remain pending rather than being represented as working features.
