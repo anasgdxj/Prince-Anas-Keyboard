@@ -1,10 +1,30 @@
 package com.anasgdxj.princekeyboard.data
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
 object ShortcutFileCodec {
     const val MAX_ENTRIES = 5000
     const val MAX_KEY_LENGTH = 128
     const val MAX_VALUE_LENGTH = 4096
     const val MAX_IMPORT_BYTES = 2 * 1024 * 1024
+
+    /** Reads a user-selected shortcut file without allocating beyond the import limit. */
+    fun readImportBytes(input: InputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var totalBytes = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            totalBytes += count
+            if (totalBytes > MAX_IMPORT_BYTES) {
+                throw IllegalArgumentException("حجم ملف الاختصارات يتجاوز 2 ميغابايت.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
 
     private fun stripBom(source: String): String =
         if (source.startsWith('\uFEFF')) source.substring(1) else source
