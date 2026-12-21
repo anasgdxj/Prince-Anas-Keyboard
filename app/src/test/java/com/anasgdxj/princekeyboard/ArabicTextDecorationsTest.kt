@@ -15,7 +15,7 @@ class ArabicTextDecorationsTest {
         assertEquals("༺ السلام عليكم ༻", ArabicTextDecorations.decorate(value, ArabicDecorationStyle.FLOURISH))
         assertEquals("✦ السلام عليكم ✦", ArabicTextDecorations.decorate(value, ArabicDecorationStyle.STARS))
         assertEquals("❖ السلام عليكم ❖", ArabicTextDecorations.decorate(value, ArabicDecorationStyle.DIAMOND))
-        assertEquals("۞ السلام عليكم ۞", ArabicTextDecorations.decorate(value, ArabicDecorationStyle.ORNAMENT)
+        assertEquals("۞ السلام عليكم ۞", ArabicTextDecorations.decorate(value, ArabicDecorationStyle.ORNAMENT))
     }
 
     @Test
