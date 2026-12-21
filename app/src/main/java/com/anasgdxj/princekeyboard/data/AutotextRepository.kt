@@ -93,6 +93,9 @@ class AutotextRepository(context: Context) {
     }
 
     private fun writeRows(rows: List<KeyboardShortcut>) {
+        if (rows.size > ShortcutFileCodec.MAX_ENTRIES) {
+            throw IllegalArgumentException("لا يمكن حفظ أكثر من ${ShortcutFileCodec.MAX_ENTRIES} اختصار.")
+        }
         val sorted = rows.sortedWith { a, b -> collator.compare(a.key, b.key) }
         val array = JSONArray()
         for (row in sorted) {
