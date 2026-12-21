@@ -56,6 +56,22 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
 
+      - name: Verify release builds are blocked without the original signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/release-signing-guard.log"
+          if ./gradlew --no-daemon :app:assembleRelease >"$LOG_FILE" 2>&1; then
+            echo "Release build unexpectedly succeeded without the original signing key."
+            exit 1
+          fi
+          if ! grep -F "Release signing is unavailable." "$LOG_FILE"; then
+            cat "$LOG_FILE"
+            echo "Release build failed for an unexpected reason."
+            exit 1
+          fi
+          echo "Release signing guard correctly rejected an unsigned release build."
+
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4

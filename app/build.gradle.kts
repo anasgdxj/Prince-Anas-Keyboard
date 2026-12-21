@@ -1,6 +1,46 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val releaseKeystoreBase64 = providers.environmentVariable("ANDROID_KEYSTORE_BASE64").orNull?.trim()
+val releaseKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+val releaseSigningConfigured = listOf(
+    releaseKeystoreBase64,
+    releaseKeystorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
+val releaseKeystoreFile = layout.buildDirectory.file("signing/release-keystore.jks").get().asFile
+
+if (releaseSigningConfigured) {
+    releaseKeystoreFile.parentFile.mkdirs()
+    releaseKeystoreFile.writeBytes(Base64.getDecoder().decode(releaseKeystoreBase64))
+}
+
+val verifyReleaseSigningInputs = tasks.register("verifyReleaseSigningInputs") {
+    group = "verification"
+    description = "Requires the original release keystore before an installable release APK can be built."
+
+    doLast {
+        check(releaseSigningConfigured) {
+            "Release signing is unavailable. Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD with the original signing identity."
+        }
+        check(releaseKeystoreFile.isFile && releaseKeystoreFile.length() > 0L) {
+            "The configured release keystore could not be decoded."
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        dependsOn(verifyReleaseSigningInputs)
+    }
 }
 
 android {
@@ -33,6 +73,16 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
 
     buildTypes {
         release {
@@ -41,7 +91,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Intentionally unsigned until the original release keystore is provided.
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
