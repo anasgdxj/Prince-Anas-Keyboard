@@ -347,6 +347,7 @@ class PrinceAnasInputMethodService :
     internal fun primeLastSpaceKeyTimeForTest(value: Long) { lastSpaceKeyTimeMillis = value }
     internal val doubleSpacePeriodEnabledForTest: Boolean get() = settingsState.doubleSpacePeriodEnabled
     internal val textBeforeCursorForTest: String get() = activeConnection()?.getTextBeforeCursor(256, 0)?.toString().orEmpty()
+    internal val hasInputConnectionForTest: Boolean get() = activeConnection() != null
     internal fun triggerAutoCapitalizationForTest() = refreshAutoCapitalization()
     internal fun triggerDiacriticForTest(value: String) = handleDiacriticKey(value)
     internal val shiftedForTest: Boolean get() = shiftedState

@@ -1314,7 +1314,14 @@ class PrinceAnasVerificationTest {
     fun `IME double space converts the prior space to period within the time window`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = SettingsStore(context)
-        store.saveKeyboardSettings(KeyboardSettings(arabic = false, doubleSpacePeriodEnabled = true))
+        store.saveKeyboardSettings(
+            KeyboardSettings(
+                arabic = false,
+                doubleSpacePeriodEnabled = true,
+                soundEnabled = false,
+                vibrationEnabled = false,
+            ),
+        )
         val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
         try {
             val service = controller.get()
@@ -1327,6 +1334,7 @@ class PrinceAnasVerificationTest {
             }
             service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
             assertTrue(service.doubleSpacePeriodEnabledForTest)
+            assertTrue("The IME test input connection must be active", service.hasInputConnectionForTest)
             assertEquals("hello ", service.textBeforeCursorForTest)
             service.primeLastSpaceKeyTimeForTest(android.os.SystemClock.elapsedRealtime() - 100L)
             service.triggerSpaceForTest()
