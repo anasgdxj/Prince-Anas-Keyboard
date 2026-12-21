@@ -145,6 +145,34 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `live keyboard decoration transforms selected text without losing selection content`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = DecorationPreferences(context)
+        preferences.resetAll()
+        val selectedStyle = ArabicTextDecorations.options.first { it.id == "girls_01" }
+        preferences.setSelectedOptionId(selectedStyle.id)
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("مرحبا بالعالم", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(6, 13)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+
+            service.triggerDecoratePreviousWordForTest()
+
+            assertEquals("مرحبا ${selectedStyle.apply("بالعالم")}", editText.text.toString())
+        } finally {
+            preferences.resetAll()
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun `live keyboard decoration refuses protected and non text editors`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = DecorationPreferences(context)
