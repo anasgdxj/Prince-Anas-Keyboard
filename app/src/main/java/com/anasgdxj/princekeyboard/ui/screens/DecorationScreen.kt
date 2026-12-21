@@ -62,8 +62,14 @@ fun DecorationScreen(
     val clipboard = LocalClipboardManager.current
     val preferenceStore = remember(context) { DecorationPreferences(context) }
     var sourceText by rememberSaveable { mutableStateOf("") }
-    var selectedGroup by rememberSaveable { mutableStateOf(DecorationGroup.GIRLS) }
-    var selectedStyleId by rememberSaveable { mutableStateOf(ArabicTextDecorations.options.first().id) }
+    val savedStyleId = remember(preferenceStore) { preferenceStore.selectedOptionId() }
+    var selectedGroup by rememberSaveable {
+        mutableStateOf(
+            ArabicTextDecorations.options.firstOrNull { it.id == savedStyleId }?.group
+                ?: DecorationGroup.GIRLS,
+        )
+    }
+    var selectedStyleId by rememberSaveable { mutableStateOf(savedStyleId) }
     var enabledIds by remember { mutableStateOf(preferenceStore.enabledOptionIds()) }
 
     val groupOptions = remember(selectedGroup) { ArabicTextDecorations.optionsFor(selectedGroup) }
@@ -96,6 +102,7 @@ fun DecorationScreen(
                 preferenceStore.resetAll()
                 enabledIds = ArabicTextDecorations.options.map { it.id }.toSet()
                 selectedStyleId = ArabicTextDecorations.optionsFor(selectedGroup).firstOrNull()?.id.orEmpty()
+                preferenceStore.setSelectedOptionId(selectedStyleId)
                 onNotify(resetDoneMessage)
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
@@ -167,6 +174,9 @@ fun DecorationScreen(
                         selectedGroup = group
                         selectedStyleId = ArabicTextDecorations.optionsFor(group)
                             .firstOrNull { it.id in enabledIds }?.id.orEmpty()
+                        if (selectedStyleId.isNotBlank()) {
+                            preferenceStore.setSelectedOptionId(selectedStyleId)
+                        }
                     },
                     label = {
                         Text(
@@ -224,7 +234,12 @@ fun DecorationScreen(
                     ),
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .testTag("decoration_style_${option.id}"),
-                    onClick = { if (enabled) selectedStyleId = option.id },
+                    onClick = {
+                        if (enabled) {
+                            selectedStyleId = option.id
+                            preferenceStore.setSelectedOptionId(option.id)
+                        }
+                    },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -253,8 +268,12 @@ fun DecorationScreen(
                                 enabledIds = updated
                                 if (!checked && selectedStyleId == option.id) {
                                     selectedStyleId = groupOptions.firstOrNull { it.id in updated }?.id.orEmpty()
+                                    if (selectedStyleId.isNotBlank()) {
+                                        preferenceStore.setSelectedOptionId(selectedStyleId)
+                                    }
                                 } else if (checked && selectedStyleId.isBlank()) {
                                     selectedStyleId = option.id
+                                    preferenceStore.setSelectedOptionId(option.id)
                                 }
                             },
                         )
