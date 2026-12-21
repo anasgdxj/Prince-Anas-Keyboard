@@ -1326,6 +1326,8 @@ class PrinceAnasVerificationTest {
                 override fun getEditable() = editText.text
             }
             service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+            assertTrue(service.doubleSpacePeriodEnabledForTest)
+            assertEquals("hello ", service.textBeforeCursorForTest)
             service.primeLastSpaceKeyTimeForTest(android.os.SystemClock.elapsedRealtime() - 100L)
             service.triggerSpaceForTest()
             assertEquals("hello. ", editText.text.toString())

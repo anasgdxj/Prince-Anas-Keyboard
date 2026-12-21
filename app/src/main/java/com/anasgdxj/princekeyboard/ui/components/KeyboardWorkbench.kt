@@ -91,7 +91,7 @@ fun KeyboardWorkbench(
     var typedWord by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf(false) }
     var lastExpansion by remember { mutableStateOf<String?>(null) }
-    var lastSpaceAtMillis by remember { mutableStateOf(0L) }
+    var lastSpaceAtMillis by remember { mutableStateOf(Long.MIN_VALUE) }
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
 
     val focusRequester = remember { FocusRequester() }

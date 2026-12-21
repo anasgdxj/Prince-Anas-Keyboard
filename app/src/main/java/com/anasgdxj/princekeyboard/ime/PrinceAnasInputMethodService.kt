@@ -122,7 +122,7 @@ class PrinceAnasInputMethodService :
     private var typedCodes: List<List<Int>> = emptyList()
     private var proximityLayout: LatinImeProximityLayout? = null
     private var currentEditorInfo: EditorInfo? = null
-    private var lastSpaceKeyTimeMillis = 0L
+    private var lastSpaceKeyTimeMillis = Long.MIN_VALUE
 
     override fun onCreate() {
         super.onCreate()
@@ -255,7 +255,7 @@ class PrinceAnasInputMethodService :
         settingsState = latest
         arabicState = latest.arabic
         shiftedState = false
-        lastSpaceKeyTimeMillis = 0L
+        lastSpaceKeyTimeMillis = Long.MIN_VALUE
         symbolsState = false
         symbolPageState = 0
         emojiState = false
@@ -345,6 +345,8 @@ class PrinceAnasInputMethodService :
 
     internal fun triggerSpaceForTest() = handleSpaceKey()
     internal fun primeLastSpaceKeyTimeForTest(value: Long) { lastSpaceKeyTimeMillis = value }
+    internal val doubleSpacePeriodEnabledForTest: Boolean get() = settingsState.doubleSpacePeriodEnabled
+    internal val textBeforeCursorForTest: String get() = activeConnection()?.getTextBeforeCursor(256, 0)?.toString().orEmpty()
     internal fun triggerAutoCapitalizationForTest() = refreshAutoCapitalization()
     internal fun triggerDiacriticForTest(value: String) = handleDiacriticKey(value)
     internal val shiftedForTest: Boolean get() = shiftedState

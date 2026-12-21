@@ -14,8 +14,9 @@ class TypingBehaviorTest {
         assertTrue(TypingBehavior.shouldAutoCapitalize("hello!   "))
         assertTrue(TypingBehavior.shouldAutoCapitalize("مرحبا؟ "))
         assertTrue(TypingBehavior.shouldAutoCapitalize("first line\n"))
+        assertTrue(TypingBehavior.shouldAutoCapitalize("first line\n  "))
+        assertTrue(TypingBehavior.shouldAutoCapitalize("hello."))
         assertFalse(TypingBehavior.shouldAutoCapitalize("hello "))
-        assertFalse(TypingBehavior.shouldAutoCapitalize("hello."))
         assertFalse(TypingBehavior.shouldAutoCapitalize("hello, "))
     }
 

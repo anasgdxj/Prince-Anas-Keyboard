@@ -6,11 +6,13 @@ package com.anasgdxj.princekeyboard.engine
 object TypingBehavior {
     const val DOUBLE_SPACE_TIMEOUT_MILLIS = 450L
 
-    private val sentenceBoundary = Regex("[.!?؟\\n]\\s+$")
-
     fun shouldAutoCapitalize(beforeCursor: CharSequence?): Boolean {
         val text = beforeCursor?.toString() ?: return false
-        return text.isBlank() || sentenceBoundary.containsMatchIn(text)
+        if (text.isBlank()) return true
+        val lastNonWhitespaceIndex = text.indexOfLast { !it.isWhitespace() }
+        val trailingWhitespace = text.substring(lastNonWhitespaceIndex + 1)
+        return trailingWhitespace.contains('\n') ||
+            text[lastNonWhitespaceIndex] in ".!?؟"
     }
 
     fun shouldConvertDoubleSpaceToPeriod(
@@ -20,7 +22,7 @@ object TypingBehavior {
         enabled: Boolean,
         hasSelection: Boolean,
     ): Boolean {
-        if (!enabled || hasSelection || lastSpaceAtMillis == 0L || nowMillis < lastSpaceAtMillis) {
+        if (!enabled || hasSelection || lastSpaceAtMillis == Long.MIN_VALUE || nowMillis < lastSpaceAtMillis) {
             return false
         }
         if (nowMillis - lastSpaceAtMillis > DOUBLE_SPACE_TIMEOUT_MILLIS) return false
