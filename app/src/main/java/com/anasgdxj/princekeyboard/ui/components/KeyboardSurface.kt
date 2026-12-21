@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.KeyboardCommandKey
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -103,6 +105,8 @@ fun KeyboardSurface(
     onVoiceClick: () -> Unit = {},
     onClipboardItemClick: (ClipboardHistoryEntry) -> Unit = {},
     onClipboardItemLongPress: (Long) -> Unit = {},
+    onOpenDecorations: () -> Unit = {},
+    onOpenShortcuts: () -> Unit = {},
     onLanguageClick: () -> Unit,
     onSpaceClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -138,6 +142,8 @@ fun KeyboardSurface(
     val swipeDirectionThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
     val canSwipeType = settings.swipeTypingEnabled && !arabic && !symbols && !emojiMode
     val canRunSwipeGestures = settings.swipeGestures.hasActiveActions()
+    val decorationsDescription = stringResource(R.string.workbench_key_decorations_cd)
+    val shortcutsDescription = stringResource(R.string.workbench_key_shortcuts_cd)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -289,56 +295,101 @@ fun KeyboardSurface(
                             )
                         }
                     }
-                } else if (!symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
-                    candidates.take(5).forEachIndexed { idx, candidate ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(theme.candidate)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(),
-                                ) { onCandidateClick(candidate) }
-                                .padding(horizontal = 4.dp)
-                                .testTag("candidate_chip_$idx"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = candidate,
-                                color = theme.accent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
                 } else {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp),
+                            .weight(0.72f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(theme.candidate)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(),
+                                onClick = onOpenDecorations,
+                            )
+                            .semantics { contentDescription = decorationsDescription }
+                            .testTag("key_open_decorations"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = stringResource(
-                                when {
-                                    emojiMode -> R.string.workbench_strip_emoji
-                                    symbols -> R.string.workbench_strip_symbols
-                                    !settings.suggestionsEnabled -> R.string.workbench_strip_off
-                                    arabic && dictReady -> R.string.workbench_strip_ar_ready
-                                    arabic -> R.string.workbench_strip_loading
-                                    dictReady -> R.string.workbench_strip_ready
-                                    else -> R.string.workbench_strip_loading
-                                },
-                            ),
-                            color = theme.text.copy(alpha = 0.6f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = theme.accent,
+                            modifier = Modifier.size(18.dp),
                         )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(0.72f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(theme.candidate)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(),
+                                onClick = onOpenShortcuts,
+                            )
+                            .semantics { contentDescription = shortcutsDescription }
+                            .testTag("key_open_shortcuts"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardCommandKey,
+                            contentDescription = null,
+                            tint = theme.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (!symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
+                        candidates.take(4).forEachIndexed { idx, candidate ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(theme.candidate)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(),
+                                    ) { onCandidateClick(candidate) }
+                                    .padding(horizontal = 4.dp)
+                                    .testTag("candidate_chip_$idx"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = candidate,
+                                    color = theme.accent,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(3.0f)
+                                .height(36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        symbols -> R.string.workbench_strip_symbols
+                                        !settings.suggestionsEnabled -> R.string.workbench_strip_off
+                                        arabic && dictReady -> R.string.workbench_strip_ar_ready
+                                        arabic -> R.string.workbench_strip_loading
+                                        dictReady -> R.string.workbench_strip_ready
+                                        else -> R.string.workbench_strip_loading
+                                    },
+                                ),
+                                color = theme.text.copy(alpha = 0.6f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
