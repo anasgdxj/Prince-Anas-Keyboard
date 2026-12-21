@@ -21,6 +21,7 @@ import com.anasgdxj.princekeyboard.data.ArabicTextDecorations
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
 import com.anasgdxj.princekeyboard.data.DecorationPreferences
+import com.anasgdxj.princekeyboard.data.DecorationGroup
 import com.anasgdxj.princekeyboard.data.FirstRunPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
