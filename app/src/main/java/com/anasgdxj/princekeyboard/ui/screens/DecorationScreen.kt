@@ -206,6 +206,36 @@ fun DecorationScreen(
             color = PrinceColors.Muted,
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val ids = groupOptions.map { it.id }
+                    preferenceStore.setEnabled(ids, true)
+                    enabledIds = enabledIds + ids
+                    if (selectedStyleId !in enabledIds) {
+                        selectedStyleId = groupOptions.firstOrNull()?.id.orEmpty()
+                    }
+                    if (selectedStyleId.isNotBlank()) preferenceStore.setSelectedOptionId(selectedStyleId)
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            ) { Text(stringResource(R.string.decorations_enable_group)) }
+            OutlinedButton(
+                onClick = {
+                    val ids = groupOptions.map { it.id }.toSet()
+                    preferenceStore.setEnabled(ids, false)
+                    enabledIds = enabledIds - ids
+                    if (selectedStyleId in ids) {
+                        selectedStyleId = ArabicTextDecorations.options.firstOrNull { it.id in enabledIds }?.id.orEmpty()
+                        if (selectedStyleId.isNotBlank()) preferenceStore.setSelectedOptionId(selectedStyleId)
+                    }
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            ) { Text(stringResource(R.string.decorations_disable_group)) }
+        }
+
         if (enabledOptions.isEmpty()) {
             Surface(
                 color = PrinceColors.Raised,
