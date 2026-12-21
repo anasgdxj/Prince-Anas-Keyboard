@@ -38,8 +38,10 @@
     <string name="home_settings_desc">الاقتراحات، الاهتزاز، الصوت وارتفاع الأزرار</string>
     <string name="home_themes_title">معرض المظاهر</string>
     <string name="home_themes_desc">ستة مظاهر مدمجة مع توافق الثيمات القديمة</string>
-    <string name="home_languages_title">اللغات والزخرفة</string>
-    <string name="home_languages_desc">اختيار لغة بداية لوحة المفاتيح</string>
+    <string name="home_languages_title">لغة الكتابة</string>
+    <string name="home_languages_desc">اختيار لغة البداية للوحة المفاتيح</string>
+    <string name="home_decorations_title">زخرفة النصوص</string>
+    <string name="home_decorations_desc">إطارات للعبارات وأدوات التشكيل العربي</string>
     <string name="home_shortcuts_title">اختصارات النصوص</string>
     <string name="home_shortcuts_desc">إضافة وتعديل وحذف اختصارات الكتابة</string>
     <string name="home_updates_title">مركز التحديثات</string>
@@ -82,14 +84,27 @@
     <string name="themes_applied_toast">تم تطبيق المظهر.</string>
 
     <!-- Languages Screen -->
-    <string name="languages_title">اللغات والزخرفة</string>
-    <string name="languages_description">اختر لغة البداية. يمكن التبديل بين العربية والإنجليزية من زر الكرة الأرضية داخل لوحة المفاتيح.</string>
+    <string name="languages_title">لغة الكتابة</string>
+    <string name="languages_description">اختر لغة البداية. ويمكنك التبديل بين العربية والإنجليزية من زر اللغة داخل لوحة المفاتيح.</string>
     <string name="languages_arabic_label">العربية</string>
     <string name="languages_arabic_detail">تخطيط عربي مع اقتراحات محلية للكلمات العربية الفصحى</string>
     <string name="languages_english_label">English</string>
     <string name="languages_english_detail">QWERTY مع اقتراحات القاموس الثنائي وتصحيح القرب</string>
     <string name="languages_start_badge">لغة البداية</string>
     <string name="languages_note">العربية تستخدم قائمة كلمات فصحى مرتبة حسب التكرار، والإنجليزية تستخدم القاموس الثنائي الأصلي. لا تتوفر بعد لهجات عربية أو تحليل صرفي أو لغات إضافية.</string>
+    <string name="decorations_title">زخرفة النصوص</string>
+    <string name="decorations_description">أحط عبارتك بزخارف Unicode، وأضف علامات التشكيل العربية يدوياً.</string>
+    <string name="decorations_input_label">النص المراد زخرفته</string>
+    <string name="decorations_input_placeholder">اكتب العبارة هنا...</string>
+    <string name="decorations_styles_title">أنماط الإحاطة</string>
+    <string name="decorations_preview_title">المعاينة</string>
+    <string name="decorations_diacritics_title">علامات التشكيل</string>
+    <string name="decorations_diacritics_hint">اضغط علامة لإضافتها إلى نهاية النص، ثم ضعها في موضعها الصحيح عند التحرير.</string>
+    <string name="decorations_copy_button">نسخ النص المزخرف</string>
+    <string name="decorations_empty">أدخل نصاً لعرض الزخرفة ونسخها.</string>
+    <string name="decorations_copied">تم نسخ النص المزخرف.</string>
+    <string name="decorations_copy_error">تعذر نسخ النص. حاول مجدداً.</string>
+    <string name="decorations_sample">اكتب عبارتك لترى شكلها هنا</string>
     <string name="languages_set_arabic">تم تعيين العربية لغة بداية.</string>
     <string name="languages_set_english">تم تعيين English لغة بداية.</string>
 

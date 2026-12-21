@@ -8,6 +8,7 @@ enum class PageId(val route: String) {
     SETTINGS("settings"),
     THEMES("themes"),
     LANGUAGES("languages"),
+    DECORATIONS("decorations"),
     SHORTCUTS("shortcuts"),
     UPDATES("updates"),
     ABOUT("about"),

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardCommandKey
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
@@ -62,6 +63,7 @@ private val DASHBOARD_ACTIONS = listOf(
     DashboardAction(PageId.SETTINGS, R.string.home_settings_title, R.string.home_settings_desc, Icons.Default.Settings),
     DashboardAction(PageId.THEMES, R.string.home_themes_title, R.string.home_themes_desc, Icons.Default.Palette),
     DashboardAction(PageId.LANGUAGES, R.string.home_languages_title, R.string.home_languages_desc, Icons.Default.Translate),
+    DashboardAction(PageId.DECORATIONS, R.string.home_decorations_title, R.string.home_decorations_desc, Icons.Default.AutoAwesome),
     DashboardAction(PageId.SHORTCUTS, R.string.home_shortcuts_title, R.string.home_shortcuts_desc, Icons.Default.KeyboardCommandKey),
     DashboardAction(PageId.UPDATES, R.string.home_updates_title, R.string.home_updates_desc, Icons.Default.Refresh),
     DashboardAction(PageId.ABOUT, R.string.home_about_title, R.string.home_about_desc, Icons.Default.Info),

@@ -62,6 +62,7 @@ import com.anasgdxj.princekeyboard.ui.MainViewModel
 import com.anasgdxj.princekeyboard.ui.components.KeyboardWorkbench
 import com.anasgdxj.princekeyboard.ui.components.ToastBanner
 import com.anasgdxj.princekeyboard.ui.screens.AboutScreen
+import com.anasgdxj.princekeyboard.ui.screens.DecorationScreen
 import com.anasgdxj.princekeyboard.ui.screens.HomeScreen
 import com.anasgdxj.princekeyboard.ui.screens.LanguagesScreen
 import com.anasgdxj.princekeyboard.ui.screens.SettingsScreen
@@ -358,6 +359,10 @@ private fun ActiveScreenContent(
             PageId.THEMES -> ThemesScreen(
                 selectedThemeId = state.settings.keyboardTheme,
                 onSelect = viewModel::selectTheme,
+                onBack = { viewModel.navigateTo(PageId.HOME) },
+            )
+            PageId.DECORATIONS -> DecorationScreen(
+                onNotify = { message -> viewModel.notify(message) },
                 onBack = { viewModel.navigateTo(PageId.HOME) },
             )
             PageId.LANGUAGES -> LanguagesScreen(
