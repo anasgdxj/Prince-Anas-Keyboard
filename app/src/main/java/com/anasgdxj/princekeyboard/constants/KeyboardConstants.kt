@@ -97,13 +97,25 @@ object KeyboardConstants {
     fun getThemeOption(themeId: KeyboardThemeId): ThemeOption =
         THEME_OPTIONS.firstOrNull { it.id == themeId } ?: THEME_OPTIONS.first()
 
-    fun legacyIndexToThemeId(legacyIndex: String?): KeyboardThemeId = when (legacyIndex) {
-        "15" -> KeyboardThemeId.CARBON
-        "16" -> KeyboardThemeId.CERAMIC
-        "17" -> KeyboardThemeId.TWILIGHT
-        "18" -> KeyboardThemeId.MONOCHROME
-        "19" -> KeyboardThemeId.PINK
-        else -> KeyboardThemeId.MIDNIGHT
+    fun legacyIndexToThemeId(legacyIndex: String?): KeyboardThemeId {
+        val originalIndex = legacyIndex?.toIntOrNull()
+        if (originalIndex != null && originalIndex in 0..8) {
+            return when (originalIndex % 6) {
+                0, 1 -> KeyboardThemeId.MIDNIGHT
+                2 -> KeyboardThemeId.CARBON
+                3, 4, 5 -> KeyboardThemeId.CERAMIC
+                else -> KeyboardThemeId.MIDNIGHT
+            }
+        }
+
+        return when (legacyIndex) {
+            "15" -> KeyboardThemeId.CARBON
+            "16" -> KeyboardThemeId.CERAMIC
+            "17" -> KeyboardThemeId.TWILIGHT
+            "18" -> KeyboardThemeId.MONOCHROME
+            "19" -> KeyboardThemeId.PINK
+            else -> KeyboardThemeId.MIDNIGHT
+        }
     }
 
     val ENGLISH_ROWS: List<List<String>> = listOf(

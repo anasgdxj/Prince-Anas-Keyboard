@@ -893,6 +893,52 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `original legacy skin indices migrate to the six Prince Anas themes`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val oldDefault = context.getSharedPreferences(
+            context.packageName + "_preferences",
+            Context.MODE_PRIVATE,
+        )
+        val currentPrefs = context.getSharedPreferences("prince_anas_keyboard_prefs", Context.MODE_PRIVATE)
+        val store = SettingsStore(context)
+        val expectedThemes = listOf(
+            KeyboardThemeId.MIDNIGHT,
+            KeyboardThemeId.MIDNIGHT,
+            KeyboardThemeId.CARBON,
+            KeyboardThemeId.CERAMIC,
+            KeyboardThemeId.CERAMIC,
+            KeyboardThemeId.CERAMIC,
+        )
+
+        try {
+            for (index in 0..8) {
+                currentPrefs.edit().remove("keyboard_settings").commit()
+                val editor = oldDefault.edit().remove("external_skin")
+                if (index % 2 == 0) {
+                    editor.putInt("pref_keyboard_layout_20100902", index)
+                } else {
+                    editor.putString("pref_keyboard_layout_20100902", index.toString())
+                }
+                editor.commit()
+
+                val expected = expectedThemes[index % expectedThemes.size]
+                val migrated = store.loadKeyboardSettings()
+                assertEquals("Legacy skin index $index", expected, migrated.keyboardTheme)
+
+                val persisted = currentPrefs.getString("keyboard_settings", null)
+                assertNotNull("Legacy skin index $index should be migrated once", persisted)
+                assertEquals(expected.id, JSONObject(persisted!!).getString("keyboard_theme"))
+            }
+        } finally {
+            currentPrefs.edit().remove("keyboard_settings").commit()
+            oldDefault.edit()
+                .remove("pref_keyboard_layout_20100902")
+                .remove("external_skin")
+                .commit()
+        }
+    }
+
+    @Test
     fun `key feedback bounds queued click sounds during rapid typing`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val feedback = KeyFeedback(context)
