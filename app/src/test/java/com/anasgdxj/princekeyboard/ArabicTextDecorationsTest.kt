@@ -42,8 +42,11 @@ class ArabicTextDecorationsTest {
         val bold = ArabicTextDecorations.options.first {
             it.transform == DecorationTransform.LATIN_BOLD
         }.apply("Hello 123!")
-        assertTrue(bold.startsWith("𝐇𝐞𝐥𝐥𝐨"))
+        val selected = ArabicTextDecorations.options.first { it.transform == DecorationTransform.LATIN_BOLD }
+        assertTrue(bold.startsWith(selected.prefix))
+        assertTrue(bold.contains("𝐇𝐞𝐥𝐥𝐨"))
         assertTrue(bold.contains("123!"))
+        assertTrue(bold.endsWith(selected.suffix))
     }
 
     @Test
