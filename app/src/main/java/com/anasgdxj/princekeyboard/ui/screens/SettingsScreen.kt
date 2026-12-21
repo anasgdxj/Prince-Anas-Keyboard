@@ -167,6 +167,30 @@ fun SettingsScreen(
         )
 
         ToggleSettingCard(
+            title = stringResource(R.string.settings_auto_capitalization_title),
+            description = stringResource(R.string.settings_auto_capitalization_desc),
+            checked = settings.autoCapitalizationEnabled,
+            onCheckedChange = { checked -> onUpdate { it.copy(autoCapitalizationEnabled = checked) } },
+            testTag = "toggle_auto_capitalization",
+        )
+
+        ToggleSettingCard(
+            title = stringResource(R.string.settings_double_space_period_title),
+            description = stringResource(R.string.settings_double_space_period_desc),
+            checked = settings.doubleSpacePeriodEnabled,
+            onCheckedChange = { checked -> onUpdate { it.copy(doubleSpacePeriodEnabled = checked) } },
+            testTag = "toggle_double_space_period",
+        )
+
+        ToggleSettingCard(
+            title = stringResource(R.string.settings_diacritics_row_title),
+            description = stringResource(R.string.settings_diacritics_row_desc),
+            checked = settings.diacriticsRowEnabled,
+            onCheckedChange = { checked -> onUpdate { it.copy(diacriticsRowEnabled = checked) } },
+            testTag = "toggle_diacritics_row",
+        )
+
+        ToggleSettingCard(
             title = stringResource(R.string.settings_swipe_typing_title),
             description = stringResource(R.string.settings_swipe_typing_desc),
             checked = settings.swipeTypingEnabled,

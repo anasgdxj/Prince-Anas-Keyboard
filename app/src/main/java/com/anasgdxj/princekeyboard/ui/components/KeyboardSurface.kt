@@ -92,6 +92,7 @@ fun KeyboardSurface(
     voiceButtonVisible: Boolean = false,
     voiceListening: Boolean = false,
     clipboardItems: List<ClipboardHistoryEntry> = emptyList(),
+    canUseDiacritics: Boolean = true,
     candidates: List<String>,
     dictReady: Boolean,
     onBoardSizeChanged: (IntSize) -> Unit = {},
@@ -107,6 +108,7 @@ fun KeyboardSurface(
     onVoiceClick: () -> Unit = {},
     onClipboardItemClick: (ClipboardHistoryEntry) -> Unit = {},
     onClipboardItemLongPress: (Long) -> Unit = {},
+    onDiacriticClick: (String) -> Unit = {},
     onOpenDecorations: () -> Unit = {},
     onDecoratePreviousWord: () -> Unit = onOpenDecorations,
     onOpenShortcuts: () -> Unit = {},
@@ -402,8 +404,40 @@ fun KeyboardSurface(
                 }
             }
 
+            // Arabic diacritics strip, restored from the original keyboard's quick-access row.
+            if (canUseDiacritics && settings.diacriticsRowEnabled && arabic &&
+                !symbols && !emojiMode && !clipboardMode
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    KeyboardConstants.ARABIC_DIACRITICS.forEach { option ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(theme.candidate)
+                                .clickable { onDiacriticClick(option.output) }
+                                .semantics { contentDescription = option.accessibilityLabel }
+                                .testTag("diacritic_" + option.id),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = option.label,
+                                color = theme.accent,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Optional Number Row
-            if (settings.numberRowEnabled && !symbols && !emojiMode) {
+            if (settings.numberRowEnabled && !symbols && !emojiMode)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),

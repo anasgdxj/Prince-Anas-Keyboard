@@ -51,6 +51,7 @@ import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
 import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
+import com.anasgdxj.princekeyboard.engine.TypingBehavior
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
 import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
@@ -121,6 +122,7 @@ class PrinceAnasInputMethodService :
     private var typedCodes: List<List<Int>> = emptyList()
     private var proximityLayout: LatinImeProximityLayout? = null
     private var currentEditorInfo: EditorInfo? = null
+    private var lastSpaceKeyTimeMillis = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -206,6 +208,7 @@ class PrinceAnasInputMethodService :
                         voiceButtonVisible = true,
                         voiceListening = activeVoiceListening,
                         clipboardItems = activeClipboardHistory,
+                        canUseDiacritics = canApplyTextFormatting(),
                         candidates = candidatesState,
                         dictReady = if (activeArabic) arabicDictionaryReadyState else dictReadyState,
                         applyOuterBorder = false,
@@ -229,6 +232,7 @@ class PrinceAnasInputMethodService :
                         onVoiceClick = { handleVoiceToggle() },
                         onClipboardItemClick = { entry -> handleClipboardEntryClick(entry) },
                         onClipboardItemLongPress = { id -> handleClipboardEntryLongPress(id) },
+                        onDiacriticClick = { value -> handleDiacriticKey(value) },
                         onOpenDecorations = { openAppPage(PageId.DECORATIONS) },
                         onDecoratePreviousWord = { handleDecoratePreviousWord() },
                         onOpenShortcuts = { openAppPage(PageId.SHORTCUTS) },
@@ -251,6 +255,7 @@ class PrinceAnasInputMethodService :
         settingsState = latest
         arabicState = latest.arabic
         shiftedState = false
+        lastSpaceKeyTimeMillis = 0L
         symbolsState = false
         symbolPageState = 0
         emojiState = false
@@ -258,6 +263,7 @@ class PrinceAnasInputMethodService :
         clipboardModeState = false
         clearComposing()
         startClipboardMonitoring()
+        refreshAutoCapitalization()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -265,6 +271,7 @@ class PrinceAnasInputMethodService :
         stopVoiceRecognition()
         stopClipboardMonitoring()
         clipboardModeState = false
+        lastSpaceKeyTimeMillis = 0L
         clearComposing()
     }
 
@@ -337,6 +344,10 @@ class PrinceAnasInputMethodService :
     }
 
     internal fun triggerSpaceForTest() = handleSpaceKey()
+    internal fun primeLastSpaceKeyTimeForTest(value: Long) { lastSpaceKeyTimeMillis = value }
+    internal fun triggerAutoCapitalizationForTest() = refreshAutoCapitalization()
+    internal fun triggerDiacriticForTest(value: String) = handleDiacriticKey(value)
+    internal val shiftedForTest: Boolean get() = shiftedState
     internal fun triggerDeleteForTest() = handleDeleteKey()
     internal fun triggerEnterForTest() = handleEnterKey()
     internal fun triggerLanguageToggleForTest() = handleLanguageToggle()
@@ -741,6 +752,41 @@ class PrinceAnasInputMethodService :
         candidatesState = emptyList()
     }
 
+    private fun canApplyTextFormatting(): Boolean {
+        val info = currentEditorInfo ?: return false
+        val inputType = info.inputType
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return variation !in setOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_FILTER,
+        )
+    }
+
+    private fun refreshAutoCapitalization() {
+        if (!settingsState.autoCapitalizationEnabled || arabicState || symbolsState || emojiState ||
+            !canApplyTextFormatting()
+        ) return
+        val beforeCursor = activeConnection()?.getTextBeforeCursor(256, 0)?.toString() ?: return
+        shiftedState = TypingBehavior.shouldAutoCapitalize(beforeCursor)
+    }
+
+    private fun handleDiacriticKey(value: String) {
+        if (KeyboardConstants.ARABIC_DIACRITICS.none { it.output == value }) return
+        if (!arabicState || symbolsState || emojiState || !canApplyTextFormatting()) return
+        val connection = activeConnection() ?: return
+        triggerFeedback()
+        if (connection.commitText(value, 1)) {
+            clearComposing()
+            lastSpaceKeyTimeMillis = 0L
+        }
+    }
+
     private fun shouldShowSuggestionsForEditor(): Boolean {
         if (!settingsState.suggestionsEnabled) return false
         val info = currentEditorInfo ?: return true
@@ -875,9 +921,18 @@ class PrinceAnasInputMethodService :
         val ic = activeConnection() ?: return
         ic.commitText(output, 1)
 
+        lastSpaceKeyTimeMillis = 0L
         val isArabicLetter = arabicState && !symbolsState && output.isNotEmpty() &&
             output.all(ArabicFrequencyDictionary::isArabicLetter)
         val isLatinLetter = output.length == 1 && output[0].isLetter() && output[0].code in 65..122
+        if (!arabicState && !symbolsState && settingsState.autoCapitalizationEnabled &&
+            canApplyTextFormatting()
+        ) {
+            when {
+                isLatinLetter -> shiftedState = false
+                output in setOf(".", "!", "?", "؟", "\n") -> shiftedState = true
+            }
+        }
         if (isArabicLetter && shouldShowSuggestionsForEditor()) {
             typedWord += output
             typedCodes = emptyList()
@@ -940,19 +995,47 @@ class PrinceAnasInputMethodService :
             null
         }
 
-        val updatedBeforeSpace = if (expansion != null) {
-            ic.beginBatchEdit()
-            try {
-                ic.deleteSurroundingText(shortcut.length, 0)
-                ic.commitText("$expansion ", 1)
-            } finally {
-                ic.endBatchEdit()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val convertToPeriod = expansion == null && TypingBehavior.shouldConvertDoubleSpaceToPeriod(
+            beforeCursor = beforeCursor,
+            lastSpaceAtMillis = lastSpaceKeyTimeMillis,
+            nowMillis = now,
+            enabled = settingsState.doubleSpacePeriodEnabled,
+            hasSelection = hasSelection,
+        )
+
+        val updatedBeforeSpace = when {
+            expansion != null -> {
+                ic.beginBatchEdit()
+                try {
+                    ic.deleteSurroundingText(shortcut.length, 0)
+                    ic.commitText("$expansion ", 1)
+                } finally {
+                    ic.endBatchEdit()
+                }
+                beforeCursor.dropLast(shortcut.length) + expansion
             }
-            beforeCursor.dropLast(shortcut.length) + expansion
-        } else {
-            ic.commitText(" ", 1)
-            beforeCursor
+            convertToPeriod -> {
+                var converted = false
+                ic.beginBatchEdit()
+                try {
+                    converted = ic.deleteSurroundingText(1, 0)
+                    if (converted) {
+                        ic.commitText(". ", 1)
+                    } else {
+                        ic.commitText(" ", 1)
+                    }
+                } finally {
+                    ic.endBatchEdit()
+                }
+                if (converted) beforeCursor.dropLast(1) + ". " else beforeCursor
+            }
+            else -> {
+                ic.commitText(" ", 1)
+                beforeCursor
+            }
         }
+        lastSpaceKeyTimeMillis = if (expansion == null && !hasSelection && !convertToPeriod) now else 0L
 
         val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
         typedWord = ""
@@ -1020,6 +1103,8 @@ class PrinceAnasInputMethodService :
         } else {
             clearComposing()
         }
+        lastSpaceKeyTimeMillis = 0L
+        refreshAutoCapitalization()
     }
 
     private fun deleteLastCodePoint(ic: InputConnection) {
@@ -1053,6 +1138,9 @@ class PrinceAnasInputMethodService :
             }
         } else {
             ic.commitText("\n", 1)
+            if (!arabicState && settingsState.autoCapitalizationEnabled && canApplyTextFormatting()) {
+                shiftedState = true
+            }
         }
     }
 
@@ -1069,6 +1157,8 @@ class PrinceAnasInputMethodService :
         val nextSettings = settingsState.copy(arabic = nextArabic)
         settingsState = nextSettings
         settingsStore.saveKeyboardSettings(nextSettings)
+        lastSpaceKeyTimeMillis = 0L
+        refreshAutoCapitalization()
     }
 
     private fun buildProximity(

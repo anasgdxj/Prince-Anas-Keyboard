@@ -23,6 +23,8 @@ Legend:
 
 - [x] Register a system-wide `InputMethodService` with `BIND_INPUT_METHOD`, `android.view.InputMethod`, and `@xml/method`.
 - [x] Arabic and English visual layouts, symbols, shift, space, delete and enter actions.
+- [x] Optional Arabic quick diacritics strip (10 marks/phrases) with commits routed through the real InputConnection and hidden for sensitive editors.
+- [x] Optional English sentence auto-capitalization and double-space period conversion, covered by deterministic unit tests.
 - [x] Key output through Android `InputConnection`.
 - [x] English binary dictionary assets and a Kotlin fallback reader.
 - [x] Native LatinIME C++ source and JNI registration bridge are in the active `app/src/main/cpp/latinime_legacy/` source tree.
@@ -41,6 +43,7 @@ Legend:
 
 - [x] Current settings screen includes suggestions, number row, vibration, sound and key height.
 - [x] Startup language preference Arabic/English.
+- [x] Auto-capitalization, double-space period and Arabic diacritics-row settings are persisted and included in app backup; absent fields in older version-1 backups retain safe enabled defaults.
 - [x] Local settings persistence in the current app's preferences store.
 - [x] Theme indices 15–19 are read from legacy default SharedPreferences as either String or numeric values and migrated into native settings. Selecting an internal theme writes its mapped legacy index when available and clears `external_skin` to preserve the original mutually exclusive internal/external skin behavior.
 - [ ] Inventory and port all original settings groups: Appearance, Backup, Tweaks, Layout, Languages, Voice, Suggestions and Gestures.

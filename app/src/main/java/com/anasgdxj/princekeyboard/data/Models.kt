@@ -154,6 +154,9 @@ data class KeyboardSettings(
     val swipeGestures: SwipeGestureSettings = SwipeGestureSettings(),
     val clipboardHistoryEnabled: Boolean = false,
     val voiceInputEnabled: Boolean = false,
+    val autoCapitalizationEnabled: Boolean = true,
+    val doubleSpacePeriodEnabled: Boolean = true,
+    val diacriticsRowEnabled: Boolean = true,
 )
 
 data class FirstRunPreferences(

@@ -54,6 +54,12 @@
     <string name="settings_title">إعدادات الكتابة</string>
     <string name="settings_suggestions_title">التصحيح والاقتراحات</string>
     <string name="settings_suggestions_desc">اقتراح الكلمات أثناء الكتابة وبعد المسافة</string>
+    <string name="settings_auto_capitalization_title">تكبير الحرف الأول تلقائياً</string>
+    <string name="settings_auto_capitalization_desc">ابدأ الجمل الإنجليزية بحرف كبير، وأعد التفعيل بعد النقطة أو علامة الاستفهام أو السطر الجديد.</string>
+    <string name="settings_double_space_period_title">نقطة عند الضغط المزدوج للمسافة</string>
+    <string name="settings_double_space_period_desc">حوّل ضغطتي مسافة سريعتين إلى نقطة ومسافة، ولا تطبق ذلك بعد علامات الترقيم.</string>
+    <string name="settings_diacritics_row_title">شريط التشكيل العربي</string>
+    <string name="settings_diacritics_row_desc">أظهر الفتحة والضمة والكسرة والتنوين والسكون والشدة والتطويل ﷺ فوق لوحة الحروف العربية.</string>
     <string name="settings_swipe_typing_title">الكتابة بالسحب</string>
     <string name="settings_swipe_typing_desc">اسحب إصبعك بين الحروف الإنجليزية لتكوين الكلمة ثم اختر الاقتراح المناسب.</string>
     <string name="settings_clipboard_history_title">سجل الحافظة</string>

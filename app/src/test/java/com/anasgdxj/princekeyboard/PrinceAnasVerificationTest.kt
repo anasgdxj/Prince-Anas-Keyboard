@@ -529,6 +529,9 @@ class PrinceAnasVerificationTest {
                 up = SwipeGestureAction.OPEN_SETTINGS,
                 down = SwipeGestureAction.PASTE_FROM_CLIPBOARD,
             ),
+            autoCapitalizationEnabled = false,
+            doubleSpacePeriodEnabled = false,
+            diacriticsRowEnabled = false,
         )
         val encoded = AppBackupCodec.encode(
             settings = settings,
@@ -538,8 +541,16 @@ class PrinceAnasVerificationTest {
         assertEquals(settings.swipeGestures, AppBackupCodec.decode(encoded).settings.swipeGestures)
 
         val old = JSONObject(encoded)
-        old.getJSONObject("settings").remove("swipe_gestures")
-        assertEquals(SwipeGestureSettings(), AppBackupCodec.decode(old.toString()).settings.swipeGestures)
+        val oldSettings = old.getJSONObject("settings")
+        oldSettings.remove("swipe_gestures")
+        oldSettings.remove("auto_capitalization_enabled")
+        oldSettings.remove("double_space_period_enabled")
+        oldSettings.remove("diacritics_row_enabled")
+        val restoredOldBackup = AppBackupCodec.decode(old.toString())
+        assertEquals(SwipeGestureSettings(), restoredOldBackup.settings.swipeGestures)
+        assertTrue(restoredOldBackup.settings.autoCapitalizationEnabled)
+        assertTrue(restoredOldBackup.settings.doubleSpacePeriodEnabled)
+        assertTrue(restoredOldBackup.settings.diacriticsRowEnabled)
     }
 
     @Test
@@ -1266,6 +1277,85 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `IME inserts Arabic diacritics in normal text and refuses protected editors`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        store.saveKeyboardSettings(KeyboardSettings(arabic = true))
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("مرحبا", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(text.length)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+            service.triggerDiacriticForTest("\u064E")
+            assertEquals("مرحبا\u064E", editText.text.toString())
+
+            editText.setText("secret", android.widget.TextView.BufferType.EDITABLE)
+            editText.setSelection(editText.text.length)
+            service.setEditorInfoForTest(
+                EditorInfo().apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                },
+            )
+            service.triggerDiacriticForTest("\u064E")
+            assertEquals("secret", editText.text.toString())
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `IME double space converts the prior space to period within the time window`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        store.saveKeyboardSettings(KeyboardSettings(arabic = false, doubleSpacePeriodEnabled = true))
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("hello ", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(text.length)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+            service.primeLastSpaceKeyTimeForTest(android.os.SystemClock.elapsedRealtime() - 100L)
+            service.triggerSpaceForTest()
+            assertEquals("hello. ", editText.text.toString())
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `IME sentence auto capitalization reads the live cursor context`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        SettingsStore(context).saveKeyboardSettings(KeyboardSettings(arabic = false, autoCapitalizationEnabled = true))
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("hello. ", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(text.length)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            service.setEditorInfoForTest(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+            service.triggerAutoCapitalizationForTest()
+            assertTrue(service.shiftedForTest)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun `settings store and autotext repository persist correctly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)
@@ -1277,6 +1367,9 @@ class PrinceAnasVerificationTest {
             numberRowEnabled = true,
             keyHeightDp = 52,
             keyboardTheme = KeyboardThemeId.CARBON,
+            autoCapitalizationEnabled = false,
+            doubleSpacePeriodEnabled = false,
+            diacriticsRowEnabled = false,
         )
         settingsStore.saveKeyboardSettings(updated)
         assertEquals(updated, settingsStore.loadKeyboardSettings())

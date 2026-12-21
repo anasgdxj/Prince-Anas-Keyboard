@@ -13,7 +13,26 @@ data class EmojiCategoryOption(
     val allEmojis: List<String> get() = rows.flatten()
 }
 
+data class ArabicDiacriticOption(
+    val id: String,
+    val label: String,
+    val output: String,
+    val accessibilityLabel: String,
+)
+
 object KeyboardConstants {
+    val ARABIC_DIACRITICS: List<ArabicDiacriticOption> = listOf(
+        ArabicDiacriticOption("fatha", "َ", "\u064E", "فتحة"),
+        ArabicDiacriticOption("fathatan", "ً", "\u064B", "تنوين فتح"),
+        ArabicDiacriticOption("damma", "ُ", "\u064F", "ضمة"),
+        ArabicDiacriticOption("dammatan", "ٌ", "\u064C", "تنوين ضم"),
+        ArabicDiacriticOption("kasra", "ِ", "\u0650", "كسرة"),
+        ArabicDiacriticOption("kasratan", "ٍ", "\u064D", "تنوين كسر"),
+        ArabicDiacriticOption("sukun", "ْ", "\u0652", "سكون"),
+        ArabicDiacriticOption("shadda", "ّ", "\u0651", "شدة"),
+        ArabicDiacriticOption("tatweel", "ـ", "\u0640", "تطويل"),
+        ArabicDiacriticOption("salawat", "ﷺ", "ﷺ", "صلى الله عليه وسلم"),
+    )
     const val APP_VERSION = "1.1.0"
     const val DISPLAY_APPLICATION_ID = "com.anasgdxj.princekeyboard"
 

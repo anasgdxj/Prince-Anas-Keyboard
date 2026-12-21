@@ -58,6 +58,9 @@ object AppBackupCodec {
                     })
                     put("clipboard_history_enabled", settings.clipboardHistoryEnabled)
                     put("voice_input_enabled", settings.voiceInputEnabled)
+                    put("auto_capitalization_enabled", settings.autoCapitalizationEnabled)
+                    put("double_space_period_enabled", settings.doubleSpacePeriodEnabled)
+                    put("diacritics_row_enabled", settings.diacriticsRowEnabled)
                     put("key_height_dp", settings.keyHeightDp.coerceIn(40, 60))
                     put("keyboard_theme", settings.keyboardTheme.id)
                 },
@@ -115,6 +118,9 @@ object AppBackupCodec {
                 ?: throw IllegalArgumentException("المظهر المحدد في النسخة الاحتياطية غير معروف."),
             clipboardHistoryEnabled = settingsObject.optBoolean("clipboard_history_enabled", false),
             voiceInputEnabled = settingsObject.optBoolean("voice_input_enabled", false),
+            autoCapitalizationEnabled = settingsObject.optBoolean("auto_capitalization_enabled", true),
+            doubleSpacePeriodEnabled = settingsObject.optBoolean("double_space_period_enabled", true),
+            diacriticsRowEnabled = settingsObject.optBoolean("diacritics_row_enabled", true),
             swipeGestures = settingsObject.optJSONObject("swipe_gestures")?.let { gestureObject ->
                 fun action(name: String): SwipeGestureAction =
                     SwipeGestureAction.fromId(gestureObject.optString(name)) ?: SwipeGestureAction.NONE

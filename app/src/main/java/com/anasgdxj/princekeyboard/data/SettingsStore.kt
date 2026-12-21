@@ -68,6 +68,9 @@ class SettingsStore(context: Context) {
                 swipeGestures = swipeGestures,
                 clipboardHistoryEnabled = parsed.optBoolean("clipboard_history_enabled", false),
                 voiceInputEnabled = parsed.optBoolean("voice_input_enabled", false),
+                autoCapitalizationEnabled = parsed.optBoolean("auto_capitalization_enabled", true),
+                doubleSpacePeriodEnabled = parsed.optBoolean("double_space_period_enabled", true),
+                diacriticsRowEnabled = parsed.optBoolean("diacritics_row_enabled", true),
             )
 
             if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
@@ -108,6 +111,9 @@ class SettingsStore(context: Context) {
                 })
                 put("clipboard_history_enabled", next.clipboardHistoryEnabled)
                 put("voice_input_enabled", next.voiceInputEnabled)
+                put("auto_capitalization_enabled", next.autoCapitalizationEnabled)
+                put("double_space_period_enabled", next.doubleSpacePeriodEnabled)
+                put("diacritics_row_enabled", next.diacriticsRowEnabled)
             }
             prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {

@@ -55,6 +55,7 @@ import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
+import com.anasgdxj.princekeyboard.engine.TypingBehavior
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
 import com.anasgdxj.princekeyboard.ui.theme.MonoFamily
@@ -90,6 +91,7 @@ fun KeyboardWorkbench(
     var typedWord by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf(false) }
     var lastExpansion by remember { mutableStateOf<String?>(null) }
+    var lastSpaceAtMillis by remember { mutableStateOf(0L) }
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
 
     val focusRequester = remember { FocusRequester() }
@@ -100,6 +102,14 @@ fun KeyboardWorkbench(
         typedCodes = emptyList()
         typedWord = ""
         candidates = emptyList()
+    }
+
+    LaunchedEffect(settings.autoCapitalizationEnabled, arabic, text) {
+        if (arabic) {
+            shifted = false
+        } else if (settings.autoCapitalizationEnabled) {
+            shifted = TypingBehavior.shouldAutoCapitalize(text)
+        }
     }
 
     LaunchedEffect(settings.suggestionsEnabled, dictReady, arabicDictReady, arabic) {
@@ -197,6 +207,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleCharacterKey(output: String, rowIndex: Int, keyIndex: Int, rowCount: Int) {
+        lastSpaceAtMillis = 0L
         keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
         lastExpansion = null
         onTextChange(text + output)
@@ -244,16 +255,32 @@ fun KeyboardWorkbench(
         val beforeCursor = if (text.length > 256) text.takeLast(256) else text
         val shortcut = Regex("\\S+$").find(beforeCursor)?.value.orEmpty()
         val expansion = if (shortcut.isNotEmpty()) onFindExpansion(shortcut) else null
+        val now = System.currentTimeMillis()
+        val convertToPeriod = expansion == null && TypingBehavior.shouldConvertDoubleSpaceToPeriod(
+            beforeCursor = beforeCursor,
+            lastSpaceAtMillis = lastSpaceAtMillis,
+            nowMillis = now,
+            enabled = settings.doubleSpacePeriodEnabled,
+            hasSelection = false,
+        )
 
-        val updatedBeforeSpace = if (expansion != null) {
-            val preview = if (expansion.length > 36) expansion.take(36) + "…" else expansion
-            lastExpansion = "$shortcut → $preview"
-            text.dropLast(shortcut.length) + expansion
-        } else {
-            lastExpansion = null
-            text
+        val updatedBeforeSpace = when {
+            expansion != null -> {
+                val preview = if (expansion.length > 36) expansion.take(36) + "…" else expansion
+                lastExpansion = "$shortcut → $preview"
+                text.dropLast(shortcut.length) + expansion
+            }
+            convertToPeriod -> {
+                lastExpansion = null
+                text.dropLast(1) + "."
+            }
+            else -> {
+                lastExpansion = null
+                text
+            }
         }
 
+        lastSpaceAtMillis = if (expansion == null && !convertToPeriod) now else 0L
         onTextChange("$updatedBeforeSpace ")
 
         val previousWord = Regex("[A-Za-z]+$").find(updatedBeforeSpace.trimEnd())?.value.orEmpty()
@@ -512,7 +539,8 @@ fun KeyboardWorkbench(
                 onCharacterKey = { output, rowIndex, keyIndex, rowCount ->
                     handleCharacterKey(output, rowIndex, keyIndex, rowCount)
                 },
-                onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
+                onDiacriticClick = { mark -> handleCharacterKey(mark, 0, 0, KeyboardConstants.ARABIC_DIACRITICS.size) },
+                onCandidateClick = { candidate -> handleCandidateCommit(candidate) }
                 onOpenDecorations = onOpenDecorations,
                 onOpenShortcuts = onOpenShortcuts,
                 onSwipeWord = { word ->
