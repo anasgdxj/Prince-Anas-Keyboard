@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +64,7 @@ import androidx.compose.ui.window.Popup
 import com.anasgdxj.princekeyboard.R
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.ClipboardHistoryEntry
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
 import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
@@ -71,6 +75,7 @@ import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
  * and the real system-wide [com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService].
  * Includes long-press alternate character pickers for Arabic variants/diacritics and English digits/accents.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KeyboardSurface(
     settings: KeyboardSettings,
@@ -79,6 +84,9 @@ fun KeyboardSurface(
     symbols: Boolean,
     emojiMode: Boolean = false,
     emojiCategory: Int = 0,
+    clipboardMode: Boolean = false,
+    clipboardButtonVisible: Boolean = false,
+    clipboardItems: List<ClipboardHistoryEntry> = emptyList(),
     candidates: List<String>,
     dictReady: Boolean,
     onBoardSizeChanged: (IntSize) -> Unit = {},
@@ -89,6 +97,9 @@ fun KeyboardSurface(
     onEmojiToggle: () -> Unit = {},
     onEmojiClick: (String) -> Unit = {},
     onEmojiCategoryChange: (Int) -> Unit = {},
+    onClipboardToggle: () -> Unit = {},
+    onClipboardItemClick: (ClipboardHistoryEntry) -> Unit = {},
+    onClipboardItemLongPress: (Long) -> Unit = {},
     onLanguageClick: () -> Unit,
     onSpaceClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -207,7 +218,54 @@ fun KeyboardSurface(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (emojiMode) {
+                if (clipboardMode) {
+                    if (clipboardItems.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.workbench_strip_clipboard_empty),
+                                color = theme.text,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            clipboardItems.forEach { entry ->
+                                Surface(
+                                    color = theme.candidate,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .widthIn(max = 160.dp)
+                                        .height(36.dp)
+                                        .combinedClickable(
+                                            onClick = { onClipboardItemClick(entry) },
+                                            onLongClick = { onClipboardItemLongPress(entry.id) },
+                                        )
+                                        .testTag("clipboard_entry_${entry.id}"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = entry.text,
+                                            color = theme.accent,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (emojiMode) {
                     KeyboardConstants.EMOJI_CATEGORIES.forEachIndexed { index, category ->
                         val selected = index == emojiCategory
                         Box(
@@ -438,6 +496,22 @@ fun KeyboardSurface(
                         onClick = onEmojiToggle,
                         onAlternateSelected = {},
                         modifier = Modifier.weight(0.8f).testTag("key_emoji_toggle"),
+                    )
+                }
+
+                if (!emojiMode && clipboardButtonVisible) {
+                    KeyCap(
+                        label = if (clipboardMode) "ABC" else "📋",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = if (clipboardMode) theme.accent else theme.key,
+                        textColor = if (clipboardMode) theme.background else theme.text,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 16,
+                        alternates = emptyList(),
+                        onClick = onClipboardToggle,
+                        onAlternateSelected = {},
+                        modifier = Modifier.weight(0.8f).testTag("key_clipboard"),
                     )
                 }
 

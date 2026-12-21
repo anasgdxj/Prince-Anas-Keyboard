@@ -2,6 +2,7 @@ package com.anasgdxj.princekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
 import android.content.ClipboardManager
+import android.content.ClipDescription
 import android.content.Intent
 import android.view.KeyEvent
 import android.view.View
@@ -30,6 +31,8 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.AutotextRepository
+import com.anasgdxj.princekeyboard.data.ClipboardHistoryEntry
+import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.SettingsStore
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
@@ -76,6 +79,7 @@ class PrinceAnasInputMethodService :
 
     private lateinit var settingsStore: SettingsStore
     private lateinit var autotextRepository: AutotextRepository
+    private lateinit var clipboardHistoryRepository: ClipboardHistoryRepository
     private lateinit var dictionaryEngine: BinaryDictionaryEngine
     private val arabicDictionary = ArabicFrequencyDictionary()
     private lateinit var keyFeedback: KeyFeedback
@@ -86,6 +90,13 @@ class PrinceAnasInputMethodService :
     private var symbolsState by mutableStateOf(false)
     private var emojiState by mutableStateOf(false)
     private var emojiCategoryState by mutableStateOf(0)
+    private var clipboardModeState by mutableStateOf(false)
+    private var clipboardHistoryState by mutableStateOf<List<ClipboardHistoryEntry>>(emptyList())
+    private var clipboardManager: ClipboardManager? = null
+    private var clipboardListenerRegistered = false
+    private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+        captureClipboardHistory()
+    }
     private var dictReadyState by mutableStateOf(false)
     private var arabicDictionaryReadyState by mutableStateOf(false)
     private var candidatesState by mutableStateOf<List<String>>(emptyList())
@@ -103,6 +114,7 @@ class PrinceAnasInputMethodService :
 
         settingsStore = SettingsStore(applicationContext)
         autotextRepository = AutotextRepository(applicationContext)
+        clipboardHistoryRepository = ClipboardHistoryRepository(applicationContext)
         dictionaryEngine = BinaryDictionaryEngine()
         keyFeedback = KeyFeedback(applicationContext)
 
@@ -139,6 +151,8 @@ class PrinceAnasInputMethodService :
                     val activeSymbols = symbolsState
                     val activeEmoji = emojiState
                     val activeEmojiCategory = emojiCategoryState
+                    val activeClipboardMode = clipboardModeState
+                    val activeClipboardHistory = clipboardHistoryState
                     val boardSize = boardSizeState
 
                     androidx.compose.runtime.LaunchedEffect(
@@ -169,6 +183,9 @@ class PrinceAnasInputMethodService :
                         symbols = activeSymbols,
                         emojiMode = activeEmoji,
                         emojiCategory = activeEmojiCategory,
+                        clipboardMode = activeClipboardMode,
+                        clipboardButtonVisible = true,
+                        clipboardItems = activeClipboardHistory,
                         candidates = candidatesState,
                         dictReady = if (activeArabic) arabicDictionaryReadyState else dictReadyState,
                         applyOuterBorder = false,
@@ -187,6 +204,9 @@ class PrinceAnasInputMethodService :
                         onEmojiToggle = { handleEmojiToggle() },
                         onEmojiClick = { emoji -> handleEmojiClick(emoji) },
                         onEmojiCategoryChange = { index -> handleEmojiCategoryChange(index) },
+                        onClipboardToggle = { handleClipboardToggle() },
+                        onClipboardItemClick = { entry -> handleClipboardEntryClick(entry) },
+                        onClipboardItemLongPress = { id -> handleClipboardEntryLongPress(id) },
                         onLanguageClick = { handleLanguageToggle() },
                         onSpaceClick = { handleSpaceKey() },
                         onDeleteClick = { handleDeleteKey() },
@@ -208,11 +228,15 @@ class PrinceAnasInputMethodService :
         symbolsState = false
         emojiState = false
         emojiCategoryState = 0
+        clipboardModeState = false
         clearComposing()
+        startClipboardMonitoring()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        stopClipboardMonitoring()
+        clipboardModeState = false
         clearComposing()
     }
 
@@ -233,6 +257,8 @@ class PrinceAnasInputMethodService :
     }
 
     override fun onDestroy() {
+        stopClipboardMonitoring()
+        if (::clipboardHistoryRepository.isInitialized) clipboardHistoryRepository.close()
         serviceScope.cancel()
         if (::dictionaryEngine.isInitialized) {
             dictionaryEngine.close()
@@ -259,6 +285,7 @@ class PrinceAnasInputMethodService :
     internal val isDictReadyForTest: Boolean get() = dictReadyState
     internal val isArabicDictionaryReadyForTest: Boolean get() = arabicDictionaryReadyState
     internal val isSwipeTypingEnabledForTest: Boolean get() = settingsState.swipeTypingEnabled
+    internal val clipboardHistoryForTest: List<ClipboardHistoryEntry> get() = clipboardHistoryState
     internal val engineModeForTest: String get() = dictionaryEngine.engineModeLabel
 
     internal fun activeConnection(): InputConnection? =
@@ -289,9 +316,120 @@ class PrinceAnasInputMethodService :
     internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
     internal fun triggerSwipeWordForTest(word: String) = handleSwipeWord(word)
     internal fun triggerSwipeGestureForTest(direction: SwipeGestureDirection) = handleSwipeGesture(direction)
+    internal fun triggerClipboardCaptureForTest() = captureClipboardHistory()
+    internal fun triggerClipboardToggleForTest() = handleClipboardToggle()
     internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
         val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
         handleCharacterKey(alt, 0, 0, 10)
+    }
+
+    private fun startClipboardMonitoring() {
+        stopClipboardMonitoring()
+        if (!settingsState.clipboardHistoryEnabled || !isSafeClipboardEditor()) {
+            clipboardHistoryState = emptyList()
+            return
+        }
+        val manager = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboardManager = manager
+        try {
+            manager.addPrimaryClipChangedListener(clipboardListener)
+            clipboardListenerRegistered = true
+            clipboardHistoryState = clipboardHistoryRepository.getRecent()
+            captureClipboardHistory()
+        } catch (_: Exception) {
+            clipboardListenerRegistered = false
+        }
+    }
+
+    private fun stopClipboardMonitoring() {
+        val manager = clipboardManager
+        if (manager != null && clipboardListenerRegistered) {
+            try {
+                manager.removePrimaryClipChangedListener(clipboardListener)
+            } catch (_: Exception) {
+                // Listener removal is best effort during IME shutdown.
+            }
+        }
+        clipboardListenerRegistered = false
+        clipboardManager = null
+    }
+
+    private fun captureClipboardHistory() {
+        if (!settingsState.clipboardHistoryEnabled || !isSafeClipboardEditor()) return
+        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager)
+            ?: return
+        val clip = try {
+            manager.primaryClip
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (clip.itemCount <= 0) return
+        if (!clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) &&
+            !clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+        ) return
+        val text = try {
+            clip.getItemAt(0).coerceToText(this)?.toString()
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (clipboardHistoryRepository.add(text)) {
+            clipboardHistoryState = clipboardHistoryRepository.getRecent()
+        }
+    }
+
+    private fun isSafeClipboardEditor(): Boolean {
+        val inputType = currentEditorInfo?.inputType ?: return false
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return variation !in setOf(
+            InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_URI,
+        )
+    }
+
+    private fun handleClipboardToggle() {
+        if (!isSafeClipboardEditor()) return
+        if (!settingsState.clipboardHistoryEnabled) {
+            openAppSettings()
+            return
+        }
+        clipboardModeState = !clipboardModeState
+        if (clipboardModeState) {
+            symbolsState = false
+            emojiState = false
+            clipboardHistoryState = clipboardHistoryRepository.getRecent()
+        }
+    }
+
+    private fun handleClipboardEntryClick(entry: ClipboardHistoryEntry) {
+        if (!settingsState.clipboardHistoryEnabled || !isSafeClipboardEditor()) return
+        val connection = activeConnection() ?: return
+        triggerFeedback()
+        clearComposing()
+        connection.commitText(entry.text, 1)
+    }
+
+    private fun handleClipboardEntryLongPress(entryId: Long) {
+        if (!settingsState.clipboardHistoryEnabled || !isSafeClipboardEditor()) return
+        clipboardHistoryRepository.delete(entryId)
+        clipboardHistoryState = clipboardHistoryRepository.getRecent()
+    }
+
+    private fun openAppSettings() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                },
+            )
+        } catch (_: Exception) {
+            // Ignore host restrictions; do not crash the active IME.
+        }
     }
 
     private fun handleSwipeGesture(direction: SwipeGestureDirection) {
@@ -299,16 +437,7 @@ class PrinceAnasInputMethodService :
             SwipeGestureAction.NONE -> Unit
             SwipeGestureAction.DELETE_WORD -> deleteWordBeforeCursor()
             SwipeGestureAction.OPEN_SETTINGS -> {
-                try {
-                    startActivity(
-                        Intent(this, MainActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
-                        },
-                    )
-                } catch (_: Exception) {
-                    // Ignore host restrictions; do not crash the active IME.
-                }
+                openAppSettings()
             }
             SwipeGestureAction.HIDE_KEYBOARD -> requestHideSelf(0)
             SwipeGestureAction.PASTE_FROM_CLIPBOARD -> pasteClipboardText()
@@ -358,18 +487,7 @@ class PrinceAnasInputMethodService :
 
     private fun pasteClipboardText() {
         val connection = activeConnection() ?: return
-        val inputType = currentEditorInfo?.inputType ?: return
-        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        if (variation in setOf(
-                InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-                InputType.TYPE_TEXT_VARIATION_URI,
-            )
-        ) return
+        if (!isSafeClipboardEditor()) return
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val clip = clipboard.primaryClip ?: return
         if (clip.itemCount <= 0) return
@@ -388,6 +506,7 @@ class PrinceAnasInputMethodService :
         triggerFeedback()
         symbolsState = !symbolsState
         emojiState = false
+        clipboardModeState = false
         shiftedState = false
         clearComposing()
     }
@@ -396,6 +515,7 @@ class PrinceAnasInputMethodService :
         triggerFeedback()
         emojiState = !emojiState
         symbolsState = false
+        clipboardModeState = false
         shiftedState = false
         clearComposing()
     }
@@ -668,6 +788,7 @@ class PrinceAnasInputMethodService :
         symbolsState = false
         emojiState = false
         emojiCategoryState = 0
+        clipboardModeState = false
         shiftedState = false
         clearComposing()
         val nextSettings = settingsState.copy(arabic = nextArabic)

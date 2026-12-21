@@ -56,6 +56,9 @@
     <string name="settings_suggestions_desc">اقتراح الكلمات أثناء الكتابة وبعد المسافة</string>
     <string name="settings_swipe_typing_title">الكتابة بالسحب</string>
     <string name="settings_swipe_typing_desc">اسحب إصبعك بين الحروف الإنجليزية لتكوين الكلمة ثم اختر الاقتراح المناسب.</string>
+    <string name="settings_clipboard_history_title">سجل الحافظة</string>
+    <string name="settings_clipboard_history_desc">احفظ النصوص التي تنسخها أثناء استخدام لوحة المفاتيح. يبدأ متوقفاً، ولا يلتقط حقول كلمات المرور أو البريد أو الروابط أو الأرقام. اضغط مطولاً على عنصر لحذفه.</string>
+    <string name="workbench_strip_clipboard_empty">لا توجد عناصر محفوظة في الحافظة.</string>
     <string name="settings_number_row_title">صف الأرقام</string>
     <string name="settings_number_row_desc">إظهار الأرقام فوق صف الحروف</string>
     <string name="settings_vibration_title">اهتزاز المفاتيح</string>

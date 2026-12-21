@@ -66,6 +66,7 @@ class SettingsStore(context: Context) {
                 keyHeightDp = rawHeight.coerceIn(40, 60),
                 keyboardTheme = themeId,
                 swipeGestures = swipeGestures,
+                clipboardHistoryEnabled = parsed.optBoolean("clipboard_history_enabled", false),
             )
 
             if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
@@ -104,6 +105,7 @@ class SettingsStore(context: Context) {
                     put("up", next.swipeGestures.up.id)
                     put("down", next.swipeGestures.down.id)
                 })
+                put("clipboard_history_enabled", next.clipboardHistoryEnabled)
             }
             prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {

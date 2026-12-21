@@ -152,6 +152,14 @@ fun SettingsScreen(
         )
 
         ToggleSettingCard(
+            title = stringResource(R.string.settings_clipboard_history_title),
+            description = stringResource(R.string.settings_clipboard_history_desc),
+            checked = settings.clipboardHistoryEnabled,
+            onCheckedChange = { checked -> onUpdate { it.copy(clipboardHistoryEnabled = checked) } },
+            testTag = "toggle_clipboard_history",
+        )
+
+        ToggleSettingCard(
             title = stringResource(R.string.settings_number_row_title),
             description = stringResource(R.string.settings_number_row_desc),
             checked = settings.numberRowEnabled,

@@ -17,6 +17,7 @@ import org.robolectric.Shadows
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.AutotextRepository
+import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
 import com.anasgdxj.princekeyboard.data.FirstRunPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
@@ -306,6 +307,82 @@ class PrinceAnasVerificationTest {
         service.triggerSwipeGestureForTest(SwipeGestureDirection.RIGHT)
         assertEquals("سلام ", editText.text.toString())
         controller.destroy()
+        store.saveKeyboardSettings(KeyboardSettings())
+    }
+
+    @Test
+    fun `clipboard history repository reads the original notes schema and safely edits entries`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(ClipboardHistoryRepository.DATABASE_NAME)
+        val oldDb = context.openOrCreateDatabase(ClipboardHistoryRepository.DATABASE_NAME, Context.MODE_PRIVATE, null)
+        oldDb.execSQL("CREATE TABLE notes (note VARCHAR)")
+        oldDb.execSQL("INSERT INTO notes (note) VALUES (?)", arrayOf("عبارة قديمة"))
+        oldDb.close()
+
+        val repository = ClipboardHistoryRepository(context)
+        assertEquals("عبارة قديمة", repository.getRecent().first().text)
+        assertTrue(repository.add("O'Brien, keyboard"))
+        assertTrue(repository.add("نص أحدث"))
+        assertEquals("نص أحدث", repository.getRecent().first().text)
+        assertTrue(repository.getRecent().any { it.text == "O'Brien, keyboard" })
+
+        val entry = repository.getRecent().first()
+        assertTrue(repository.delete(entry.id))
+        assertFalse(repository.getRecent().any { it.id == entry.id })
+        repository.clear()
+        assertTrue(repository.getRecent().isEmpty())
+        assertFalse(repository.add("   "))
+        assertFalse(repository.add("x".repeat(ClipboardHistoryRepository.MAX_TEXT_LENGTH + 1)))
+        repository.close()
+        context.deleteDatabase(ClipboardHistoryRepository.DATABASE_NAME)
+    }
+
+    @Test
+    fun `clipboard history is disabled by default and is part of app backups`() {
+        val defaultSettings = KeyboardSettings()
+        assertFalse(defaultSettings.clipboardHistoryEnabled)
+        val enabled = defaultSettings.copy(clipboardHistoryEnabled = true)
+        val payload = AppBackupCodec.encode(
+            settings = enabled,
+            firstRun = FirstRunPreferences(),
+            shortcuts = emptyList(),
+        )
+        assertTrue(AppBackupCodec.decode(payload).settings.clipboardHistoryEnabled)
+
+        val legacyBackup = JSONObject(payload)
+        legacyBackup.getJSONObject("settings").remove("clipboard_history_enabled")
+        assertFalse(AppBackupCodec.decode(legacyBackup.toString()).settings.clipboardHistoryEnabled)
+    }
+
+    @Test
+    fun `clipboard monitoring captures opt in text only in safe editor fields`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        store.saveKeyboardSettings(KeyboardSettings(clipboardHistoryEnabled = true))
+        val repository = ClipboardHistoryRepository(context)
+        repository.clear()
+
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        val service = controller.get()
+        val clipboard = service.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+
+        service.setEditorInfoForTest(EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL
+        })
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "نص مسموح"))
+        service.triggerClipboardCaptureForTest()
+        assertTrue(service.clipboardHistoryForTest.any { it.text == "نص مسموح" })
+
+        service.setEditorInfoForTest(EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        })
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("secret", "لا تحفظني"))
+        service.triggerClipboardCaptureForTest()
+        assertFalse(repository.getRecent().any { it.text == "لا تحفظني" })
+
+        controller.destroy()
+        repository.clear()
+        repository.close()
         store.saveKeyboardSettings(KeyboardSettings())
     }
 

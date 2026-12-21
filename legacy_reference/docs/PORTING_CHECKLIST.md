@@ -135,3 +135,14 @@ The V8 APK link published from the old host (https://princefahdapp.com/PrinceFah
 - [x] Add directional drag recognition with a movement threshold and dominant-axis detection. English swipe-to-type keeps priority when it recognizes a word of at least three letters.
 - [ ] Legacy T9/compact/split layout and voice actions remain unavailable and are intentionally not offered as active gesture actions.
 - [ ] Verify all four gestures, editor actions and settings migration on a physical Android device.
+
+
+## 13. Legacy clipboard history
+
+- [x] Reuse the original private `Clipboard1.db` database and its `notes(note)` table without changing the historical schema.
+- [x] Add an opt-in setting, disabled by default, for clipboard history capture.
+- [x] Capture text only while the IME is visible in an ordinary text editor; avoid password, email, URL and non-text fields.
+- [x] Display recent entries in a horizontally scrollable keyboard strip, insert by tap and delete an individual entry by long-press.
+- [x] Bound individual entry size and use parameterized database statements for inserts/deletes.
+- [x] Add tests for reading the original SQLite schema, quote-safe strings, deduplication order, deletion, clearing, default-off behavior and sensitive-editor exclusion.
+- [ ] Physical-device verification of Android clipboard listener lifecycle, system privacy indicators and legacy history availability after an in-place signed update is required.

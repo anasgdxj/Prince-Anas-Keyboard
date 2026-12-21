@@ -136,6 +136,8 @@ data class ThemeOption(
     val candidate: Color,
 )
 
+data class ClipboardHistoryEntry(val id: Long, val text: String)
+
 data class KeyboardSettings(
     val arabic: Boolean = true,
     val suggestionsEnabled: Boolean = true,
@@ -146,6 +148,7 @@ data class KeyboardSettings(
     val keyboardTheme: KeyboardThemeId = KeyboardThemeId.MIDNIGHT,
     val swipeTypingEnabled: Boolean = false,
     val swipeGestures: SwipeGestureSettings = SwipeGestureSettings(),
+    val clipboardHistoryEnabled: Boolean = false,
 )
 
 data class FirstRunPreferences(
