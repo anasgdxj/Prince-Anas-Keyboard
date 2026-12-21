@@ -11,9 +11,13 @@ Configure these repository secrets before pushing a release tag:
 - `ANDROID_KEY_ALIAS`: original signing key alias.
 - `ANDROID_KEY_PASSWORD`: original signing key password.
 
-The workflow does not print or upload these values or the keystore.
+The workflow accepts Base64 values with or without line breaks. It removes whitespace before decoding. The workflow does not print or upload these values or the keystore.
 
 ## Release certificate gate
+
+The keystore is decoded by a dedicated Gradle task after the `clean` task and immediately before release signing. This prevents a clean build from deleting the temporary keystore before the APK is signed.
+
+The publish step updates an existing GitHub Release asset on a retry instead of failing because the release already exists.
 
 The signed release workflow accepts only the previously recorded certificate SHA-256:
 
