@@ -77,6 +77,7 @@ fun DecorationScreen(
     val copiedMessage = stringResource(R.string.decorations_copied)
     val copyErrorMessage = stringResource(R.string.decorations_copy_error)
     val clipboardEmptyMessage = stringResource(R.string.decorations_clipboard_empty)
+    val resetDoneMessage = stringResource(R.string.decorations_reset_done)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -89,6 +90,19 @@ fun DecorationScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = PrinceColors.Muted,
         )
+
+        OutlinedButton(
+            onClick = {
+                preferenceStore.resetAll()
+                enabledIds = ArabicTextDecorations.options.map { it.id }.toSet()
+                selectedStyleId = ArabicTextDecorations.optionsFor(selectedGroup).firstOrNull()?.id.orEmpty()
+                onNotify(resetDoneMessage)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                .testTag("decorations_reset_all"),
+        ) {
+            Text(stringResource(R.string.decorations_reset_all))
+        }
 
         OutlinedTextField(
             value = sourceText,
