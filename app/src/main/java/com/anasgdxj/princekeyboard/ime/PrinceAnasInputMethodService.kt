@@ -53,6 +53,7 @@ import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
 import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
 import com.anasgdxj.princekeyboard.MainActivity
+import com.anasgdxj.princekeyboard.data.PageId
 import com.anasgdxj.princekeyboard.ui.components.KeyboardSurface
 import com.anasgdxj.princekeyboard.ui.theme.PrinceAnasTheme
 import kotlinx.coroutines.CoroutineScope
@@ -222,6 +223,8 @@ class PrinceAnasInputMethodService :
                         onVoiceClick = { handleVoiceToggle() },
                         onClipboardItemClick = { entry -> handleClipboardEntryClick(entry) },
                         onClipboardItemLongPress = { id -> handleClipboardEntryLongPress(id) },
+                        onOpenDecorations = { openAppPage(PageId.DECORATIONS) },
+                        onOpenShortcuts = { openAppPage(PageId.SHORTCUTS) },
                         onLanguageClick = { handleLanguageToggle() },
                         onSpaceClick = { handleSpaceKey() },
                         onDeleteClick = { handleDeleteKey() },
@@ -581,12 +584,19 @@ class PrinceAnasInputMethodService :
         clipboardHistoryState = clipboardHistoryRepository.getRecent()
     }
 
-    private fun openAppSettings() {
+    private fun openAppSettings() = openAppPage(PageId.SETTINGS)
+
+    private fun openAppPage(page: PageId) {
         try {
+            requestHideSelf(0)
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
+                    putExtra(MainActivity.EXTRA_OPEN_PAGE, page.route)
                 },
             )
         } catch (_: Exception) {
