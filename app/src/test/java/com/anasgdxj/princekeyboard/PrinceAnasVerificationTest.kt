@@ -25,6 +25,7 @@ import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.PageId
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.data.ShortcutFileCodec
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
 import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
 import com.anasgdxj.princekeyboard.data.SwipeGestureSettings
@@ -36,6 +37,7 @@ import com.anasgdxj.princekeyboard.services.UpdateCenter
 import com.anasgdxj.princekeyboard.ui.screens.HomeLegacyAction
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
@@ -260,6 +262,17 @@ class PrinceAnasVerificationTest {
             .forEach { name ->
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
             }
+    }
+
+    @Test
+    fun `shortcut import stream is bounded before a large file is allocated`() {
+        val allowed = ByteArray(ShortcutFileCodec.MAX_IMPORT_BYTES) { 0x41 }
+        assertEquals(allowed.size, ShortcutFileCodec.readImportBytes(ByteArrayInputStream(allowed)).size)
+
+        val oversized = ByteArray(ShortcutFileCodec.MAX_IMPORT_BYTES + 1) { 0x42 }
+        assertThrows(IllegalArgumentException::class.java) {
+            ShortcutFileCodec.readImportBytes(ByteArrayInputStream(oversized))
+        }
     }
 
     @Test
