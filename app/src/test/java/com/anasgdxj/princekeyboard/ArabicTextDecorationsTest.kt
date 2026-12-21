@@ -71,7 +71,8 @@ class ArabicTextDecorationsTest {
         assertEquals("مرحباَ", ArabicTextDecorations.appendDiacritic("مرحبا", fatha))
         assertEquals("مرحباَ، ", ArabicTextDecorations.appendDiacritic("مرحبا، ", fatha))
         assertEquals("مرحباًَ!", ArabicTextDecorations.appendDiacritic("مرحباً!", fatha))
-        assertEquals("helloَ", ArabicTextDecorations.appendDiacritic("hello", fatha))
+        assertEquals("hello", ArabicTextDecorations.appendDiacritic("hello", fatha))
+        assertEquals("hello مرحباَ world", ArabicTextDecorations.appendDiacritic("hello مرحبا world", fatha))
         assertEquals(10, ArabicTextDecorations.diacritics.size)
     }
 }
