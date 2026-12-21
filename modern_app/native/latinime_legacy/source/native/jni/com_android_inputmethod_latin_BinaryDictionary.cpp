@@ -29,6 +29,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <memory>
+#include <string>
 
 #ifdef USE_MMAP_FOR_DICTIONARY
 #include <sys/mman.h>
@@ -73,9 +74,17 @@ static jint latinime_BinaryDictionary_open(JNIEnv *env, jobject object,
         jint maxAlternatives) {
     PROF_OPEN;
     PROF_START(66);
-    const char *sourceDirChars = env->GetStringUTFChars(sourceDir, NULL);
-    if (sourceDirChars == NULL) {
+    // PRINCE: copy the path and release the JNI string immediately so no error path leaks it.
+    const char *sourceDirUtf = env->GetStringUTFChars(sourceDir, NULL);
+    if (sourceDirUtf == NULL) {
         LOGE("DICT: Can't get sourceDir string");
+        return 0;
+    }
+    const std::string sourcePath(sourceDirUtf);
+    env->ReleaseStringUTFChars(sourceDir, sourceDirUtf);
+    const char *sourceDirChars = sourcePath.c_str();
+    if (dictOffset < 0 || dictSize <= 0) {
+        LOGE("DICT: invalid dictionary offset/size");
         return 0;
     }
     int fd = 0;
@@ -95,13 +104,13 @@ static jint latinime_BinaryDictionary_open(JNIEnv *env, jobject object,
     dictBuf = mmap(NULL, sizeof(char) * adjDictSize, PROT_READ, MAP_PRIVATE, fd, adjDictOffset);
     if (dictBuf == MAP_FAILED) {
         LOGE("DICT: Can't mmap dictionary. errno=%d", errno);
+        close(fd);
         return 0;
     }
     dictBuf = (void *)((char *)dictBuf + adjust);
 #else // USE_MMAP_FOR_DICTIONARY
     /* malloc version */
-    FILE *file = NULL;
-    file = fopen(sourceDirChars, "rb");
+    FILE *file = fopen(sourceDirChars, "rb");
     if (file == NULL) {
         LOGE("DICT: Can't fopen sourceDir. sourceDirChars=%s errno=%d", sourceDirChars, errno);
         return 0;
@@ -109,25 +118,31 @@ static jint latinime_BinaryDictionary_open(JNIEnv *env, jobject object,
     dictBuf = malloc(sizeof(char) * dictSize);
     if (!dictBuf) {
         LOGE("DICT: Can't allocate memory region for dictionary. errno=%d", errno);
+        fclose(file);
         return 0;
     }
-    int ret = fseek(file, (long)dictOffset, SEEK_SET);
+    // fseeko/off_t keeps offsets above 2 GiB correct on 32-bit builds too.
+    int ret = fseeko(file, (off_t)dictOffset, SEEK_SET);
     if (ret != 0) {
         LOGE("DICT: Failure in fseek. ret=%d errno=%d", ret, errno);
+        free(dictBuf);
+        fclose(file);
         return 0;
     }
     ret = fread(dictBuf, sizeof(char) * dictSize, 1, file);
     if (ret != 1) {
         LOGE("DICT: Failure in fread. ret=%d errno=%d", ret, errno);
+        free(dictBuf);
+        fclose(file);
         return 0;
     }
     ret = fclose(file);
     if (ret != 0) {
         LOGE("DICT: Failure in fclose. ret=%d errno=%d", ret, errno);
+        free(dictBuf);
         return 0;
     }
 #endif // USE_MMAP_FOR_DICTIONARY
-    env->ReleaseStringUTFChars(sourceDir, sourceDirChars);
 
     if (!dictBuf) {
         LOGE("DICT: dictBuf is null");

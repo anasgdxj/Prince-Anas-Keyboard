@@ -33,3 +33,18 @@ AppCloner's hook manager catches SandHook initialization failures and falls
 back to AndHook; its AppCloner native loader also catches load failures.
 These auxiliary components are not part of the LatinIME keyboard engine.
 Their behavior on ARM64 is not claimed as preserved or verified.
+
+## Verified in CI (run 50412112884, commit 38d0c06)
+- Host ASan/UBSan engine test against the two real LatinIME v1 dictionaries shipped in the app
+  (70,509 and 75,405 words): all words valid via `isValidWord`; typed word never echoed;
+  neighbour-key typo correction 383/387 and 376/378; bigram lookups run without errors.
+  The test found and the branch fixes two upstream memory bugs (see `NOTICE.md`).
+- Final APK: ARM64 library ELF64 AArch64, LOAD alignment 16384, resources.arsc / native libs /
+  dictionaries stored uncompressed, package `com.anasgdxj.princekeyboard`, v2+v3 signature with
+  certificate SHA-256 `0453ac30...1877`.
+
+## Still unverified
+- Behaviour on a physical ARM64 phone (typing, layout switching, settings, install/update).
+- Equivalence with the proprietary original library beyond the shared symbol set and JNI ABI.
+- Bigram suggestions with real previous-word context (the host test only checks they do not crash).
+- SandHook/AppCloner remain 32-bit only.

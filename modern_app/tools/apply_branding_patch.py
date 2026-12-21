@@ -93,18 +93,66 @@ def update_manifest(project: Path, report: list[str]) -> None:
     if f'package="{OLD_PACKAGE}"' not in text:
         raise RuntimeError("Expected legacy application ID was not found in manifest")
     text = text.replace(f'package="{OLD_PACKAGE}"', f'package="{NEW_PACKAGE}"', 1)
-    # Replace every launcher-facing icon reference, including roundIcon/logo,
-    # so OEM launchers cannot keep displaying legacy artwork.
+    # Rewrite hardcoded component labels without touching @string resource references.
+    label_updates = 0
+    def _rewrite_manifest_label(match):
+        nonlocal label_updates
+        value = match.group(2)
+        if value.startswith("@"):
+            return match.group(0)
+        updated = brand_transform(value)
+        if updated != value:
+            label_updates += 1
+        return match.group(1) + updated + match.group(3)
+    text = re.sub(r'(android:label=")([^"]*)(")', _rewrite_manifest_label, text)
+    if label_updates:
+        report.append(f"Updated {label_updates} hardcoded manifest labels")
+    # Point square and round launcher references at their matching generated resources.
+    def _rewrite_launcher_icon(match: re.Match[str]) -> str:
+        attribute = match.group(2)
+        resource = "@mipmap/ic_launcher_round" if attribute == "roundIcon" else "@mipmap/ic_launcher"
+        return match.group(1) + resource + match.group(3)
+
     text, icon_count = re.subn(
-        r'(android:(?:icon|roundIcon|logo)=")[^"]+(")',
-        r'\1@mipmap/ic_launcher\2',
+        r'(android:(icon|roundIcon|logo)=")[^"]+(")',
+        _rewrite_launcher_icon,
         text,
     )
     if icon_count < 1:
         raise RuntimeError("Could not replace the application launcher icon reference")
-    report.append("Replaced legacy icon reference with the new Prince Anas launcher icon")
+
+    application_match = re.search(r'<application\b[^>]*>', text)
+    if application_match is None:
+        raise RuntimeError("Application element is missing while wiring the round launcher icon")
+    application_tag = application_match.group(0)
+    if 'android:roundIcon=' not in application_tag:
+        updated_application_tag = application_tag[:-1] + ' android:roundIcon="@mipmap/ic_launcher_round">'
+        text = text[:application_match.start()] + updated_application_tag + text[application_match.end():]
+        report.append("Added explicit Android adaptive roundIcon reference")
+    report.append("Replaced launcher icon references with the new Prince Anas square and round resources")
     old_authority = f'{OLD_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider'
     text = text.replace(old_authority, f'{NEW_PACKAGE}.com.applisto.appcloner.classes.DefaultProvider')
+    # Fixed (package-independent) provider authorities collide with the original app if it is
+    # still installed (INSTALL_FAILED_CONFLICTING_PROVIDER -> "App not installed"). Namespace them.
+    text, font_authorities = re.subn(
+        r'android:authorities="(com\.applisto\.appcloner\.classes\.[^"]+)"',
+        lambda m: f'android:authorities="{NEW_PACKAGE}.{m.group(1)}"',
+        text,
+    )
+    report.append(f"Namespaced {font_authorities} unprefixed provider authorities under {NEW_PACKAGE}")
+
+    # Explicit android:exported on every component that has an intent-filter. Required by the
+    # installer when targetSdk >= 31, harmless otherwise.
+    def _explicit_export(m):
+        tag, attrs, body = m.group(1), m.group(2), m.group(3)
+        if 'android:exported' in attrs:
+            return m.group(0)
+        value = 'true' if '<intent-filter' in body else 'false'
+        if tag == 'receiver' and 'FakeCameraReceiver' in attrs:
+            value = 'false'
+        return f'<{tag}{attrs} android:exported="{value}">{body}</{tag}>'
+    text, export_fixed = re.subn(r'<(activity|service|receiver)\b([^>]*?)(?<!/)>(.*?)</\1>', _explicit_export, text, flags=re.DOTALL)
+    report.append(f"Checked explicit android:exported on {export_fixed} components")
 
     # This alias belongs to the AOSP LatinIME source package, not the new app.
     # Remove it so Android does not treat this separate app as a package rename.
@@ -165,13 +213,13 @@ def update_apktool_yml(project: Path, report: list[str]) -> None:
         raise RuntimeError("Could not safely update versionInfo in apktool.yml")
     if not re.search(r"(?m)^sdkInfo:$", text):
         raise RuntimeError("apktool.yml is missing sdkInfo")
-    for key, value in (("minSdkVersion", "24"), ("targetSdkVersion", "36")):
+    for key, value in (("minSdkVersion", "24"), ("targetSdkVersion", "30")):
         pattern = rf"(?m)^  {key}:.*$"
         text, count = re.subn(pattern, f"  {key}: {value}", text, count=1)
         if count == 0:
             text = re.sub(r"(?m)^sdkInfo:$", f"sdkInfo:\n  {key}: {value}", text, count=1)
     path.write_text(text, encoding="utf-8")
-    report.append("Set min SDK to 24 and target SDK to 36 in Apktool metadata")
+    report.append("Set min SDK to 24 and target SDK to 30 in Apktool metadata")
     report.append("Set new-app version metadata to 1 / 1.0.0")
 
 def update_resources(project: Path, report: list[str]) -> None:
@@ -233,6 +281,95 @@ def update_resources(project: Path, report: list[str]) -> None:
                 report.append(f"Updated approved brand/link details in {strings.relative_to(project)}:{key}")
 
 
+def strip_appcloner(project: Path, report: list[str]) -> None:
+    """Remove the injected AppCloner/SandHook runtime-modding layer.
+
+    It is not part of the keyboard engine: no keyboard smali references it (verified by grep in
+    the decompiled project). On modern Android it shows "modding options are no longer
+    supported" and terminates the app at start-up.
+    """
+    import shutil
+    path = project / "AndroidManifest.xml"
+    text = path.read_text(encoding="utf-8")
+    name = r'android:name="com\.applisto\.appcloner[^"]*"'
+    text, a = re.subn(r'\s*<(provider|service|receiver|activity)\b[^>]*?' + name + r'[^>]*?/>', '', text, flags=re.DOTALL)
+    text, b = re.subn(r'\s*<(provider|service|receiver|activity)\b[^>]*?' + name + r'[^>]*?(?<!/)>.*?</\1>', '', text, flags=re.DOTALL)
+    text, c = re.subn(r'\s*<meta-data\b[^>]*?' + name + r'[^>]*?/>', '', text)
+    if 'applisto' in text:
+        raise RuntimeError("AppCloner references remain in manifest")
+    path.write_text(text, encoding="utf-8")
+    removed_dirs = 0
+    for smali in project.glob("smali*"):
+        for rel in ("com/applisto", "com/swift/sandhook", "andhook"):
+            target = smali / rel
+            if target.is_dir():
+                shutil.rmtree(target)
+                removed_dirs += 1
+    for root in project.glob("smali*"):
+        for f in root.rglob("*.smali"):
+            t = f.read_text(encoding="utf-8", errors="ignore")
+            if "Lcom/applisto" in t or "Lcom/swift/sandhook" in t or "Landhook/" in t:
+                raise RuntimeError(f"Dangling reference to removed AppCloner/SandHook layer: {f}")
+    removed_libs = 0
+    # Legacy mips/armeabi/x86 engine binaries are obsolete (no such devices on supported Android);
+    # arm64-v8a, armeabi-v7a and x86_64 engines are rebuilt from source in CI.
+    for abi in ("mips", "mips64", "armeabi", "x86"):
+        if (project / "lib" / abi).is_dir():
+            shutil.rmtree(project / "lib" / abi)
+            removed_libs += 1
+    for lib in list((project / "lib").glob("*/libsandhook*.so")) + list((project / "lib").glob("*/libappcloner.so")):
+        lib.unlink()
+        removed_libs += 1
+    report.append(f"Removed AppCloner/SandHook layer: {a + b} manifest components, {c} meta-data, {removed_dirs} smali packages, {removed_libs} native libs")
+
+
+def fix_contacts_permission(project: Path, report: list[str]) -> None:
+    """READ_CONTACTS is a runtime permission at targetSdk 30; without it the IME service crashed in
+    onCreate (SecurityException from ContactsDictionary). Contact-name suggestions become optional."""
+    f = project / "smali/com/android/inputmethod/latin/ContactsDictionary.smali"
+    if not f.is_file():
+        raise RuntimeError("ContactsDictionary.smali missing")
+    t = f.read_text(encoding="utf-8")
+    if "pa_contacts_guard" in t:
+        return
+    old_reg = "    invoke-virtual {v0, v1, v2, v3}, Landroid/content/ContentResolver;->registerContentObserver(Landroid/net/Uri;ZLandroid/database/ContentObserver;)V\n"
+    if t.count(old_reg) != 1:
+        raise RuntimeError("registerContentObserver call not found exactly once")
+    new_reg = ("    :try_start_pa_contacts_guard\n" + old_reg +
+               "    :try_end_pa_contacts_guard\n"
+               "    .catch Ljava/lang/SecurityException; {:try_start_pa_contacts_guard .. :try_end_pa_contacts_guard} :catch_pa_contacts_guard\n"
+               "    goto :goto_pa_contacts_guard\n"
+               "    :catch_pa_contacts_guard\n"
+               "    move-exception v1\n"
+               "    :goto_pa_contacts_guard\n")
+    t = t.replace(old_reg, new_reg)
+    old_catch = "    .catch Ljava/lang/IllegalStateException; {:try_start_0 .. :try_end_0} :catch_0\n\n    .line 94"
+    if t.count(old_catch) != 1:
+        raise RuntimeError("loadDictionaryAsync catch not found exactly once")
+    t = t.replace(old_catch, "    .catch Ljava/lang/RuntimeException; {:try_start_0 .. :try_end_0} :catch_0\n\n    .line 94")
+    f.write_text(t, encoding="utf-8")
+    report.append("Guarded ContactsDictionary against missing READ_CONTACTS runtime permission (IME no longer crashes on create)")
+
+
+def fix_region_op_replace(project: Path, report: list[str]) -> None:
+    """Canvas.clipRect(Rect, Region.Op.REPLACE) throws on API 28+ (checkValidClipOp) and crashed the
+    keyboard on first draw. Reset the buffer canvas to its base state, then apply a normal clip."""
+    f = project / "smali/com/android/inputmethod/latin/LatinKeyboardBaseView.smali"
+    t = f.read_text(encoding="utf-8")
+    old = ("    sget-object v4, Landroid/graphics/Region$Op;->REPLACE:Landroid/graphics/Region$Op;\n\n"
+           "    invoke-virtual {v2, v3, v4}, Landroid/graphics/Canvas;->clipRect(Landroid/graphics/Rect;Landroid/graphics/Region$Op;)Z\n")
+    if "pa_clip_fix" in t:
+        return
+    if t.count(old) != 1:
+        raise RuntimeError("REPLACE clipRect call not found exactly once")
+    new = ("    # pa_clip_fix: REPLACE op removed on API 28+; restore base canvas state then clip normally\n"
+           "    const/4 v4, 0x1\n\n"
+           "    invoke-virtual {v2, v4}, Landroid/graphics/Canvas;->restoreToCount(I)V\n\n"
+           "    invoke-virtual {v2, v3}, Landroid/graphics/Canvas;->clipRect(Landroid/graphics/Rect;)Z\n")
+    f.write_text(t.replace(old, new), encoding="utf-8")
+    report.append("Replaced Region.Op.REPLACE clipRect in LatinKeyboardBaseView.onBufferDraw (crash on API 28+)")
+
+
 def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     pair = ENCRYPTED_SOCIAL_REPLACEMENTS.get(path.name)
     if pair is None:
@@ -243,6 +380,27 @@ def apply_encrypted_social_replacement(path: Path, text: str) -> str:
     if new_cipher in text:
         return text
     raise RuntimeError(f"Expected old or migrated encrypted social URL in {path}")
+
+
+def update_resource_collections(project: Path, report: list[str]) -> None:
+    """Apply the brand rewrite to arrays/plurals resources as well as strings.xml."""
+    res = project / "res"
+    updated = 0
+    for filename in ("arrays.xml", "plurals.xml"):
+        for path in sorted(res.glob(f"values*/{filename}")):
+            raw = path.read_text(encoding="utf-8")
+            def _rewrite_item(match):
+                nonlocal updated
+                open_tag, body, close_tag = match.group(1), match.group(2), match.group(3)
+                changed = brand_transform(body)
+                if changed != body:
+                    updated += 1
+                return open_tag + changed + close_tag
+            new_raw = re.sub(r"(<item\b[^>]*>)(.*?)(</item>)", _rewrite_item, raw, flags=re.DOTALL)
+            if new_raw != raw:
+                path.write_text(new_raw, encoding="utf-8")
+    if updated:
+        report.append(f"Updated {updated} entries in values*/arrays.xml and plurals.xml")
 
 
 def update_smali(project: Path, report: list[str]) -> None:
@@ -510,9 +668,9 @@ ANAS_LOGO_PNG_B64 = """iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAQAAAAhxq+mAAAJi0lEQVR4n
 
 
 def replace_legacy_logo(project: Path, report: list[str]) -> None:
-    unknown = project / "unknown"
-    if not unknown.is_dir():
-        raise RuntimeError("Unknown resource directory missing; cannot patch legacy keyboard logo")
+    search_roots = [r for r in (project / "unknown", project / "res") if r.is_dir()]
+    if not search_roots:
+        raise RuntimeError("No resource directory found; cannot patch legacy keyboard logo")
     replacement = base64.b64decode(ANAS_LOGO_PNG_B64, validate=True)
     if hashlib.sha256(replacement).hexdigest() != ANAS_LOGO_SHA256:
         raise RuntimeError("Embedded Prince Anas logo checksum mismatch")
@@ -524,7 +682,7 @@ def replace_legacy_logo(project: Path, report: list[str]) -> None:
 
     old_matches = []
     new_matches = []
-    for path in unknown.rglob("*"):
+    for path in (p for root in search_roots for p in root.rglob("*")):
         if not path.is_file():
             continue
         if path.stat().st_size not in (3480, 2500):
@@ -591,35 +749,73 @@ def update_unknown_text(project: Path, report: list[str]) -> None:
         report.append(f"Updated legacy brand/link text in {changed} decoded unknown/text files")
 
 
+def brand_transform(value: str) -> str:
+    for old, new in OLD_LINKS.items():
+        value = value.replace(old, new)
+    # These are display strings and promotional key labels inside compiled
+    # keyboard/layout XML. Resource names, IDs and key codes are untouched.
+    value = value.replace("Keyboard Prince Fahd V8.0", "Prince Anas Keyboard")
+    value = value.replace("KeyBoards Prince Fahd", "Keyboards Prince Anas")
+    value = value.replace("Keyboards Prince Fahd", "Keyboards Prince Anas")
+    value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
+    value = value.replace("Prince Fahd", "Prince Anas")
+    value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
+    value = value.replace("كيبورد البرنس فهودى", "كيبورد البرنس أنس")
+    value = value.replace("كيبورد البرنس فهدي", "كيبورد البرنس أنس")
+    value = value.replace("البرنس فهودي", "البرنس أنس")
+    value = value.replace("البرنس فهودى", "البرنس أنس")
+    value = value.replace("البرنس فهدي", "البرنس أنس")
+    value = value.replace("فهودي", "أنس")
+    value = value.replace("فهودى", "أنس")
+    value = value.replace("فهدي", "أنس")
+    value = value.replace("فـهـهـودي", "أنـس")
+    value = value.replace("مالجديد في الإصدار 8.0", "مالجديد في كيبورد البرنس أنس")
+    value = value.replace("ما الجديد في الإصدار 8.0", "ما الجديد في كيبورد البرنس أنس")
+    value = value.replace("الإصدار الثامن", "الإصدار الموحّد")
+    value = value.replace("الاصدار الثامن", "الإصدار الموحّد")
+    value = re.sub(r"Prince\s+Fahoodi(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahood(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\.\d+)*)?", EN_NAME, value, flags=re.I)
+    value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
+    value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
+    value = value.replace("pr_fh_1", "anasgdxj")
+    value = value.replace("Prince_fahd7", "Lightforever0")
+    value = value.replace("@Prince_fahd7", "@Lightforever0")
+    value = value.replace("مدونتي على بلوجر (موقعي)", "قناتي الرسمية")
+    value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
+    value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
+    return value
+
+
+def update_decoded_res_xml(project: Path, report: list[str]) -> None:
+    """Brand/link rewrite for resource XML that APKTool decodes to text (layouts, keyboards, menus)."""
+    res = project / "res"
+    changed = 0
+    empty_ns = 0
+    for path in res.rglob("*.xml") if res.is_dir() else []:
+        if path.parent.name.startswith("values"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        updated = brand_transform(text)
+        # APKTool decodes the app's custom attribute namespace as an empty URI, which aapt2 rejects
+        # ("must not undeclare prefix"). res-auto resolves to the app's own attributes.
+        updated, ns_fixed = re.subn(r'xmlns:([A-Za-z][\w-]*)=""', r'xmlns:\1="http://schemas.android.com/apk/res-auto"', updated)
+        empty_ns += ns_fixed
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+            changed += 1
+    report.append(f"Updated legacy brand/link text in {changed} decoded resource XML files; repaired {empty_ns} empty namespace declarations")
+
+
 def update_unknown_binary_xml(project: Path, report: list[str]) -> None:
     unknown = project / "unknown"
     if not unknown.is_dir():
         return
 
-    def transform(value: str) -> str:
-        for old, new in OLD_LINKS.items():
-            value = value.replace(old, new)
-        # These are display strings and promotional key labels inside compiled
-        # keyboard/layout XML. Resource names, IDs and key codes are untouched.
-        value = value.replace("Keyboard Prince Fahd V8.0", "Prince Anas Keyboard")
-        value = value.replace("KeyBoards Prince Fahd", "Keyboards Prince Anas")
-        value = value.replace("Keyboards Prince Fahd", "Keyboards Prince Anas")
-        value = value.replace("Prince Fahd V8", "Prince Anas Keyboard")
-        value = value.replace("Prince Fahd", "Prince Anas")
-        value = value.replace("كيبورد البرنس فهودي", "كيبورد البرنس أنس")
-        value = value.replace("البرنس فهودي", "البرنس أنس")
-        value = value.replace("فهودي", "أنس")
-        value = value.replace("فـهـهـودي", "أنـس")
-        value = re.sub(r"Prince\s+Fahd(?:\s+V?\d+(?:\\.\d+)*)?", EN_NAME, value, flags=re.I)
-        value = value.replace("𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥", "Prince Anas")
-        value = value.replace("Package Name com.prince_fahd08", "Package Name com.anasgdxj.princekeyboard")
-        value = value.replace("pr_fh_1", "anasgdxj")
-        value = value.replace("Prince_fahd7", "Lightforever0")
-        value = value.replace("@Prince_fahd7", "@Lightforever0")
-        value = value.replace("مدونتي على بلوجر (موقعي)", "قناتي الرسمية")
-        value = value.replace("SIM ELHATTAP", "ANAS GDXJ")
-        value = re.sub(r"https?://[^\s\"'<>]*(?:pr_fh|prince[_-]?fahd|fahd)[^\s\"'<>]*", "", value, flags=re.I)
-        return value
+    transform = brand_transform
 
     changed_files = changed_strings = skipped = 0
     for path in unknown.rglob("*"):
@@ -736,7 +932,10 @@ def validate(project: Path, report: list[str]) -> None:
         if "hyR7Or2yoOD6M39nv//WUlI7W9X712DSVsdnglgt47w=" in handler_text or "572AxXqrtSkbgNWgxDWjnYOFf/hRlrKWcAl5W2O69jBFeP8jiRpshgMo2mdWhzSVin2GRMp2cLwacRc6xocG+Q==" not in handler_text:
             raise RuntimeError("Encrypted setup help destination was not migrated to the approved channel URL")
 
-    old_brand_tokens = ("فهودي".encode("utf-8"), "فـهـهـودي".encode("utf-8"), "Prince Fahd".encode("utf-8"), "SIM ELHATTAP".encode("utf-8"), "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥".encode("utf-8"))
+    old_brand_tokens = tuple(token.encode("utf-8") for token in (
+        "فهودي", "فهودى", "فهدي", "فـهـهـودي", "الإصدار الثامن", "الاصدار الثامن",
+        "Prince Fahd", "Prince Fahoodi", "Prince Fahood", "SIM ELHATTAP", "𝑝𝘳𝘪ꪀᥴꫀ 𝑓𝑎ℎ𝘥"
+    ))
     legacy_link_tokens = tuple(token.encode("utf-8") for token in (
         "https://www.princefahd.com/2022/12/blog-post.html?m=1",
         "https://www.princefahd.com/?m=1",
@@ -813,7 +1012,7 @@ def validate(project: Path, report: list[str]) -> None:
             raise RuntimeError(f"Legacy Arabic brand remains in {strings_file.relative_to(project)}")
 
     image_hashes = []
-    for path in unknown.rglob("*") if unknown.exists() else []:
+    for path in [p for root in (unknown, project / "res") if root.exists() for p in root.rglob("*")]:
         if path.is_file() and path.stat().st_size in (3480, 2500):
             image_hashes.append(hashlib.sha256(path.read_bytes()).hexdigest())
     if LEGACY_LOGO_SHA256 in image_hashes or image_hashes.count(ANAS_LOGO_SHA256) < 3:
@@ -848,12 +1047,17 @@ def main() -> int:
 
     report: list[str] = []
     update_manifest(project, report)
+    strip_appcloner(project, report)
+    fix_contacts_permission(project, report)
+    fix_region_op_replace(project, report)
     update_apktool_yml(project, report)
     update_resources(project, report)
+    update_resource_collections(project, report)
     update_smali(project, report)
     replace_legacy_logo(project, report)
     update_unknown_text(project, report)
     update_unknown_binary_xml(project, report)
+    update_decoded_res_xml(project, report)
     validate(project, report)
 
     output = project / "PRINCE_ANAS_PATCH_REPORT.txt"
