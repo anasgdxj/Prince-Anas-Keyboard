@@ -139,6 +139,8 @@
     <string name="decorations_group_copy_paste">نسخ ورموز</string>
     <string name="decorations_group_v3">زخارف V3</string>
     <string name="decorations_toggle_hint">لكل نمط مفتاح مستقل للتفعيل أو الإخفاء، ويتم حفظ اختيارك.</string>
+    <string name="decorations_enable_group">تفعيل القسم</string>
+    <string name="decorations_disable_group">إلغاء القسم</string>
     <string name="decorations_no_active_styles">كل الزخارف في هذا القسم معطلة. فعّل نمطاً واحداً على الأقل.</string>
     <string name="decorations_paste_button">لصق من الحافظة</string>
     <string name="decorations_clear_button">مسح النص</string>
