@@ -203,12 +203,7 @@ object ArabicTextDecorations {
     fun appendDiacritic(text: String, diacritic: ArabicDiacritic): String {
         if (text.isEmpty()) return text
         val lastArabicLetter = text.indexOfLast(::isArabicLetter)
-        if (lastArabicLetter < 0) return text + diacritic.mark
-
-        val trailingText = text.substring(lastArabicLetter + 1)
-        if (trailingText.any { it.isLetterOrDigit() && !isCombiningMark(it) }) {
-            return text + diacritic.mark
-        }
+        if (lastArabicLetter < 0) return text
 
         var insertionIndex = lastArabicLetter + 1
         while (insertionIndex < text.length && isCombiningMark(text[insertionIndex])) {
