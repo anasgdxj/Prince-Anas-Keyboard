@@ -89,13 +89,17 @@ jobs:
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libjni_latinime_pt2_new.so"
           echo "Verified package identity, tag/version match, 16 KB alignment, both native ABIs and original signing certificate."
 
-      - name: Publish GitHub Release with signed APK
+      - name: Publish or update GitHub Release with signed APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" \
-            app/build/outputs/apk/release/app-release.apk \
-            --verify-tag \
-            --title "كيبورد البرنس أنس $GITHUB_REF_NAME" \
-            --generate-notes
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" \
+              --verify-tag \
+              --title "كيبورد البرنس أنس $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
