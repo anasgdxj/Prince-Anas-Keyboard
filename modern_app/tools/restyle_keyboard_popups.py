@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restyle popup mini-keyboard panels and key preview surfaces.
+"""Restyle popup mini-keyboard panels and key previews in carbon/amber.
 
 The original LatinKeyboardBaseView, keyBackground references, key dimensions,
 IDs, and runtime IME classes are intentionally untouched. Only root popup
@@ -16,10 +16,10 @@ LATIN = "{http://schemas.android.com/apk/res-auto}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 ET.register_namespace("latin", "http://schemas.android.com/apk/res-auto")
 
-MIDNIGHT = "#FF0B1220"
-SURFACE = "#FF121D30"
-GOLD = "#FFD5B56D"
-IVORY = "#FFF4F0E6"
+MIDNIGHT = "#FF0D0F14"
+SURFACE = "#FF161922"
+GOLD = "#FFF5B742"
+IVORY = "#FFFFFFFF"
 
 def structure(root: ET.Element) -> list[tuple[str, str, str]]:
     result = []
@@ -37,17 +37,17 @@ def write_drawables(res: Path) -> None:
     (draw / "pa_popup_panel.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{SURFACE}" android:endColor="{MIDNIGHT}" />
-    <corners android:radius="14dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''', encoding="utf-8")
     (draw / "pa_key_preview.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF34425A" />
+            <solid android:color="#FF252B35" />
             <corners android:radius="8dp" />
-            <stroke android:width="1dp" android:color="{GOLD}" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
     <item>
@@ -128,8 +128,8 @@ def main() -> int:
         restyle_popup(p)
 
     report = [
-        "Standalone key preview layouts: navy/gold selector and ivory text",
-        "Mini keyboard popup panels: midnight navy gradient and champagne-gold border",
+        "Standalone key preview layouts: carbon selector and white text",
+        "Mini keyboard popup panels: carbon surface and subtle border",
         "LatinKeyboardBaseView implementation and IDs preserved",
         "Per-theme latin:keyBackground references preserved byte-for-byte",
         "Original key geometry, dimensions and view hierarchy preserved",

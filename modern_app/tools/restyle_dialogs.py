@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restyle the main legacy HomeActivity dialogs in Prince Anas navy/gold.
+"""Restyle the main legacy HomeActivity dialogs in the carbon/amber design.
 
 The script changes only presentation attributes and drawable references. It
 asserts that every legacy view ID, view class, text value, onClick name and
@@ -16,12 +16,12 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
 
-MIDNIGHT = "#FF0B1220"
-SURFACE = "#FF121D30"
-RAISED = "#FF1B2940"
-GOLD = "#FFD5B56D"
-IVORY = "#FFF4F0E6"
-MUTED = "#FFAEB8C8"
+MIDNIGHT = "#FF0D0F14"
+SURFACE = "#FF161922"
+RAISED = "#FF1D222D"
+GOLD = "#FFF5B742"
+IVORY = "#FFFFFFFF"
+MUTED = "#FF949BA4"
 
 SCREENS = {
     "dilaog": {
@@ -82,31 +82,31 @@ def write_drawables(res: Path) -> None:
         "pa_dialog_panel.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{RAISED}" android:endColor="{SURFACE}" />
-    <corners android:radius="22dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_logo_panel.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="{SURFACE}" />
-    <corners android:radius="18dp" />
-    <stroke android:width="1dp" android:color="{GOLD}" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_item.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF34425A" />
-            <corners android:radius="13dp" />
-            <stroke android:width="1.5dp" android:color="{GOLD}" />
+            <solid android:color="#FF252B35" />
+            <corners android:radius="12dp" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="{RAISED}" />
-            <corners android:radius="13dp" />
-            <stroke android:width="1dp" android:color="#FF65563A" />
+            <corners android:radius="12dp" />
+            <stroke android:width="1dp" android:color="#FF2A303B" />
         </shape>
     </item>
 </selector>
@@ -115,14 +115,14 @@ def write_drawables(res: Path) -> None:
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="{MIDNIGHT}" />
     <corners android:radius="12dp" />
-    <stroke android:width="1dp" android:color="{GOLD}" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 ''',
         "pa_dialog_confirm.xml": f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="90" android:startColor="#FFE7CC8D" android:endColor="{GOLD}" />
+    <gradient android:angle="90" android:startColor="{GOLD}" android:endColor="{GOLD}" />
     <corners android:radius="14dp" />
-    <stroke android:width="1dp" android:color="#FFFFE8B5" />
+    <stroke android:width="1dp" android:color="{GOLD}" />
 </shape>
 ''',
     }
@@ -215,8 +215,8 @@ def main() -> int:
 
     out = project / "PRINCE_ANAS_DIALOG_REDESIGN_REPORT.txt"
     report.extend([
-        "Dialogs use midnight navy panels, gold borders and pressed states, ivory text and gold title accents.",
-        "Custom input fields use navy backgrounds, gold outlines and muted hints.",
+        "Dialogs use carbon panels, restrained dividers, white text and amber primary actions.",
+        "Custom input fields use carbon backgrounds, subtle outlines and muted hints.",
         "All dialog layouts parsed successfully; no legacy listener or EditText inputType changed.",
         "Dialog screen count: " + str(total),
     ])

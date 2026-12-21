@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply Prince Anas navy/gold styling to the legacy candidate suggestion strip.
+"""Apply the carbon/amber design to the legacy candidate suggestion strip.
 
 Only presentation resources are edited. CandidateView class, IDs, rendering logic,
 selection/correction callbacks and keyboard layout semantics remain untouched.
@@ -11,8 +11,8 @@ from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-SURFACE, RAISED = "#FF121D30", "#FF1B2940"
-GOLD, IVORY, MUTED = "#FFD5B56D", "#FFF4F0E6", "#FFAEB8C8"
+SURFACE, RAISED = "#FF161922", "#FF1D222D"
+GOLD, IVORY, MUTED = "#FFF5B742", "#FFFFFFFF", "#FF949BA4"
 
 def save(path: Path, tree: ET.ElementTree) -> None:
     ET.indent(tree, space="    ")
@@ -55,7 +55,7 @@ def write_drawables(res: Path) -> None:
         </shape>
     </item>
     <item android:gravity="top" android:height="1dp">
-        <shape android:shape="rectangle"><solid android:color="{GOLD.lower()}" /></shape>
+        <shape android:shape="rectangle"><solid android:color="#FF2A303B" /></shape>
     </item>
 </layer-list>
 '''
@@ -63,7 +63,7 @@ def write_drawables(res: Path) -> None:
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <gradient android:angle="90" android:startColor="{RAISED.lower()}" android:endColor="{SURFACE.lower()}" />
     <corners android:radius="12dp" />
-    <stroke android:width="1.5dp" android:color="{GOLD.lower()}" />
+    <stroke android:width="1dp" android:color="#FF2A303B" />
 </shape>
 '''
     (drawable / "pa_candidate_strip.xml").write_text(strip, encoding="utf-8")
@@ -83,9 +83,9 @@ def main() -> int:
     if node is None or node.get(ANDROID + "id") != "@id/candidates":
         raise RuntimeError("CandidateView class/ID changed during styling")
     report = [
-        "Candidate suggestion strip: midnight navy with a champagne-gold top rule",
-        "Candidate preview popup: raised navy surface with gold outline and ivory text",
-        "Suggestion colors: normal=ivory, recommended=gold, other=muted ivory",
+        "Candidate suggestion strip: carbon surface with a subtle divider",
+        "Candidate preview popup: carbon preview surface with a subtle outline and white text",
+        "Suggestion colors: normal=white, recommended=amber, other=muted",
         "CandidateView implementation, view ID, suggestion ordering, selection and touch callbacks preserved",
         "XML parse and CandidateView contract validation: PASS",
     ]

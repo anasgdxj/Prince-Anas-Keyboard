@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply a restrained navy-and-gold palette to the legacy native IME resources.
+"""Apply the carbon-and-amber palette to the legacy native IME resources.
 
 This deliberately changes only color resources. Keyboard XML, key codes, touch
 handling, suggestion selection, language switching and IME service wiring stay
@@ -13,12 +13,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PALETTE = {
-    "candidate_normal": "#FFF4F0E6",
-    "candidate_recommended": "#FFD5B56D",
-    "button_color": "#FFD5B56D",
-    "candidate_other": "#FFE6D9B8",
-    "latinkeyboard_extension_background": "#E6111D30",
-    "latinkeyboard_feedback_language_text": "#FFF4F0E6",
+    "candidate_normal": "#FFFFFFFF",
+    "candidate_recommended": "#FFF5B742",
+    "button_color": "#FFF5B742",
+    "candidate_other": "#FF949BA4",
+    "latinkeyboard_extension_background": "#E60D0F14",
+    "latinkeyboard_feedback_language_text": "#FFFFFFFF",
 }
 
 def main() -> int:
@@ -55,7 +55,7 @@ def main() -> int:
 
     report = args.project / "PRINCE_ANAS_KEYBOARD_THEME_REPORT.txt"
     report.write_text(
-        "NATIVE_IME_PALETTE=navy-and-gold\n"
+        "NATIVE_IME_PALETTE=carbon-and-amber\n"
         "UPDATED_COLOR_RESOURCES=" + (", ".join(changed) if changed else "already current") + "\n"
         "KEY_CODES=unchanged\n"
         "IME_SERVICE=unchanged\n"

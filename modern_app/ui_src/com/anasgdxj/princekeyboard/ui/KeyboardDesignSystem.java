@@ -8,13 +8,17 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
 public final class KeyboardDesignSystem {
-    public static final int MIDNIGHT = Color.rgb(11, 18, 32);
-    public static final int SURFACE = Color.rgb(18, 29, 48);
-    public static final int RAISED = Color.rgb(27, 41, 64);
-    public static final int GOLD = Color.rgb(213, 181, 109);
-    public static final int IVORY = Color.rgb(244, 240, 230);
-    public static final int MUTED = Color.rgb(174, 184, 200);
-    public static final int BORDER = Color.rgb(87, 76, 52);
+    public static final int BACKGROUND = Color.rgb(13, 15, 20);
+    public static final int MIDNIGHT = BACKGROUND;
+    public static final int SURFACE = Color.rgb(22, 25, 34);
+    public static final int RAISED = Color.rgb(29, 34, 45);
+    public static final int GOLD = Color.rgb(245, 183, 66);
+    public static final int ACCENT = GOLD;
+    public static final int IVORY = Color.WHITE;
+    public static final int MUTED = Color.rgb(148, 155, 164);
+    public static final int BORDER = Color.rgb(42, 48, 59);
+    public static final int SUCCESS = Color.rgb(44, 191, 128);
+    public static final int PRESSED = Color.rgb(38, 44, 56);
 
     private KeyboardDesignSystem() {
     }
@@ -23,8 +27,8 @@ public final class KeyboardDesignSystem {
         if (activity == null || activity.getWindow() == null) {
             return;
         }
-        activity.getWindow().setStatusBarColor(MIDNIGHT);
-        activity.getWindow().setNavigationBarColor(MIDNIGHT);
+        activity.getWindow().setStatusBarColor(BACKGROUND);
+        activity.getWindow().setNavigationBarColor(BACKGROUND);
         activity.getWindow().getDecorView().setSystemUiVisibility(0);
     }
 
@@ -33,8 +37,12 @@ public final class KeyboardDesignSystem {
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setColor(fill);
         drawable.setCornerRadius(dp(context, radiusDp));
-        drawable.setStroke(dp(context, 1), stroke);
+        drawable.setStroke(dp(context, 1), stroke == Color.TRANSPARENT ? Color.TRANSPARENT : BORDER);
         return drawable;
+    }
+
+    public static GradientDrawable card(Context context) {
+        return surface(context, SURFACE, BORDER, 16f);
     }
 
     public static GradientDrawable pill(Context context, int fill, int stroke) {
@@ -42,7 +50,15 @@ public final class KeyboardDesignSystem {
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setColor(fill);
         drawable.setCornerRadius(dp(context, 24));
-        drawable.setStroke(dp(context, 1), stroke);
+        drawable.setStroke(dp(context, 1), BORDER);
+        return drawable;
+    }
+
+    public static GradientDrawable primaryAction(Context context) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setColor(GOLD);
+        drawable.setCornerRadius(dp(context, 14));
         return drawable;
     }
 

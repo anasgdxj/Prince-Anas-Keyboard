@@ -8,8 +8,9 @@ from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-BG, SURFACE, RAISED = "#FF0B1220", "#FF121D30", "#FF1B2940"
-GOLD, IVORY, MUTED, RIPPLE = "#FFD5B56D", "#FFF4F0E6", "#FFAEB8C8", "#33D5B56D"
+BG, SURFACE, RAISED = "#FF0D0F14", "#FF161922", "#FF1D222D"
+GOLD, IVORY, MUTED, RIPPLE = "#FFF5B742", "#FFFFFFFF", "#FF949BA4", "#33F5B742"
+BORDER = "#FF2A303B"
 STYLE_ITEMS = {
     "android:colorPrimary": SURFACE, "android:colorPrimaryDark": BG,
     "android:colorAccent": GOLD, "android:colorControlNormal": MUTED,
@@ -96,7 +97,7 @@ def category_layout(path: Path) -> None:
             elif view_id == "@id/linear13":
                 node.set(ANDROID + "background", "@drawable/pa_settings_header_card")
             elif view_id == "@id/linear14":
-                node.set(ANDROID + "background", GOLD)
+                node.set(ANDROID + "background", BORDER)
         elif node.tag == "TextView" and node.get(ANDROID + "id") == "@id/textview3":
             node.set(ANDROID + "textColor", GOLD)
     save(path, tree)
@@ -104,18 +105,18 @@ def category_layout(path: Path) -> None:
 def write_drawables(res: Path) -> None:
     selector = f'''<?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_pressed="true"><shape android:shape="rectangle"><solid android:color="{RAISED.lower()}" /><corners android:radius="12dp" /><stroke android:width="1.5dp" android:color="{GOLD.lower()}" /></shape></item>
-    <item><shape android:shape="rectangle"><solid android:color="{SURFACE.lower()}" /><corners android:radius="12dp" /><stroke android:width="1dp" android:color="#66573B" /></shape></item>
+    <item android:state_pressed="true"><shape android:shape="rectangle"><solid android:color="{RAISED.lower()}" /><corners android:radius="16dp" /><stroke android:width="1dp" android:color="{BORDER.lower()}" /></shape></item>
+    <item><shape android:shape="rectangle"><solid android:color="{SURFACE.lower()}" /><corners android:radius="16dp" /><stroke android:width="1dp" android:color="{BORDER.lower()}" /></shape></item>
 </selector>
 '''
     band = f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="{BG.lower()}" /><corners android:topLeftRadius="18dp" android:topRightRadius="18dp" /><stroke android:width="1dp" android:color="#66573B" />
+    <solid android:color="{BG.lower()}" /><corners android:topLeftRadius="16dp" android:topRightRadius="16dp" /><stroke android:width="1dp" android:color="{BORDER.lower()}" />
 </shape>
 '''
     card = f'''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="90" android:startColor="{RAISED.lower()}" android:endColor="{SURFACE.lower()}" /><corners android:radius="20dp" /><stroke android:width="1.5dp" android:color="{GOLD.lower()}" />
+    <gradient android:angle="90" android:startColor="{RAISED.lower()}" android:endColor="{SURFACE.lower()}" /><corners android:radius="16dp" /><stroke android:width="1dp" android:color="{BORDER.lower()}" />
 </shape>
 '''
     variants = {"sim_elhattapBS.xml": selector, "pa_settings_header_band.xml": band, "pa_settings_header_card.xml": card}
@@ -158,7 +159,7 @@ def main() -> int:
     for p in targets: ET.parse(p)
     if any(sha(p) != value for p, value in hashes.items()): raise RuntimeError("XML validation changed a file unexpectedly")
     report = [
-        f"Dark navy/gold preference themes updated: {sum(len(x) for x in PARENTS.values())} styles",
+        f"Carbon/amber preference themes updated: {sum(len(x) for x in PARENTS.values())} styles",
         "Preference row cards, animated heading and 3 category headers restyled",
         f"Preference XML files unchanged: {len(before)}; keys and defaults preserved byte-for-byte",
         "Both drawable and drawable-v11 card selectors updated",
