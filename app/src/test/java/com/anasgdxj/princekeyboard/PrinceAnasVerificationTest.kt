@@ -96,6 +96,22 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `decoration preferences enable and disable a complete group atomically`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = DecorationPreferences(context)
+        preferences.resetAll()
+        val groupIds = ArabicTextDecorations.optionsFor(DecorationGroup.GIRLS).map { it.id }
+        try {
+            preferences.setEnabled(groupIds, false)
+            assertTrue(preferences.enabledOptionIds().intersect(groupIds.toSet()).isEmpty())
+            preferences.setEnabled(groupIds, true)
+            assertTrue(groupIds.all { it in preferences.enabledOptionIds() })
+        } finally {
+            preferences.resetAll()
+        }
+    }
+
+    @Test
     fun `live keyboard decoration applies the saved enabled style to the previous word`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = DecorationPreferences(context)
