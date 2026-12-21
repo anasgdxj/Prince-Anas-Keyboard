@@ -226,6 +226,8 @@
     <string name="workbench_strip_off">الاقتراحات متوقفة</string>
     <string name="workbench_key_shift_cd">تبديل حالة الأحرف</string>
     <string name="workbench_key_lang_cd">تبديل اللغة</string>
+    <string name="workbench_key_decorations_cd">فتح زخرفة النصوص</string>
+    <string name="workbench_key_shortcuts_cd">فتح اختصارات النصوص</string>
     <string name="workbench_key_space">مسافة</string>
     <string name="workbench_key_delete_cd">حذف</string>
     <string name="workbench_key_enter_cd">سطر جديد</string>
