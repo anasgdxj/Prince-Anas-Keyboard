@@ -359,7 +359,10 @@ class PrinceAnasVerificationTest {
         val defaultSettings = KeyboardSettings()
         assertFalse(defaultSettings.clipboardHistoryEnabled)
         assertFalse(defaultSettings.voiceInputEnabled)
-        val enabled = defaultSettings.copy(clipboardHistoryEnabled = true)
+        val enabled = defaultSettings.copy(
+            clipboardHistoryEnabled = true,
+            voiceInputEnabled = true,
+        )
         val payload = AppBackupCodec.encode(
             settings = enabled,
             firstRun = FirstRunPreferences(),
