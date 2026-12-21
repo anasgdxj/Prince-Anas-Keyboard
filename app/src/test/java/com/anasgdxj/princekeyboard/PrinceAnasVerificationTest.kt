@@ -68,6 +68,7 @@ class PrinceAnasVerificationTest {
         assertEquals("com.anasgdxj.princekeyboard", BuildConfig.APPLICATION_ID)
         assertEquals(2, BuildConfig.VERSION_CODE)
         assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals("Gradle versionName and update-center version must match", BuildConfig.VERSION_NAME, KeyboardConstants.APP_VERSION)
         assertEquals("كيبورد البرنس أنس", context.getString(R.string.app_name))
         assertFalse(BuildConfig.APPLICATION_ID.contains("example"))
         assertFalse(BuildConfig.APPLICATION_ID.contains("aistudio"))
