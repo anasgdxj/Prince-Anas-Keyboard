@@ -145,7 +145,8 @@ fun KeyboardSurface(
     val swipeDirectionThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
     val canSwipeType = settings.swipeTypingEnabled && !arabic && !symbols && !emojiMode
     val canRunSwipeGestures = settings.swipeGestures.hasActiveActions()
-    val decorationsDescription = stringResource(R.string.workbench_key_decorations_cd)
+    val decoratePreviousLabel = stringResource(R.string.workbench_key_decorate_previous_cd)
+    val openDecorationsLabel = stringResource(R.string.workbench_key_open_decorations_cd)
     val shortcutsDescription = stringResource(R.string.workbench_key_shortcuts_cd)
     val moreSymbolsDescription = stringResource(R.string.workbench_key_more_symbols_cd)
 
@@ -309,10 +310,12 @@ fun KeyboardSurface(
                             .combinedClickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = ripple(),
+                                onClickLabel = decoratePreviousLabel,
+                                onLongClickLabel = openDecorationsLabel,
                                 onClick = onDecoratePreviousWord,
                                 onLongClick = onOpenDecorations,
                             )
-                            .semantics { contentDescription = decorationsDescription }
+                            .semantics { contentDescription = decoratePreviousLabel }
                             .testTag("key_open_decorations"),
                         contentAlignment = Alignment.Center,
                     ) {
