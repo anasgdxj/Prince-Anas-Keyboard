@@ -82,6 +82,8 @@ private val TOP_NAV_ITEMS = listOf(
     PageId.HOME to R.string.nav_home,
     PageId.SETTINGS to R.string.nav_settings,
     PageId.THEMES to R.string.nav_themes,
+    PageId.LANGUAGES to R.string.home_languages_title,
+    PageId.DECORATIONS to R.string.home_decorations_title,
     PageId.SHORTCUTS to R.string.nav_shortcuts,
     PageId.UPDATES to R.string.nav_updates,
 )
