@@ -159,3 +159,9 @@ The V8 APK link published from the old host (https://princefahdapp.com/PrinceFah
 - [x] Expose voice start as a supported directional gesture and translate the known legacy `gesture_start_voice` action label.
 - [x] Include the opt-in flag in app backup while treating older backups as disabled.
 - [ ] Physical-device verification is still required for installed recognition providers, language models, microphone permission prompts and result quality; no voice session was run in CI.
+
+
+## 15. Android speech-recognition package visibility
+
+- [x] Declare the `android.speech.RecognitionService` intent under the manifest `<queries>` element so Android 11+ package visibility restrictions do not hide installed speech-recognition providers from `SpeechRecognizer.isRecognitionAvailable()`.
+- [ ] Physical-device verification is still required with the actual speech-recognition provider installed on the user's device.
