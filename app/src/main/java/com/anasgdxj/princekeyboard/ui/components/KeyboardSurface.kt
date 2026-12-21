@@ -108,6 +108,7 @@ fun KeyboardSurface(
     onClipboardItemClick: (ClipboardHistoryEntry) -> Unit = {},
     onClipboardItemLongPress: (Long) -> Unit = {},
     onOpenDecorations: () -> Unit = {},
+    onDecoratePreviousWord: () -> Unit = onOpenDecorations,
     onOpenShortcuts: () -> Unit = {},
     onLanguageClick: () -> Unit,
     onSpaceClick: () -> Unit,
@@ -305,10 +306,11 @@ fun KeyboardSurface(
                             .height(36.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(theme.candidate)
-                            .clickable(
+                            .combinedClickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = ripple(),
-                                onClick = onOpenDecorations,
+                                onClick = onDecoratePreviousWord,
+                                onLongClick = onOpenDecorations,
                             )
                             .semantics { contentDescription = decorationsDescription }
                             .testTag("key_open_decorations"),
