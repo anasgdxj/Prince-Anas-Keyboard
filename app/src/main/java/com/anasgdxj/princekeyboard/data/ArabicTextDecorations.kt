@@ -200,7 +200,29 @@ object ArabicTextDecorations {
 
     fun decorate(text: String, style: ArabicDecorationStyle): String = style.apply(text)
 
-    fun appendDiacritic(text: String, diacritic: ArabicDiacritic): String = text + diacritic.mark
+    fun appendDiacritic(text: String, diacritic: ArabicDiacritic): String {
+        if (text.isEmpty()) return text
+        val lastArabicLetter = text.indexOfLast(::isArabicLetter)
+        if (lastArabicLetter < 0) return text + diacritic.mark
+
+        val trailingText = text.substring(lastArabicLetter + 1)
+        if (trailingText.any { it.isLetterOrDigit() && !isCombiningMark(it) }) {
+            return text + diacritic.mark
+        }
+
+        var insertionIndex = lastArabicLetter + 1
+        while (insertionIndex < text.length && isCombiningMark(text[insertionIndex])) {
+            insertionIndex += 1
+        }
+        return text.substring(0, insertionIndex) + diacritic.mark + text.substring(insertionIndex)
+    }
+
+    private fun isCombiningMark(char: Char): Boolean = when (Character.getType(char)) {
+        Character.NON_SPACING_MARK.toInt(),
+        Character.COMBINING_SPACING_MARK.toInt(),
+        Character.ENCLOSING_MARK.toInt() -> true
+        else -> false
+    }
 
     private fun mapArabicVariants(text: String): String = buildString {
         text.forEach { char -> append(arabicVariants[char] ?: char) }
