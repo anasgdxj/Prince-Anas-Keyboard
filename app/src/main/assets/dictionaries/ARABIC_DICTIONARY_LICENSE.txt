@@ -1,0 +1,17 @@
+Arabic dictionary attribution
+
+Source project: Luraty/language-packs
+Source file: languages/ar/out/frequency.txt
+Source URL: https://github.com/Luraty/language-packs/blob/main/languages/ar/out/frequency.txt
+
+Underlying source: Leipzig Corpora Collection Arabic newswire corpora (ara_news_2020_1M
+and ara_news_2022_1M), Universität Leipzig. Reference: D. Goldhahn, T. Eckart and
+U. Quasthoff, “Building Large Monolingual Dictionaries at the Leipzig Corpora Collection:
+From 100 to 200 Languages”, LREC 2012.
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+License URL: https://creativecommons.org/licenses/by/4.0/
+
+The word list is distributed in ranked source order and is used only for offline prefix
+completion. The list is Modern Standard Arabic (MSA) newswire vocabulary, not a dialect
+corpus, morphological analyser, spell-correction model or contextual bigram model.

@@ -1,59 +1,35 @@
-# Prince Anas Keyboard — كيبورد البرنس أنس
+# كيبورد البرنس أنس — Prince Anas Keyboard (Android)
 
-This repository rebuilds the former **كيبورد البرنس فهودي V8** as a separate Android app.
+An Arabic and English keyboard studio rewritten natively in **Kotlin** and **Jetpack Compose** with Material Design 3.
 
-## New application identity
+## Features
 
-- Display name: **كيبورد البرنس أنس**
-- English display name: **Prince Anas Keyboard**
-- Android application ID: \`com.anasgdxj.princekeyboard\`
-- New signing key alias: \`princeanas\` (private keystore is distributed securely out-of-band and is not stored in this repository).
-- Legacy application ID \`com.prince_fahd08np\` is reference-only. The new app is a separate installation and is not an in-place update of the old app.
+- **System-Wide Android Keyboard (`InputMethodService`)**: Registered in `AndroidManifest.xml` with `BIND_INPUT_METHOD` and `res/xml/method.xml` (`ar` and `en_US` subtypes), rendered via Jetpack Compose and writing into other apps via `InputConnection`.
+- **Live Interactive Keyboard Surface**: Shared `KeyboardSurface` composable with Arabic and English QWERTY layouts, symbols mode, Shift toggle, optional number row, adjustable key height (40–60 dp), haptic vibration, and synthesized key click audio feedback.
+- **Offline English Dictionary Engine**: English uses the original AOSP LatinIME C++/JNI engine through `libjni_latinime_pt2_new.so` when the library loads successfully. A pure-Kotlin LatinIME-format reader is retained as a fallback (including for host-side tests). The two original binary dictionaries (`raw_en_binary.dict` and `raw-en_en_binary.dict`) are English-only.
+- **Offline Arabic Suggestions**: Arabic uses a separate 10,000-entry Modern Standard Arabic (MSA) newswire frequency vocabulary for prefix completion. It is bundled locally and works without network access. It is not a morphology engine, dialect lexicon, typo-correction system or contextual bigram model. Source and CC BY 4.0 attribution are documented in `app/src/main/assets/dictionaries/ARABIC_DICTIONARY_LICENSE.txt`.
+- **6 Built-in Themes**: Midnight Navy (`الليل الملكي`), Carbon Black (`أسود كربوني`), Ceramic White (`أبيض خزفي`), Twilight (`ألوان الشفق`), Monochrome (`أبيض وأسود`), and Soft Pink (`وردي هادئ`), preserving legacy theme index compatibility.
+- **Text Shortcuts & App Backup**: Add, edit, delete, and search saved text expansions by trigger or expansion; automatic expansion on Space is limited to safe normal text fields and does not expand a selected token. JSON/CSV import is bounded to 2 MiB and export is supported; versioned full-app backup/restore covers settings, first-run state and shortcuts.
+- **Arabic Text Decorations**: Four sections with 96 configurable styles, quick-copy emoticons, Arabic character variants, Latin Unicode styles, tatweel and diacritic tools. Disabled styles can be re-enabled together with Reset All.
+- **Expanded Symbol Keyboard**: A second symbols page adds 30 rare typographic, currency, mathematical and arrow symbols. Both pages are part of the actual shared keyboard surface.
+- **Direct Feature Access**: Decorations and shortcuts can be opened from the app navigation and from dedicated actions in the live keyboard strip. These actions must remain functional in both the app preview and system IME.
+- **Language & System IME Setup**: Choose default startup language (Arabic or English), open Android Input Method Settings, and launch the system Input Method Picker with live enabled/selected status indicators.
+- **GitHub Release Update Center**: Checks `https://api.github.com/repos/anasgdxj/Prince-Anas-Keyboard/releases/latest` over HTTPS with trusted URL verification for release pages and APK downloads.
+- **Identity & Release Signing**: Uses `namespace = "com.anasgdxj.princekeyboard"` and `applicationId = "com.anasgdxj.princekeyboard"`. Release builds are intentionally unsigned until the original release keystore is supplied.
 
-## Requested social links
+## Project Structure
 
-- Instagram: https://www.instagram.com/anasgdxj?evlk=MWoyMjNkZGc2Z201Yg==
-- YouTube: https://youtube.com/@anasgdxj?si=BpWQSK-dfOrUpnTQ
-- Telegram: https://t.me/Lightforever0
+- `app/src/main/java/com/anasgdxj/princekeyboard/MainActivity.kt` — App shell, edge-to-edge RTL layout, adaptive split/stacked studio view, and navigation.
+- `app/src/main/java/com/anasgdxj/princekeyboard/ime/` — `PrinceAnasInputMethodService` (Compose-backed IME) and `ImeStatusHelper`.
+- `app/src/main/java/com/anasgdxj/princekeyboard/ui/` — ViewModel, Material 3 theme, shared `KeyboardSurface` and `KeyboardWorkbench`, and all 8 screens.
+- `app/src/main/java/com/anasgdxj/princekeyboard/engine/` — `BinaryDictionaryEngine`, `ArabicFrequencyDictionary`, `ProximityLayout`, and `KeyFeedback`.
+- `app/src/main/java/com/android/inputmethod/latin/` — Java JNI declarations that must remain signature-compatible with C++ registration.
+- `app/src/main/cpp/latinime_legacy/` — original C++/JNI LatinIME engine, CMake configuration and native tests.
+- `app/src/main/java/com/anasgdxj/princekeyboard/data/` — `Models`, `SettingsStore`, `AutotextRepository`, and `ShortcutFileCodec`.
+- `app/src/main/java/com/anasgdxj/princekeyboard/services/UpdateCenter.kt` — GitHub release checker.
+- `app/src/main/res/xml/method.xml` — IME subtypes and settings activity metadata.
+- `app/src/main/assets/dictionaries/` — Bundled English binary dictionaries and the attributed Arabic MSA frequency list.
 
-The old About activity already had three social actions; the new links were applied to those existing handlers without adding duplicate buttons.
+## Notices
 
-## Reconstruction and build status — 2026-12-17
-
-GitHub Actions run **14** completed successfully:
-- APKTool 3.0.3 decoded the complete APK resources, manifest and DEX into Smali.
-- The analysis tree contained 3,370 Smali files and 1,016 XML files.
-- The branding patch updated the Android application ID, display names, supplied social destinations, app-facing brand text and self-package references.
-- The old AOSP original-package migration alias was removed; stale original signing metadata was not retained.
-- APKTool rebuilt an unsigned APK (~39.0 MB); ZIP integrity validation passed.
-- A second APKTool decode of the rebuilt APK passed verification of the new application ID, Arabic/English labels, IME service, BIND_INPUT_METHOD permission, android.view.InputMethod action and android.view.im metadata.
-- JADX produced 1,687 Java files but reported 19 decompilation errors; use the output as a behavioral reference, not as a clean Android Studio project.
-
-The verified CI build is an APKTool rebuild of the existing legacy application, not yet a modernized Android Studio/Gradle source migration. Device-level installation, enabling/selecting the keyboard, Arabic/English typing, suggestions, theme persistence and social-link tap tests remain outstanding.
-
-## Signed test APK
-
-A separate signed test APK was created outside the repository using a newly generated JKS key (princeanas). The key file and password are provided separately to the owner. The APK was signed with the JAR/v1 signature mechanism because Android build-tools apksigner was not available in the local signing environment. Before Play distribution, produce a modern APK signature (v2/v3) using apksigner and verify on target Android versions.
-
-Never commit the keystore, its password, signing tokens, or user data. Preserve the delivered keystore and password securely; future updates must use the same key.
-
-## Repository structure
-
-- legacy_reference/: read-only legacy APK analysis.
-- modern_app/tools/normalize_apk_zip.py: repairs ZIP filename metadata for APK tooling.
-- modern_app/tools/apply_branding_patch.py: reproducible branding, package and social-link patch.
-- .github/workflows/decompile-legacy-apk.yml: decode, patch, rebuild and verify workflow.
-
-## Legacy identity cleanup
-
-- The supplied Instagram, YouTube and Telegram destinations replace the old profile destinations.
-- Known previous Facebook, personal website and promotional-video destinations are removed from their old actions rather than redirected to unrelated accounts.
-- Previous-owner display wording is replaced in decoded resources and app-facing bytecode strings.
-- Internal bytecode namespaces such as `com.Prince.Fahd` are retained as implementation identifiers to avoid breaking class references. They are not the app's display identity and must not be renamed mechanically.
-
-## Validation boundary — 2026-12-18
-
-- GitHub Actions run 130 (commit `fe62bc6314ef70740de5cce97e788439c176c394`) completed successfully, including Gradle assembly, legacy DEX packaging, v2/v3 signing verification, resource-table/layout checks and ZIP/alignment checks.
-- Future builds on this branch intentionally do **not** start an Android emulator. CI performs static build and package checks only.
-- A successful CI build is not proof of real keyboard typing on every physical device. Do not describe input, suggestions, theme persistence or screen-by-screen behavior as fully device-tested until a real-device test is performed.
-- The complete screen-to-code preservation map is in `modern_app/UI_FUNCTION_MAP.md`.
+See `NOTICE.md` and `LICENSES/Apache-2.0.txt` for third-party licensing details.

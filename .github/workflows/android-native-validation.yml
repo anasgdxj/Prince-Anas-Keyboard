@@ -1,0 +1,120 @@
+name: Android Native Validation
+
+on:
+  push:
+    branches:
+      - feat/official-update-center
+  pull_request:
+    branches:
+      - feat/official-update-center
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, test and verify Android keyboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;26.3.11579264" \
+            "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify original signing key preparation survives clean
+        env:
+          ANDROID_KEYSTORE_BASE64: "c2lnbmluZy1rZXktcHJlcGFyYXRpb24tdGVzdA=="
+          ANDROID_KEYSTORE_PASSWORD: "ci-keystore-password"
+          ANDROID_KEY_ALIAS: "ci-keystore-alias"
+          ANDROID_KEY_PASSWORD: "ci-key-password"
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace clean :app:verifyReleaseSigningInputs
+          test -s app/build/signing/release-keystore.jks
+          rm -f app/build/signing/release-keystore.jks
+
+      - name: Build and run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleDebug
+
+      - name: Verify release builds are blocked without the original signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/release-signing-guard.log"
+          if ./gradlew --no-daemon :app:assembleRelease >"$LOG_FILE" 2>&1; then
+            echo "Release build unexpectedly succeeded without the original signing key."
+            exit 1
+          fi
+          if ! grep -F "Release signing is unavailable." "$LOG_FILE"; then
+            cat "$LOG_FILE"
+            echo "Release build failed for an unexpected reason."
+            exit 1
+          fi
+          echo "Release signing guard correctly rejected an unsigned release build."
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-unit-test-reports
+          path: app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Verify APK identity, IME and native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -s "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.anasgdxj.princekeyboard.preview'"
+          echo "$BADGING" | grep -F "application-label:'كيبورد البرنس أنس'"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libjni_latinime_pt2_new.so"
+          unzip -l "$APK" | grep -F "lib/armeabi-v7a/libjni_latinime_pt2_new.so"
+          unzip -l "$APK" | grep -F "assets/dictionaries/raw_en_binary.dict"
+          unzip -l "$APK" | grep -F "assets/dictionaries/raw-en_en_binary.dict"
+          unzip -l "$APK" | grep -F "assets/dictionaries/ar_frequency.txt"
+          echo "APK identity, two native ABIs and both original dictionaries verified."
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-anas-keyboard-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

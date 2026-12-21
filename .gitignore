@@ -52,3 +52,29 @@ m4/lt~obsolete.m4
 # can automatically generate from config.status script
 # (which is called by configure script))
 Makefile
+
+# Python bytecode and cache directories
+__pycache__/
+*.py[cod]
+
+# Gradle user and project caches
+.gradle/
+**/.gradle/
+**/build/
+
+# Android Studio / NDK / CMake generated files
+.idea/
+*.iml
+local.properties
+.cxx/
+**/.cxx/
+**/externalNativeBuild/
+**/obj/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# OS files
+.DS_Store
+Thumbs.db
