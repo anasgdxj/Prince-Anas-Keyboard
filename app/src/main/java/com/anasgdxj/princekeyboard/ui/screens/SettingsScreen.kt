@@ -1,8 +1,11 @@
 package com.anasgdxj.princekeyboard.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +78,26 @@ fun SettingsScreen(
     val backupImportError = stringResource(R.string.settings_backup_import_error)
     var pendingBackupContent by remember { mutableStateOf<String?>(null) }
     var pendingBackupShortcutCount by remember { mutableStateOf(0) }
+    var audioPermissionGranted by remember(context) {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        audioPermissionGranted = granted
+        onUpdate { it.copy(voiceInputEnabled = granted) }
+        if (!granted) {
+            onNotify(
+                context.getString(R.string.settings_voice_permission_denied),
+                ToastTone.ERROR,
+            )
+        }
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -149,6 +172,22 @@ fun SettingsScreen(
             checked = settings.swipeTypingEnabled,
             onCheckedChange = { checked -> onUpdate { it.copy(swipeTypingEnabled = checked) } },
             testTag = "toggle_swipe_typing",
+        )
+
+        ToggleSettingCard(
+            title = stringResource(R.string.settings_voice_input_title),
+            description = stringResource(R.string.settings_voice_input_desc),
+            checked = settings.voiceInputEnabled && audioPermissionGranted,
+            onCheckedChange = { checked ->
+                if (!checked) {
+                    onUpdate { it.copy(voiceInputEnabled = false) }
+                } else if (audioPermissionGranted) {
+                    onUpdate { it.copy(voiceInputEnabled = true) }
+                } else {
+                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            testTag = "toggle_voice_input",
         )
 
         ToggleSettingCard(
@@ -513,4 +552,5 @@ private fun SwipeGestureAction.labelResource(): Int = when (this) {
     SwipeGestureAction.MOVE_CURSOR_DOWN -> R.string.gesture_action_cursor_down
     SwipeGestureAction.TOGGLE_SYMBOLS -> R.string.gesture_action_toggle_symbols
     SwipeGestureAction.TOGGLE_CAPS_LOCK -> R.string.gesture_action_caps_lock
+    SwipeGestureAction.START_VOICE -> R.string.gesture_action_start_voice
 }

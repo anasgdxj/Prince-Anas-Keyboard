@@ -1,9 +1,16 @@
 package com.anasgdxj.princekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.ClipDescription
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Toast
 import android.view.KeyEvent
 import android.view.View
 import android.text.InputType
@@ -94,6 +101,8 @@ class PrinceAnasInputMethodService :
     private var clipboardHistoryState by mutableStateOf<List<ClipboardHistoryEntry>>(emptyList())
     private var clipboardManager: ClipboardManager? = null
     private var clipboardListenerRegistered = false
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var voiceListeningState by mutableStateOf(false)
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
         captureClipboardHistory()
     }
@@ -153,6 +162,7 @@ class PrinceAnasInputMethodService :
                     val activeEmojiCategory = emojiCategoryState
                     val activeClipboardMode = clipboardModeState
                     val activeClipboardHistory = clipboardHistoryState
+                    val activeVoiceListening = voiceListeningState
                     val boardSize = boardSizeState
 
                     androidx.compose.runtime.LaunchedEffect(
@@ -185,6 +195,8 @@ class PrinceAnasInputMethodService :
                         emojiCategory = activeEmojiCategory,
                         clipboardMode = activeClipboardMode,
                         clipboardButtonVisible = true,
+                        voiceButtonVisible = true,
+                        voiceListening = activeVoiceListening,
                         clipboardItems = activeClipboardHistory,
                         candidates = candidatesState,
                         dictReady = if (activeArabic) arabicDictionaryReadyState else dictReadyState,
@@ -205,6 +217,7 @@ class PrinceAnasInputMethodService :
                         onEmojiClick = { emoji -> handleEmojiClick(emoji) },
                         onEmojiCategoryChange = { index -> handleEmojiCategoryChange(index) },
                         onClipboardToggle = { handleClipboardToggle() },
+                        onVoiceClick = { handleVoiceToggle() },
                         onClipboardItemClick = { entry -> handleClipboardEntryClick(entry) },
                         onClipboardItemLongPress = { id -> handleClipboardEntryLongPress(id) },
                         onLanguageClick = { handleLanguageToggle() },
@@ -221,6 +234,7 @@ class PrinceAnasInputMethodService :
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         currentEditorInfo = info
+        stopVoiceRecognition()
         val latest = settingsStore.loadKeyboardSettings()
         settingsState = latest
         arabicState = latest.arabic
@@ -235,6 +249,7 @@ class PrinceAnasInputMethodService :
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        stopVoiceRecognition()
         stopClipboardMonitoring()
         clipboardModeState = false
         clearComposing()
@@ -257,6 +272,7 @@ class PrinceAnasInputMethodService :
     }
 
     override fun onDestroy() {
+        stopVoiceRecognition()
         stopClipboardMonitoring()
         if (::clipboardHistoryRepository.isInitialized) clipboardHistoryRepository.close()
         serviceScope.cancel()
@@ -286,6 +302,7 @@ class PrinceAnasInputMethodService :
     internal val isArabicDictionaryReadyForTest: Boolean get() = arabicDictionaryReadyState
     internal val isSwipeTypingEnabledForTest: Boolean get() = settingsState.swipeTypingEnabled
     internal val clipboardHistoryForTest: List<ClipboardHistoryEntry> get() = clipboardHistoryState
+    internal val isVoiceListeningForTest: Boolean get() = voiceListeningState
     internal val engineModeForTest: String get() = dictionaryEngine.engineModeLabel
 
     internal fun activeConnection(): InputConnection? =
@@ -318,9 +335,152 @@ class PrinceAnasInputMethodService :
     internal fun triggerSwipeGestureForTest(direction: SwipeGestureDirection) = handleSwipeGesture(direction)
     internal fun triggerClipboardCaptureForTest() = captureClipboardHistory()
     internal fun triggerClipboardToggleForTest() = handleClipboardToggle()
+    internal fun triggerVoiceToggleForTest() = handleVoiceToggle()
     internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
         val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
         handleCharacterKey(alt, 0, 0, 10)
+    }
+
+    private fun handleVoiceToggle() {
+        if (voiceListeningState) {
+            stopVoiceRecognition()
+            return
+        }
+        if (!isSafeClipboardEditor()) {
+            showVoiceMessage(R.string.voice_input_unsupported_field)
+            return
+        }
+        if (!settingsState.voiceInputEnabled) {
+            showVoiceMessage(R.string.voice_input_enable_in_settings)
+            openAppSettings()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            showVoiceMessage(R.string.voice_input_permission_required)
+            openAppSettings()
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            showVoiceMessage(R.string.voice_input_unavailable)
+            return
+        }
+
+        val recognizer = try {
+            SpeechRecognizer.createSpeechRecognizer(this)
+        } catch (_: Exception) {
+            showVoiceMessage(R.string.voice_input_start_failed)
+            return
+        }
+        speechRecognizer = recognizer
+        voiceListeningState = true
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                if (speechRecognizer === recognizer) voiceListeningState = true
+            }
+
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+
+            override fun onError(error: Int) {
+                if (speechRecognizer !== recognizer) return
+                speechRecognizer = null
+                voiceListeningState = false
+                try {
+                    recognizer.destroy()
+                } catch (_: Exception) {
+                    // Ignore recognizer cleanup failures.
+                }
+                showVoiceMessage(
+                    when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH,
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_input_no_speech
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                        SpeechRecognizer.ERROR_SERVER -> R.string.voice_input_network_error
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_input_permission_required
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> R.string.voice_input_busy
+                        else -> R.string.voice_input_failed
+                    },
+                )
+            }
+
+            override fun onResults(results: Bundle?) {
+                if (speechRecognizer !== recognizer) return
+                speechRecognizer = null
+                voiceListeningState = false
+                try {
+                    recognizer.destroy()
+                } catch (_: Exception) {
+                    // Ignore recognizer cleanup failures.
+                }
+                if (!settingsState.voiceInputEnabled || !isSafeClipboardEditor()) return
+                val recognized = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                    .orEmpty()
+                if (recognized.isEmpty()) {
+                    showVoiceMessage(R.string.voice_input_no_speech)
+                    return
+                }
+                val connection = activeConnection() ?: return
+                clearComposing()
+                triggerFeedback()
+                connection.commitText(recognized, 1)
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+
+        val recognitionIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                if (arabicState) "ar" else "en-US",
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (arabicState) "ar" else "en-US")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        }
+        try {
+            recognizer.startListening(recognitionIntent)
+        } catch (_: Exception) {
+            stopVoiceRecognition()
+            showVoiceMessage(R.string.voice_input_start_failed)
+        }
+    }
+
+    private fun stopVoiceRecognition() {
+        val recognizer = speechRecognizer
+        speechRecognizer = null
+        voiceListeningState = false
+        if (recognizer != null) {
+            try {
+                recognizer.cancel()
+            } catch (_: Exception) {
+                // Ignore recognizer cancellation during IME lifecycle changes.
+            }
+            try {
+                recognizer.destroy()
+            } catch (_: Exception) {
+                // Ignore recognizer cleanup failures.
+            }
+        }
+    }
+
+    private fun showVoiceMessage(messageRes: Int) {
+        try {
+            Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            // A toast failure must never affect text input.
+        }
     }
 
     private fun startClipboardMonitoring() {
@@ -453,6 +613,7 @@ class PrinceAnasInputMethodService :
                 triggerFeedback()
                 shiftedState = !shiftedState
             }
+            SwipeGestureAction.START_VOICE -> handleVoiceToggle()
         }
     }
 

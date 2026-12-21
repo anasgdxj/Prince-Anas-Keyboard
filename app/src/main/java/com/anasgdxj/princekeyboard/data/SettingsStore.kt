@@ -67,6 +67,7 @@ class SettingsStore(context: Context) {
                 keyboardTheme = themeId,
                 swipeGestures = swipeGestures,
                 clipboardHistoryEnabled = parsed.optBoolean("clipboard_history_enabled", false),
+                voiceInputEnabled = parsed.optBoolean("voice_input_enabled", false),
             )
 
             if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
@@ -106,6 +107,7 @@ class SettingsStore(context: Context) {
                     put("down", next.swipeGestures.down.id)
                 })
                 put("clipboard_history_enabled", next.clipboardHistoryEnabled)
+                put("voice_input_enabled", next.voiceInputEnabled)
             }
             prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {

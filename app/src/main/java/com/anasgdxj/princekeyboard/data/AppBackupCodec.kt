@@ -57,6 +57,7 @@ object AppBackupCodec {
                         put("down", settings.swipeGestures.down.id)
                     })
                     put("clipboard_history_enabled", settings.clipboardHistoryEnabled)
+                    put("voice_input_enabled", settings.voiceInputEnabled)
                     put("key_height_dp", settings.keyHeightDp.coerceIn(40, 60))
                     put("keyboard_theme", settings.keyboardTheme.id)
                 },
@@ -113,6 +114,7 @@ object AppBackupCodec {
             keyboardTheme = KeyboardThemeId.fromId(settingsObject.requiredString("keyboard_theme"))
                 ?: throw IllegalArgumentException("المظهر المحدد في النسخة الاحتياطية غير معروف."),
             clipboardHistoryEnabled = settingsObject.optBoolean("clipboard_history_enabled", false),
+            voiceInputEnabled = settingsObject.optBoolean("voice_input_enabled", false),
             swipeGestures = settingsObject.optJSONObject("swipe_gestures")?.let { gestureObject ->
                 fun action(name: String): SwipeGestureAction =
                     SwipeGestureAction.fromId(gestureObject.optString(name)) ?: SwipeGestureAction.NONE

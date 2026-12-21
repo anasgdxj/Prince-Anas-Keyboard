@@ -86,6 +86,8 @@ fun KeyboardSurface(
     emojiCategory: Int = 0,
     clipboardMode: Boolean = false,
     clipboardButtonVisible: Boolean = false,
+    voiceButtonVisible: Boolean = false,
+    voiceListening: Boolean = false,
     clipboardItems: List<ClipboardHistoryEntry> = emptyList(),
     candidates: List<String>,
     dictReady: Boolean,
@@ -98,6 +100,7 @@ fun KeyboardSurface(
     onEmojiClick: (String) -> Unit = {},
     onEmojiCategoryChange: (Int) -> Unit = {},
     onClipboardToggle: () -> Unit = {},
+    onVoiceClick: () -> Unit = {},
     onClipboardItemClick: (ClipboardHistoryEntry) -> Unit = {},
     onClipboardItemLongPress: (Long) -> Unit = {},
     onLanguageClick: () -> Unit,
@@ -512,6 +515,22 @@ fun KeyboardSurface(
                         onClick = onClipboardToggle,
                         onAlternateSelected = {},
                         modifier = Modifier.weight(0.8f).testTag("key_clipboard"),
+                    )
+                }
+
+                if (!emojiMode && voiceButtonVisible) {
+                    KeyCap(
+                        label = if (voiceListening) "■" else "🎙",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = if (voiceListening) theme.accent else theme.key,
+                        textColor = if (voiceListening) theme.background else theme.text,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 17,
+                        alternates = emptyList(),
+                        onClick = onVoiceClick,
+                        onAlternateSelected = {},
+                        modifier = Modifier.weight(0.8f).testTag("key_voice_input"),
                     )
                 }
 

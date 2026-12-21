@@ -311,6 +311,23 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `voice input preference remains opt in and survives settings persistence`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        context.getSharedPreferences("prince_anas_keyboard_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+
+        assertFalse(store.loadKeyboardSettings().voiceInputEnabled)
+        store.saveKeyboardSettings(KeyboardSettings(voiceInputEnabled = true))
+        assertTrue(store.loadKeyboardSettings().voiceInputEnabled)
+        store.saveKeyboardSettings(KeyboardSettings())
+        assertFalse(store.loadKeyboardSettings().voiceInputEnabled)
+
+        context.getSharedPreferences("prince_anas_keyboard_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+    }
+
+    @Test
     fun `clipboard history repository reads the original notes schema and safely edits entries`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase(ClipboardHistoryRepository.DATABASE_NAME)

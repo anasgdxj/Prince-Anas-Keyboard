@@ -146,3 +146,16 @@ The V8 APK link published from the old host (https://princefahdapp.com/PrinceFah
 - [x] Bound individual entry size and use parameterized database statements for inserts/deletes.
 - [x] Add tests for reading the original SQLite schema, quote-safe strings, deduplication order, deletion, clearing, default-off behavior and sensitive-editor exclusion.
 - [ ] Physical-device verification of Android clipboard listener lifecycle, system privacy indicators and legacy history availability after an in-place signed update is required.
+
+
+## 14. Legacy voice input
+
+- [x] Add an explicit opt-in voice-input preference, disabled by default.
+- [x] Declare the microphone permission and request it from the visible app Settings activity, not from the background input service.
+- [x] Add a microphone key to the live keyboard surface; recognition starts only after the user presses it.
+- [x] Use Android `SpeechRecognizer` and `RecognizerIntent` for Arabic or English free-form recognition, then commit the first recognized result at the active cursor.
+- [x] Cancel and destroy the recognition session when the user stops it or the input view is hidden/destroyed.
+- [x] Block voice recognition in password, email, URL, numeric and non-text editor fields.
+- [x] Expose voice start as a supported directional gesture and translate the known legacy `gesture_start_voice` action label.
+- [x] Include the opt-in flag in app backup while treating older backups as disabled.
+- [ ] Physical-device verification is still required for installed recognition providers, language models, microphone permission prompts and result quality; no voice session was run in CI.
