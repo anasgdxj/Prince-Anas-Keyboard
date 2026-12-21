@@ -27,6 +27,11 @@ class ClipboardHistoryRepository(context: Context) : Closeable {
             database.delete(TABLE_NAME, "note = ?", arrayOf(normalized))
             val values = ContentValues().apply { put("note", normalized) }
             database.insertOrThrow(TABLE_NAME, null, values)
+            database.delete(
+                TABLE_NAME,
+                "rowid NOT IN (SELECT rowid FROM $TABLE_NAME ORDER BY rowid DESC LIMIT ?)",
+                arrayOf(MAX_STORED_ITEMS.toString()),
+            )
             database.setTransactionSuccessful()
             true
         } catch (_: Exception) {
@@ -84,6 +89,7 @@ class ClipboardHistoryRepository(context: Context) : Closeable {
         const val MAX_TEXT_LENGTH = 10_000
         const val DEFAULT_LIMIT = 40
         const val MAX_LIMIT = 100
+        const val MAX_STORED_ITEMS = 100
         private const val TABLE_NAME = "notes"
     }
 }
