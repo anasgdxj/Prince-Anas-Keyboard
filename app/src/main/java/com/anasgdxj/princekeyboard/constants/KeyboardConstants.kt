@@ -99,7 +99,7 @@ object KeyboardConstants {
 
     fun legacyIndexToThemeId(legacyIndex: String?): KeyboardThemeId {
         val originalIndex = legacyIndex?.toIntOrNull()
-        if (originalIndex != null && originalIndex in 0..8) {
+        if (originalIndex != null && originalIndex in 0..14) {
             return when (originalIndex % 6) {
                 0, 1 -> KeyboardThemeId.MIDNIGHT
                 2 -> KeyboardThemeId.CARBON

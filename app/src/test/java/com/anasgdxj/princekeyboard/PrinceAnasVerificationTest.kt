@@ -911,7 +911,7 @@ class PrinceAnasVerificationTest {
         )
 
         try {
-            for (index in 0..8) {
+            for (index in 0..14) {
                 currentPrefs.edit().remove("keyboard_settings").commit()
                 val editor = oldDefault.edit().remove("external_skin")
                 if (index % 2 == 0) {

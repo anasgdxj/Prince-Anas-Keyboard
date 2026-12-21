@@ -222,7 +222,7 @@ class SettingsStore(context: Context) {
 
     private fun isSupportedLegacyTheme(value: String?): Boolean {
         val originalIndex = value?.toIntOrNull()
-        if (originalIndex != null && originalIndex in 0..8) return true
+        if (originalIndex != null && originalIndex in 0..14) return true
         return value != null && KeyboardConstants.THEME_OPTIONS.any { option ->
             option.legacyIndex.isNotEmpty() && option.legacyIndex == value
         }
