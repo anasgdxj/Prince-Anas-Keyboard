@@ -146,7 +146,9 @@
     <string name="decorations_quick_symbols">الوجوه والثنائيات السريعة</string>
     <string name="decorations_preview_title">المعاينة</string>
     <string name="decorations_diacritics_title">علامات التشكيل</string>
-    <string name="decorations_diacritics_hint">اضغط علامة لإضافتها إلى نهاية النص، ثم ضعها في موضعها الصحيح عند التحرير.</string>
+    <string name="decorations_diacritics_hint">تُضاف العلامة إلى آخر حرف عربي، قبل المسافة أو علامة الترقيم إن وُجدت.</string>
+    <string name="decorations_reset_all">إعادة تفعيل جميع الزخارف</string>
+    <string name="decorations_reset_done">أُعيد تفعيل جميع أنماط الزخرفة.</string>
     <string name="decorations_copy_button">نسخ النص المزخرف</string>
     <string name="decorations_empty">أدخل نصاً لعرض الزخرفة ونسخها.</string>
     <string name="decorations_copied">تم نسخ النص المزخرف.</string>
@@ -163,6 +165,9 @@
     <string name="shortcuts_export_json">JSON</string>
     <string name="shortcuts_export_csv">CSV</string>
     <string name="shortcuts_empty">لا توجد اختصارات محفوظة حتى الآن.</string>
+    <string name="shortcuts_search_label">البحث في الاختصارات</string>
+    <string name="shortcuts_no_results">لا توجد اختصارات تطابق البحث.</string>
+    <string name="shortcuts_count">المعروض %1$d من أصل %2$d اختصاراً</string>
     <string name="shortcuts_edit">تعديل</string>
     <string name="shortcuts_delete">حذف</string>
     <string name="shortcuts_dialog_new">اختصار جديد</string>
