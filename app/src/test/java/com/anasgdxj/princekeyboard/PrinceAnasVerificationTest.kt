@@ -1061,6 +1061,29 @@ class PrinceAnasVerificationTest {
         oldFirstRun.edit().clear().commit()
     }
     @Test
+    fun `shortcut repository enforces the maximum across manual saves and merged imports`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = AutotextRepository(context)
+        val fullList = (0 until ShortcutFileCodec.MAX_ENTRIES).map { index ->
+            KeyboardShortcut(key = "trigger$index", value = "Expansion $index")
+        }
+        repository.replaceAll(fullList)
+        assertEquals(ShortcutFileCodec.MAX_ENTRIES, repository.getAll().size)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.save("one-too-many", "Must be rejected")
+        }
+        val importText = "key,value\r\nnew-trigger,New expansion\r\n"
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.importText(importText, importText.toByteArray(Charsets.UTF_8).size.toLong())
+        }
+        assertEquals("The rejected writes must leave the existing shortcuts untouched", ShortcutFileCodec.MAX_ENTRIES, repository.getAll().size)
+        assertEquals("Expansion 0", repository.findExpansion("trigger0"))
+        assertEquals(null, repository.findExpansion("one-too-many"))
+        repository.replaceAll(emptyList())
+    }
+
+    @Test
     fun `settings store and autotext repository persist correctly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val settingsStore = SettingsStore(context)
