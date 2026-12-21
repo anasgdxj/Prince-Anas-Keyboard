@@ -815,14 +815,14 @@ class PrinceAnasInputMethodService :
         }
 
         val connection = activeConnection() ?: return
-        if (!connection.getSelectedText(0).isNullOrEmpty()) {
-            showDecorationMessage("ألغِ تحديد النص أولاً، ثم ضع المؤشر بعد الكلمة.")
-            return
+        val selectedText = connection.getSelectedText(0)?.toString()
+        val hasSelection = !selectedText.isNullOrEmpty()
+        val beforeCursor = if (hasSelection) "" else {
+            connection.getTextBeforeCursor(1024, 0)?.toString().orEmpty()
         }
-        val beforeCursor = connection.getTextBeforeCursor(1024, 0)?.toString().orEmpty()
-        val word = Regex("[\\p{L}\\p{M}\\p{N}]+$").find(beforeCursor)?.value
+        val word = selectedText ?: Regex("[\\p{L}\\p{M}\\p{N}]+$").find(beforeCursor)?.value
         if (word.isNullOrBlank()) {
-            showDecorationMessage("ضع المؤشر بعد الكلمة التي تريد زخرفتها.")
+            showDecorationMessage("حدد نصاً أو ضع المؤشر بعد الكلمة التي تريد زخرفتها.")
             return
         }
 
@@ -841,7 +841,9 @@ class PrinceAnasInputMethodService :
         var replaced = false
         connection.beginBatchEdit()
         try {
-            if (connection.deleteSurroundingText(word.length, 0)) {
+            if (hasSelection) {
+                replaced = connection.commitText(decorated, 1)
+            } else if (connection.deleteSurroundingText(word.length, 0)) {
                 replaced = connection.commitText(decorated, 1)
                 if (!replaced) connection.commitText(word, 1)
             }
@@ -852,7 +854,9 @@ class PrinceAnasInputMethodService :
         if (replaced) {
             clearComposing()
             triggerFeedback()
-            showDecorationMessage("تم تطبيق الزخرفة على الكلمة الأخيرة.")
+            showDecorationMessage(
+                if (hasSelection) "تم تطبيق الزخرفة على النص المحدد." else "تم تطبيق الزخرفة على الكلمة الأخيرة.",
+            )
         } else {
             showDecorationMessage("تعذر تطبيق الزخرفة؛ لم يتغير النص.")
         }
