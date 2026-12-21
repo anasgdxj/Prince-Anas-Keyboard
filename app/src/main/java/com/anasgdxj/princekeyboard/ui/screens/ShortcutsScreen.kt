@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,6 +83,14 @@ fun ShortcutsScreen(
     var keyInput by remember { mutableStateOf("") }
     var valueInput by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredEntries = remember(entries, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) entries else entries.filter { entry ->
+            entry.key.contains(query, ignoreCase = true) ||
+                entry.value.contains(query, ignoreCase = true)
+        }
+    }
 
     val saveErrorFallback = stringResource(R.string.shortcuts_save_error)
     val importErrorFallback = stringResource(R.string.shortcuts_import_error)
@@ -245,7 +255,45 @@ fun ShortcutsScreen(
             )
         }
 
-        if (entries.isEmpty()) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text(stringResource(R.string.shortcuts_search_label)) },
+            modifier = Modifier.fillMaxWidth().testTag("shortcuts_search_field"),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.shortcuts_close),
+                            tint = PrinceColors.Muted,
+                        )
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = PrinceColors.Panel,
+                unfocusedContainerColor = PrinceColors.Panel,
+                focusedBorderColor = PrinceColors.Gold,
+                unfocusedBorderColor = PrinceColors.Edge,
+                focusedTextColor = PrinceColors.Ivory,
+                unfocusedTextColor = PrinceColors.Ivory,
+                focusedLabelColor = PrinceColors.Gold,
+                unfocusedLabelColor = PrinceColors.Muted,
+                cursorColor = PrinceColors.Gold,
+            ),
+        )
+
+        Text(
+            text = stringResource(R.string.shortcuts_count, filteredEntries.size, entries.size),
+            style = MaterialTheme.typography.labelSmall,
+            color = PrinceColors.Muted,
+            modifier = Modifier.fillMaxWidth().testTag("shortcuts_count"),
+        )
+
+        if (filteredEntries.isEmpty() && entries.isEmpty()) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = PrinceColors.Panel.copy(alpha = 0.65f),
@@ -262,9 +310,27 @@ fun ShortcutsScreen(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp),
                 )
             }
+        } else if (filteredEntries.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = PrinceColors.Panel.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, PrinceColors.Edge),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.shortcuts_no_results),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PrinceColors.Muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                )
+            }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                entries.forEach { entry ->
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(filteredEntries, key = { it.key }) { entry ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = PrinceColors.Panel,
