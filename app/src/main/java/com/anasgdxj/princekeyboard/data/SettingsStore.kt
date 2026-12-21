@@ -35,6 +35,7 @@ class SettingsStore(context: Context) {
             }
             val themeId = storedTheme ?: fallbackTheme
 
+            val swipeGestures = readSwipeGestureSettings(parsed)
             val settings = KeyboardSettings(
                 arabic = if (parsed.has("arabic")) parsed.optBoolean("arabic", true) else true,
                 suggestionsEnabled = if (parsed.has("suggestions_enabled")) {
@@ -64,6 +65,7 @@ class SettingsStore(context: Context) {
                 },
                 keyHeightDp = rawHeight.coerceIn(40, 60),
                 keyboardTheme = themeId,
+                swipeGestures = swipeGestures,
             )
 
             if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
@@ -96,6 +98,12 @@ class SettingsStore(context: Context) {
                 put("swipe_typing_enabled", next.swipeTypingEnabled)
                 put("key_height_dp", next.keyHeightDp.coerceIn(40, 60))
                 put("keyboard_theme", next.keyboardTheme.id)
+                put("swipe_gestures", JSONObject().apply {
+                    put("right", next.swipeGestures.right.id)
+                    put("left", next.swipeGestures.left.id)
+                    put("up", next.swipeGestures.up.id)
+                    put("down", next.swipeGestures.down.id)
+                })
             }
             prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {
@@ -144,6 +152,30 @@ class SettingsStore(context: Context) {
         } catch (_: Exception) {
             // Ignore persistence write errors.
         }
+    }
+
+    private fun readSwipeGestureSettings(parsed: JSONObject): SwipeGestureSettings {
+        val stored = parsed.optJSONObject("swipe_gestures")
+        if (stored != null) {
+            fun read(direction: String): SwipeGestureAction =
+                SwipeGestureAction.fromId(stored.optString(direction)) ?: SwipeGestureAction.NONE
+            return SwipeGestureSettings(
+                right = read("right"),
+                left = read("left"),
+                up = read("up"),
+                down = read("down"),
+            )
+        }
+        fun readLegacy(direction: SwipeGestureDirection): SwipeGestureAction {
+            val value = legacyDefaultPreferences.all[direction.preferenceKey] as? String ?: return SwipeGestureAction.NONE
+            return SwipeGestureAction.fromLegacyValue(value) ?: SwipeGestureAction.NONE
+        }
+        return SwipeGestureSettings(
+            right = readLegacy(SwipeGestureDirection.RIGHT),
+            left = readLegacy(SwipeGestureDirection.LEFT),
+            up = readLegacy(SwipeGestureDirection.UP),
+            down = readLegacy(SwipeGestureDirection.DOWN),
+        )
     }
 
     private fun readLegacyThemeIndex(): String? {

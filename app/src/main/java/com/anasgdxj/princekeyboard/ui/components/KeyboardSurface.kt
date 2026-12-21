@@ -61,6 +61,8 @@ import androidx.compose.ui.window.Popup
 import com.anasgdxj.princekeyboard.R
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
+import com.anasgdxj.princekeyboard.data.SwipeGestureAction
+import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
 
@@ -92,6 +94,7 @@ fun KeyboardSurface(
     onDeleteClick: () -> Unit,
     onEnterClick: () -> Unit,
     onSwipeWord: (String) -> Unit = {},
+    onSwipeGesture: (SwipeGestureDirection) -> Unit = {},
     applyOuterBorder: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -117,6 +120,10 @@ fun KeyboardSurface(
     var swipeBoardOrigin by remember { mutableStateOf(Offset.Zero) }
     val swipeRadiusPx = with(LocalDensity.current) { 48.dp.toPx() }
     val latestOnSwipeWord by rememberUpdatedState(onSwipeWord)
+    val latestOnSwipeGesture by rememberUpdatedState(onSwipeGesture)
+    val swipeDirectionThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val canSwipeType = settings.swipeTypingEnabled && !arabic && !symbols && !emojiMode
+    val canRunSwipeGestures = settings.swipeGestures.hasActiveActions()
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -131,10 +138,20 @@ fun KeyboardSurface(
                 .onSizeChanged(onBoardSizeChanged)
                 .onGloballyPositioned { swipeBoardOrigin = it.positionInRoot() }
                 .then(
-                    if (settings.swipeTypingEnabled && !arabic && !symbols && !emojiMode) {
-                        Modifier.pointerInput(settings.swipeTypingEnabled, arabic, symbols, emojiMode) {
+                    if (canSwipeType || canRunSwipeGestures) {
+                        Modifier.pointerInput(
+                            settings.swipeTypingEnabled,
+                            settings.swipeGestures,
+                            arabic,
+                            symbols,
+                            emojiMode,
+                            swipeDirectionThresholdPx,
+                        ) {
                             val visited = StringBuilder()
+                            var startPosition = Offset.Zero
+                            var endPosition = Offset.Zero
                             fun appendNearest(position: Offset) {
+                                if (!canSwipeType) return
                                 val rootPoint = swipeBoardOrigin + position
                                 val nearest = swipeKeyCenters.entries.minByOrNull { entry ->
                                     val dx = entry.value.x - rootPoint.x
@@ -150,16 +167,30 @@ fun KeyboardSurface(
                             detectDragGestures(
                                 onDragStart = { position ->
                                     visited.clear()
+                                    startPosition = position
+                                    endPosition = position
                                     appendNearest(position)
                                 },
                                 onDrag = { change, _ ->
                                     change.consume()
+                                    endPosition = change.position
                                     appendNearest(change.position)
                                 },
                                 onDragEnd = {
                                     val word = visited.toString()
                                     visited.clear()
-                                    if (word.length >= 3) latestOnSwipeWord(word)
+                                    if (word.length >= 3) {
+                                        latestOnSwipeWord(word)
+                                    } else {
+                                        val direction = SwipeGestureDirection.fromDelta(
+                                            deltaX = endPosition.x - startPosition.x,
+                                            deltaY = endPosition.y - startPosition.y,
+                                            thresholdPx = swipeDirectionThresholdPx,
+                                        )
+                                        if (direction != null &&
+                                            settings.swipeGestures.actionFor(direction) != SwipeGestureAction.NONE
+                                        ) latestOnSwipeGesture(direction)
+                                    }
                                 },
                                 onDragCancel = { visited.clear() },
                             )

@@ -122,3 +122,16 @@ The V8 APK link published from the old host (https://princefahdapp.com/PrinceFah
 - [x] Add test hooks and integration coverage for emoji category navigation, emoji commit, and mode transitions.
 - [ ] Physical-device verification of emoji font coverage, clipboard behavior and grapheme deletion in target Android apps remains required.
 - [ ] Original V8 artwork, full historical emoji inventory and exact original category ordering are not yet imported.
+
+
+## 12. Directional keyboard gestures
+
+- [x] Restore the original four direction preference keys: `swipe_right`, `swipe_left`, `swipe_up`, `swipe_down`.
+- [x] Translate a conservative set of known old Arabic/English gesture labels; unknown labels are not guessed or deleted from legacy preferences.
+- [x] Add per-direction action pickers and persist their selections in native settings.
+- [x] Include the four actions in the JSON backup format; older backups without the gesture object continue to restore with gestures disabled.
+- [x] Implement the supported actions: delete previous word, open app settings, hide keyboard, paste clipboard text, accept first suggestion, switch language, move cursor, switch symbols, and toggle caps.
+- [x] Prevent clipboard gesture paste into password, email, URL and non-text editors.
+- [x] Add directional drag recognition with a movement threshold and dominant-axis detection. English swipe-to-type keeps priority when it recognizes a word of at least three letters.
+- [ ] Legacy T9/compact/split layout and voice actions remain unavailable and are intentionally not offered as active gesture actions.
+- [ ] Verify all four gestures, editor actions and settings migration on a physical Android device.

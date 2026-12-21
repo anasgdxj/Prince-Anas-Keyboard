@@ -1,6 +1,8 @@
 package com.anasgdxj.princekeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.content.ClipboardManager
+import android.content.Intent
 import android.view.KeyEvent
 import android.view.View
 import android.text.InputType
@@ -30,12 +32,15 @@ import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.data.SwipeGestureAction
+import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
 import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.engine.LatinImeKeyPosition
 import com.anasgdxj.princekeyboard.engine.LatinImeProximityLayout
 import com.anasgdxj.princekeyboard.engine.buildLatinImeProximityLayout
+import com.anasgdxj.princekeyboard.MainActivity
 import com.anasgdxj.princekeyboard.ui.components.KeyboardSurface
 import com.anasgdxj.princekeyboard.ui.theme.PrinceAnasTheme
 import kotlinx.coroutines.CoroutineScope
@@ -173,6 +178,7 @@ class PrinceAnasInputMethodService :
                         },
                         onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
                         onSwipeWord = { word -> handleSwipeWord(word) },
+                        onSwipeGesture = { direction -> handleSwipeGesture(direction) },
                         onShiftClick = {
                             triggerFeedback()
                             shiftedState = !shiftedState
@@ -282,9 +288,100 @@ class PrinceAnasInputMethodService :
     internal fun triggerEmojiCategoryForTest(index: Int) = handleEmojiCategoryChange(index)
     internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
     internal fun triggerSwipeWordForTest(word: String) = handleSwipeWord(word)
+    internal fun triggerSwipeGestureForTest(direction: SwipeGestureDirection) = handleSwipeGesture(direction)
     internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
         val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
         handleCharacterKey(alt, 0, 0, 10)
+    }
+
+    private fun handleSwipeGesture(direction: SwipeGestureDirection) {
+        when (settingsState.swipeGestures.actionFor(direction)) {
+            SwipeGestureAction.NONE -> Unit
+            SwipeGestureAction.DELETE_WORD -> deleteWordBeforeCursor()
+            SwipeGestureAction.OPEN_SETTINGS -> {
+                try {
+                    startActivity(
+                        Intent(this, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            putExtra(MainActivity.EXTRA_OPEN_SETTINGS, true)
+                        },
+                    )
+                } catch (_: Exception) {
+                    // Ignore host restrictions; do not crash the active IME.
+                }
+            }
+            SwipeGestureAction.HIDE_KEYBOARD -> requestHideSelf(0)
+            SwipeGestureAction.PASTE_FROM_CLIPBOARD -> pasteClipboardText()
+            SwipeGestureAction.ACCEPT_SUGGESTION -> candidatesState.firstOrNull()?.let(::handleCandidateCommit)
+            SwipeGestureAction.NEXT_LANGUAGE,
+            SwipeGestureAction.PREVIOUS_LANGUAGE -> handleLanguageToggle()
+            SwipeGestureAction.MOVE_CURSOR_RIGHT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
+            SwipeGestureAction.MOVE_CURSOR_LEFT -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
+            SwipeGestureAction.MOVE_CURSOR_UP -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP)
+            SwipeGestureAction.MOVE_CURSOR_DOWN -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN)
+            SwipeGestureAction.TOGGLE_SYMBOLS -> handleSymbolsToggle()
+            SwipeGestureAction.TOGGLE_CAPS_LOCK -> {
+                triggerFeedback()
+                shiftedState = !shiftedState
+            }
+        }
+    }
+
+    private fun deleteWordBeforeCursor() {
+        val connection = activeConnection() ?: return
+        val beforeCursor = connection.getTextBeforeCursor(512, 0)?.toString().orEmpty()
+        if (beforeCursor.isEmpty()) return
+        var end = beforeCursor.length
+        while (end > 0) {
+            val cp = Character.codePointBefore(beforeCursor, end)
+            if (!Character.isWhitespace(cp)) break
+            end -= Character.charCount(cp)
+        }
+        var start = end
+        while (start > 0) {
+            val cp = Character.codePointBefore(beforeCursor, start)
+            if (Character.isWhitespace(cp)) break
+            start -= Character.charCount(cp)
+        }
+        val deleteCount = beforeCursor.length - start
+        if (deleteCount > 0) {
+            triggerFeedback()
+            connection.beginBatchEdit()
+            try {
+                connection.deleteSurroundingText(deleteCount, 0)
+            } finally {
+                connection.endBatchEdit()
+            }
+        }
+        clearComposing()
+    }
+
+    private fun pasteClipboardText() {
+        val connection = activeConnection() ?: return
+        val inputType = currentEditorInfo?.inputType ?: return
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        if (variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+            )
+        ) return
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val clip = clipboard.primaryClip ?: return
+        if (clip.itemCount <= 0) return
+        val value = try {
+            clip.getItemAt(0).coerceToText(this)?.toString()
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (value.isEmpty()) return
+        triggerFeedback()
+        clearComposing()
+        connection.commitText(value, 1)
     }
 
     private fun handleSymbolsToggle() {

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -44,6 +47,7 @@ import com.anasgdxj.princekeyboard.R
 import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.ToastTone
+import com.anasgdxj.princekeyboard.data.SwipeGestureAction
 import com.anasgdxj.princekeyboard.ui.components.ScreenHeader
 import com.anasgdxj.princekeyboard.ui.theme.MonoFamily
 import com.anasgdxj.princekeyboard.ui.theme.PrinceColors
@@ -169,6 +173,38 @@ fun SettingsScreen(
             checked = settings.soundEnabled,
             onCheckedChange = { checked -> onUpdate { it.copy(soundEnabled = checked) } },
             testTag = "toggle_sound",
+        )
+
+        Text(
+            text = stringResource(R.string.settings_gestures_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = PrinceColors.Ivory,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = stringResource(R.string.settings_gestures_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = PrinceColors.Muted,
+        )
+        SwipeGesturePicker(
+            title = stringResource(R.string.settings_gesture_right),
+            action = settings.swipeGestures.right,
+            onSelect = { value -> onUpdate { it.copy(swipeGestures = it.swipeGestures.copy(right = value)) } },
+        )
+        SwipeGesturePicker(
+            title = stringResource(R.string.settings_gesture_left),
+            action = settings.swipeGestures.left,
+            onSelect = { value -> onUpdate { it.copy(swipeGestures = it.swipeGestures.copy(left = value)) } },
+        )
+        SwipeGesturePicker(
+            title = stringResource(R.string.settings_gesture_up),
+            action = settings.swipeGestures.up,
+            onSelect = { value -> onUpdate { it.copy(swipeGestures = it.swipeGestures.copy(up = value)) } },
+        )
+        SwipeGesturePicker(
+            title = stringResource(R.string.settings_gesture_down),
+            action = settings.swipeGestures.down,
+            onSelect = { value -> onUpdate { it.copy(swipeGestures = it.swipeGestures.copy(down = value)) } },
         )
 
         // Key Height Slider Card
@@ -398,4 +434,75 @@ private fun ToggleSettingCard(
             )
         }
     }
+}
+
+@Composable
+private fun SwipeGesturePicker(
+    title: String,
+    action: SwipeGestureAction,
+    onSelect: (SwipeGestureAction) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = PrinceColors.Panel,
+        border = BorderStroke(1.dp, PrinceColors.Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = PrinceColors.Ivory,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Box {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                    border = BorderStroke(1.dp, PrinceColors.Edge),
+                ) {
+                    Text(
+                        text = stringResource(action.labelResource()),
+                        color = PrinceColors.Ivory,
+                    )
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    SwipeGestureAction.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(option.labelResource())) },
+                            onClick = {
+                                expanded = false
+                                onSelect(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@androidx.annotation.StringRes
+private fun SwipeGestureAction.labelResource(): Int = when (this) {
+    SwipeGestureAction.NONE -> R.string.gesture_action_none
+    SwipeGestureAction.DELETE_WORD -> R.string.gesture_action_delete_word
+    SwipeGestureAction.OPEN_SETTINGS -> R.string.gesture_action_open_settings
+    SwipeGestureAction.HIDE_KEYBOARD -> R.string.gesture_action_hide_keyboard
+    SwipeGestureAction.PASTE_FROM_CLIPBOARD -> R.string.gesture_action_paste
+    SwipeGestureAction.ACCEPT_SUGGESTION -> R.string.gesture_action_accept_suggestion
+    SwipeGestureAction.NEXT_LANGUAGE -> R.string.gesture_action_next_language
+    SwipeGestureAction.PREVIOUS_LANGUAGE -> R.string.gesture_action_previous_language
+    SwipeGestureAction.MOVE_CURSOR_RIGHT -> R.string.gesture_action_cursor_right
+    SwipeGestureAction.MOVE_CURSOR_LEFT -> R.string.gesture_action_cursor_left
+    SwipeGestureAction.MOVE_CURSOR_UP -> R.string.gesture_action_cursor_up
+    SwipeGestureAction.MOVE_CURSOR_DOWN -> R.string.gesture_action_cursor_down
+    SwipeGestureAction.TOGGLE_SYMBOLS -> R.string.gesture_action_toggle_symbols
+    SwipeGestureAction.TOGGLE_CAPS_LOCK -> R.string.gesture_action_caps_lock
 }

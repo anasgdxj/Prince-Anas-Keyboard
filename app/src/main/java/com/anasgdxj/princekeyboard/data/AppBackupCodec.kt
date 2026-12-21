@@ -50,6 +50,12 @@ object AppBackupCodec {
                     put("sound_enabled", settings.soundEnabled)
                     put("number_row_enabled", settings.numberRowEnabled)
                     put("swipe_typing_enabled", settings.swipeTypingEnabled)
+                    put("swipe_gestures", JSONObject().apply {
+                        put("right", settings.swipeGestures.right.id)
+                        put("left", settings.swipeGestures.left.id)
+                        put("up", settings.swipeGestures.up.id)
+                        put("down", settings.swipeGestures.down.id)
+                    })
                     put("key_height_dp", settings.keyHeightDp.coerceIn(40, 60))
                     put("keyboard_theme", settings.keyboardTheme.id)
                 },
@@ -105,6 +111,16 @@ object AppBackupCodec {
             },
             keyboardTheme = KeyboardThemeId.fromId(settingsObject.requiredString("keyboard_theme"))
                 ?: throw IllegalArgumentException("المظهر المحدد في النسخة الاحتياطية غير معروف."),
+            swipeGestures = settingsObject.optJSONObject("swipe_gestures")?.let { gestureObject ->
+                fun action(name: String): SwipeGestureAction =
+                    SwipeGestureAction.fromId(gestureObject.optString(name)) ?: SwipeGestureAction.NONE
+                SwipeGestureSettings(
+                    right = action("right"),
+                    left = action("left"),
+                    up = action("up"),
+                    down = action("down"),
+                )
+            } ?: SwipeGestureSettings(),
         )
 
         val firstRunObject = root.optJSONObject("first_run")

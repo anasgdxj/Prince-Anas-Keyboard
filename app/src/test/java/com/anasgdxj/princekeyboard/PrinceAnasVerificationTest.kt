@@ -22,6 +22,9 @@ import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.SettingsStore
+import com.anasgdxj.princekeyboard.data.SwipeGestureAction
+import com.anasgdxj.princekeyboard.data.SwipeGestureDirection
+import com.anasgdxj.princekeyboard.data.SwipeGestureSettings
 import com.anasgdxj.princekeyboard.engine.ArabicFrequencyDictionary
 import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
@@ -201,6 +204,109 @@ class PrinceAnasVerificationTest {
         assertEquals("صلى الله عليه وسلم", migrated.findExpansion("م ص"))
         assertEquals("بسم الله الرحمن الرحيم", migrated.findExpansion("بسم"))
         assertTrue("Original legacy database must remain available", context.getDatabasePath("autotext.db").isFile)
+    }
+
+    @Test
+    fun `swipe gesture directions resolve dominant drags beyond threshold`() {
+        assertEquals(SwipeGestureDirection.RIGHT, SwipeGestureDirection.fromDelta(100f, 20f, 50f))
+        assertEquals(SwipeGestureDirection.LEFT, SwipeGestureDirection.fromDelta(-100f, 10f, 50f))
+        assertEquals(SwipeGestureDirection.UP, SwipeGestureDirection.fromDelta(10f, -100f, 50f))
+        assertEquals(SwipeGestureDirection.DOWN, SwipeGestureDirection.fromDelta(10f, 100f, 50f))
+        assertEquals(null, SwipeGestureDirection.fromDelta(20f, 10f, 50f))
+        assertEquals(null, SwipeGestureDirection.fromDelta(80f, 80f, 50f))
+        assertEquals(null, SwipeGestureDirection.fromDelta(Float.NaN, 0f, 50f))
+    }
+
+    @Test
+    fun `legacy gesture labels map only known actions`() {
+        assertEquals(SwipeGestureAction.DELETE_WORD, SwipeGestureAction.fromLegacyValue("حذف الكلمة"))
+        assertEquals(SwipeGestureAction.OPEN_SETTINGS, SwipeGestureAction.fromLegacyValue("فتح الإعدادات"))
+        assertEquals(SwipeGestureAction.MOVE_CURSOR_LEFT, SwipeGestureAction.fromLegacyValue("move_cursor_left"))
+        assertEquals(SwipeGestureAction.NONE, SwipeGestureAction.fromLegacyValue("do nothing"))
+        assertEquals(null, SwipeGestureAction.fromLegacyValue("toggle compact layout"))
+        assertEquals(null, SwipeGestureAction.fromLegacyValue(null))
+    }
+
+    @Test
+    fun `directional gesture preferences migrate from the legacy default preference file`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        val legacy = context.getSharedPreferences(
+            "com.anasgdxj.princekeyboard_preferences",
+            Context.MODE_PRIVATE,
+        )
+        context.getSharedPreferences("prince_anas_keyboard_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        legacy.edit().clear()
+            .putString("swipe_right", "حذف الكلمة")
+            .putString("swipe_up", "فتح الإعدادات")
+            .commit()
+
+        val migrated = store.loadKeyboardSettings()
+        assertEquals(SwipeGestureAction.DELETE_WORD, migrated.swipeGestures.right)
+        assertEquals(SwipeGestureAction.OPEN_SETTINGS, migrated.swipeGestures.up)
+        assertEquals(SwipeGestureAction.NONE, migrated.swipeGestures.left)
+
+        val next = migrated.copy(
+            swipeGestures = SwipeGestureSettings(
+                right = SwipeGestureAction.MOVE_CURSOR_RIGHT,
+                left = SwipeGestureAction.PASTE_FROM_CLIPBOARD,
+                up = SwipeGestureAction.TOGGLE_CAPS_LOCK,
+                down = SwipeGestureAction.HIDE_KEYBOARD,
+            ),
+        )
+        store.saveKeyboardSettings(next)
+        assertEquals(next.swipeGestures, store.loadKeyboardSettings().swipeGestures)
+
+        legacy.edit().clear().commit()
+        context.getSharedPreferences("prince_anas_keyboard_prefs", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+    }
+
+    @Test
+    fun `app backup restores gestures and accepts older backups without gesture fields`() {
+        val settings = KeyboardSettings(
+            swipeGestures = SwipeGestureSettings(
+                right = SwipeGestureAction.DELETE_WORD,
+                left = SwipeGestureAction.MOVE_CURSOR_LEFT,
+                up = SwipeGestureAction.OPEN_SETTINGS,
+                down = SwipeGestureAction.PASTE_FROM_CLIPBOARD,
+            ),
+        )
+        val encoded = AppBackupCodec.encode(
+            settings = settings,
+            firstRun = FirstRunPreferences(),
+            shortcuts = emptyList(),
+        )
+        assertEquals(settings.swipeGestures, AppBackupCodec.decode(encoded).settings.swipeGestures)
+
+        val old = JSONObject(encoded)
+        old.getJSONObject("settings").remove("swipe_gestures")
+        assertEquals(SwipeGestureSettings(), AppBackupCodec.decode(old.toString()).settings.swipeGestures)
+    }
+
+    @Test
+    fun `configured swipe gesture deletes the previous unicode word at the cursor`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        store.saveKeyboardSettings(
+            KeyboardSettings(
+                swipeGestures = SwipeGestureSettings(right = SwipeGestureAction.DELETE_WORD),
+            ),
+        )
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        val service = controller.get()
+        val editText = EditText(context).apply {
+            setText("سلام Anas", android.widget.TextView.BufferType.EDITABLE)
+            setSelection(text.length)
+        }
+        service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+            override fun getEditable() = editText.text
+        }
+        service.triggerSwipeGestureForTest(SwipeGestureDirection.RIGHT)
+        assertEquals("سلام ", editText.text.toString())
+        controller.destroy()
+        store.saveKeyboardSettings(KeyboardSettings())
     }
 
     @Test
