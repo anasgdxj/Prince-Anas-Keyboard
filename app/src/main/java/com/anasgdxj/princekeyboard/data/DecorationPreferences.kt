@@ -18,6 +18,13 @@ class DecorationPreferences(context: Context) {
         preferences.edit().putStringSet(DISABLED_IDS_KEY, disabled).apply()
     }
 
+    fun setEnabled(optionIds: Collection<String>, enabled: Boolean) {
+        if (optionIds.isEmpty()) return
+        val disabled = preferences.getStringSet(DISABLED_IDS_KEY, emptySet()).orEmpty().toMutableSet()
+        if (enabled) disabled.removeAll(optionIds.toSet()) else disabled.addAll(optionIds)
+        preferences.edit().putStringSet(DISABLED_IDS_KEY, disabled).apply()
+    }
+
     fun selectedOptionId(options: List<TextDecorationOption> = ArabicTextDecorations.options): String {
         val saved = preferences.getString(SELECTED_STYLE_ID_KEY, null)
         return options.firstOrNull { it.id == saved }?.id ?: options.firstOrNull()?.id.orEmpty()
