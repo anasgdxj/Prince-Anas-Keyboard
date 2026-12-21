@@ -42,6 +42,8 @@ import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.ClipboardHistoryEntry
 import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
+import com.anasgdxj.princekeyboard.data.ArabicTextDecorations
+import com.anasgdxj.princekeyboard.data.DecorationPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.SettingsStore
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
@@ -228,6 +230,7 @@ class PrinceAnasInputMethodService :
                         onClipboardItemClick = { entry -> handleClipboardEntryClick(entry) },
                         onClipboardItemLongPress = { id -> handleClipboardEntryLongPress(id) },
                         onOpenDecorations = { openAppPage(PageId.DECORATIONS) },
+                        onDecoratePreviousWord = { handleDecoratePreviousWord() },
                         onOpenShortcuts = { openAppPage(PageId.SHORTCUTS) },
                         onLanguageClick = { handleLanguageToggle() },
                         onSpaceClick = { handleSpaceKey() },
@@ -342,6 +345,7 @@ class PrinceAnasInputMethodService :
     internal fun triggerEmojiToggleForTest() = handleEmojiToggle()
     internal fun triggerEmojiForTest(value: String) = handleEmojiClick(value)
     internal fun triggerEmojiCategoryForTest(index: Int) = handleEmojiCategoryChange(index)
+    internal fun triggerDecoratePreviousWordForTest() = handleDecoratePreviousWord()
     internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
     internal fun triggerSwipeWordForTest(word: String) = handleSwipeWord(word)
     internal fun triggerSwipeGestureForTest(direction: SwipeGestureDirection) = handleSwipeGesture(direction)
@@ -782,6 +786,83 @@ class PrinceAnasInputMethodService :
             } else {
                 emptyList()
             }
+        }
+    }
+
+    private fun handleDecoratePreviousWord() {
+        val info = currentEditorInfo
+        val inputType = info?.inputType ?: run {
+            showDecorationMessage("لا يمكن تطبيق الزخرفة في هذا الحقل.")
+            return
+        }
+        if ((inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) {
+            showDecorationMessage("الزخرفة متاحة في حقول النص العادية فقط.")
+            return
+        }
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        if (variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+                InputType.TYPE_TEXT_VARIATION_FILTER,
+            )
+        ) {
+            showDecorationMessage("لن تُستخدم الزخرفة في الحقول الحساسة.")
+            return
+        }
+
+        val connection = activeConnection() ?: return
+        if (!connection.getSelectedText(0).isNullOrEmpty()) {
+            showDecorationMessage("ألغِ تحديد النص أولاً، ثم ضع المؤشر بعد الكلمة.")
+            return
+        }
+        val beforeCursor = connection.getTextBeforeCursor(1024, 0)?.toString().orEmpty()
+        val word = Regex("[\\p{L}\\p{M}\\p{N}]+$").find(beforeCursor)?.value
+        if (word.isNullOrBlank()) {
+            showDecorationMessage("ضع المؤشر بعد الكلمة التي تريد زخرفتها.")
+            return
+        }
+
+        val preferences = DecorationPreferences(applicationContext)
+        val enabledIds = preferences.enabledOptionIds()
+        val selectedId = preferences.selectedOptionId()
+        val option = ArabicTextDecorations.options.firstOrNull {
+            it.id == selectedId && it.id in enabledIds
+        } ?: ArabicTextDecorations.options.firstOrNull { it.id in enabledIds }
+        if (option == null) {
+            showDecorationMessage("فعّل نمط زخرفة واحداً على الأقل من صفحة الزخرفة.")
+            return
+        }
+
+        val decorated = option.apply(word)
+        var replaced = false
+        connection.beginBatchEdit()
+        try {
+            if (connection.deleteSurroundingText(word.length, 0)) {
+                replaced = connection.commitText(decorated, 1)
+                if (!replaced) connection.commitText(word, 1)
+            }
+        } finally {
+            connection.endBatchEdit()
+        }
+
+        if (replaced) {
+            clearComposing()
+            triggerFeedback()
+            showDecorationMessage("تم تطبيق الزخرفة على الكلمة الأخيرة.")
+        } else {
+            showDecorationMessage("تعذر تطبيق الزخرفة؛ لم يتغير النص.")
+        }
+    }
+
+    private fun showDecorationMessage(message: String) {
+        try {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            // A notification failure must never affect text input.
         }
     }
 
