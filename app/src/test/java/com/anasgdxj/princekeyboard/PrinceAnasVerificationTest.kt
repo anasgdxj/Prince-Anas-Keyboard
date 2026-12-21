@@ -565,6 +565,28 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `clipboard history storage retains only the newest one hundred entries`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(ClipboardHistoryRepository.DATABASE_NAME)
+        val repository = ClipboardHistoryRepository(context)
+
+        try {
+            repeat(ClipboardHistoryRepository.MAX_STORED_ITEMS + 25) { index ->
+                assertTrue("Clipboard entry $index should be stored", repository.add("clipboard-$index"))
+            }
+
+            val recent = repository.getRecent(ClipboardHistoryRepository.MAX_STORED_ITEMS)
+            assertEquals(ClipboardHistoryRepository.MAX_STORED_ITEMS, recent.size)
+            assertEquals("clipboard-124", recent.first().text)
+            assertEquals("clipboard-25", recent.last().text)
+            assertFalse(recent.any { it.text == "clipboard-0" })
+        } finally {
+            repository.close()
+            context.deleteDatabase(ClipboardHistoryRepository.DATABASE_NAME)
+        }
+    }
+
+    @Test
     fun `clipboard history is disabled by default and is part of app backups`() {
         val defaultSettings = KeyboardSettings()
         assertFalse(defaultSettings.clipboardHistoryEnabled)
