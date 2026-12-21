@@ -17,8 +17,10 @@ import org.robolectric.Shadows
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.MainActivity
 import com.anasgdxj.princekeyboard.data.AppBackupCodec
+import com.anasgdxj.princekeyboard.data.ArabicTextDecorations
 import com.anasgdxj.princekeyboard.data.AutotextRepository
 import com.anasgdxj.princekeyboard.data.ClipboardHistoryRepository
+import com.anasgdxj.princekeyboard.data.DecorationPreferences
 import com.anasgdxj.princekeyboard.data.FirstRunPreferences
 import com.anasgdxj.princekeyboard.data.KeyboardShortcut
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
@@ -91,6 +93,73 @@ class PrinceAnasVerificationTest {
         assertTrue(symbols.contains("∞"))
         assertTrue(symbols.contains("€"))
         assertTrue(symbols.contains("→"))
+    }
+
+    @Test
+    fun `live keyboard decoration applies the saved enabled style to the previous word`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = DecorationPreferences(context)
+        preferences.resetAll()
+        val selected = ArabicTextDecorations.options.first { it.id == "girls_01" }
+        preferences.setSelectedOptionId(selected.id)
+
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("مرحبا", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(text.length)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            service.setEditorInfoForTest(
+                EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT },
+            )
+
+            service.triggerDecoratePreviousWordForTest()
+
+            assertEquals(selected.apply("مرحبا"), editText.text.toString())
+            assertEquals(selected.id, preferences.selectedOptionId())
+        } finally {
+            preferences.resetAll()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `live keyboard decoration refuses protected and non text editors`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = DecorationPreferences(context)
+        preferences.resetAll()
+        preferences.setSelectedOptionId("girls_01")
+        val controller = Robolectric.buildService(PrinceAnasInputMethodService::class.java).create()
+        try {
+            val service = controller.get()
+            val editText = EditText(context).apply {
+                setText("secret", android.widget.TextView.BufferType.EDITABLE)
+                setSelection(text.length)
+            }
+            service.inputConnectionOverrideForTest = object : BaseInputConnection(editText, true) {
+                override fun getEditable() = editText.text
+            }
+            val protectedTypes = listOf(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+                InputType.TYPE_CLASS_NUMBER,
+            )
+            for (type in protectedTypes) {
+                editText.setText("secret", android.widget.TextView.BufferType.EDITABLE)
+                editText.setSelection(editText.text.length)
+                service.setEditorInfoForTest(EditorInfo().apply { inputType = type })
+                service.triggerDecoratePreviousWordForTest()
+                assertEquals("Protected editor inputType=$type must remain untouched", "secret", editText.text.toString())
+            }
+        } finally {
+            preferences.resetAll()
+            controller.destroy()
+        }
     }
 
     @Test
