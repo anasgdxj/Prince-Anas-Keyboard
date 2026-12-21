@@ -231,4 +231,36 @@
     <string name="workbench_key_enter_cd">سطر جديد</string>
     <string name="workbench_dict_note">الإنجليزية تستخدم محرك LatinIME الثنائي الأصلي. العربية تستخدم قائمة محلية من نحو 10 آلاف كلمة فصحى مرتبة بالتكرار؛ وهي للإكمال بالبادئة وليست محللاً صرفياً أو نموذجاً للهجات.</string>
     <string name="toast_dismiss_cd">إغلاق التنبيه</string>
+
+    <string name="home_legacy_actions_title">أدوات إضافية</string>
+    <string name="home_legacy_actions_close">إغلاق</string>
+    <string name="home_legacy_builtin_themes">مظاهر التطبيق المدمجة</string>
+    <string name="home_legacy_builtin_themes_desc">اختيار أحد المظاهر المحلية المتوفرة.</string>
+    <string name="home_legacy_keyboard_themes">متجر ثيمات لوحة المفاتيح</string>
+    <string name="home_legacy_keyboard_themes_desc">المتجر البعيد القديم غير متاح حالياً؛ المظاهر المدمجة ما زالت تعمل.</string>
+    <string name="home_legacy_external_link">رابط المطوّر الخارجي</string>
+    <string name="home_legacy_external_link_desc">كان الرابط يُحمّل من الخادم القديم، ولا توجد وجهة موثوقة حالياً.</string>
+    <string name="home_legacy_reset">إعادة تهيئة شاشة البداية</string>
+    <string name="home_legacy_reset_desc">إعادة تهيئة ملفات الإعداد القديمة فقط؛ لا تحذف الاختصارات أو إعدادات الكتابة.</string>
+    <string name="home_legacy_app_catalog">تطبيقات المطوّر</string>
+    <string name="home_legacy_app_catalog_desc">كتالوج التطبيقات البعيد متوقف مع الخادم القديم.</string>
+    <string name="home_legacy_refresh">فحص التحديثات</string>
+    <string name="home_legacy_refresh_desc">فتح مركز التحديثات الحالي المتصل بإصدارات GitHub العامة.</string>
+    <string name="home_legacy_feedback">إرسال رأي أو اقتراح</string>
+    <string name="home_legacy_feedback_desc">نموذج الإرسال القديم متوقف؛ يمكن التواصل عبر القناة الرسمية.</string>
+    <string name="home_legacy_privacy">سياسة الخصوصية</string>
+    <string name="home_legacy_privacy_desc">ملخص التعامل مع الكتابة والحافظة والإملاء والتحديثات.</string>
+    <string name="home_legacy_terms">شروط الاستخدام</string>
+    <string name="home_legacy_terms_desc">إرشادات استخدام لوحة المفاتيح والميزات الاختيارية.</string>
+    <string name="home_legacy_reset_confirm_title">إعادة تهيئة شاشة البداية؟</string>
+    <string name="home_legacy_reset_confirm_desc">سيتم مسح ملفات التفضيلات القديمة color وclick وclick1 وview وإظهار الإعداد الأولي مرة أخرى. ستبقى إعدادات لوحة المفاتيح والاختصارات وسجل الحافظة محفوظة.</string>
+    <string name="home_legacy_reset_confirm_button">إعادة التهيئة</string>
+    <string name="home_legacy_feedback_title">إرسال رأي</string>
+    <string name="home_legacy_feedback_body">نموذج الرأي الأصلي كان يرسل إلى واجهة على الخادم القديم، وهذه الواجهة لم تعد متاحة. لم يتم إرسال أي تقييم أو رسالة من هذا الزر. يمكنك التواصل مع المطوّر عبر القناة الرسمية.</string>
+    <string name="home_legacy_feedback_channel">فتح القناة الرسمية</string>
+    <string name="home_legacy_privacy_title">سياسة الخصوصية</string>
+    <string name="home_legacy_privacy_body">يعالج الكيبورد النص الذي تكتبه ليعرض الحروف والاقتراحات والاختصارات. تُخزّن إعدادات الكيبورد والاختصارات على الجهاز.\n\nسجل الحافظة اختياري ومتوقف افتراضياً؛ عند تفعيله يحفظ نصوص الحافظة محلياً أثناء استخدام لوحة المفاتيح في الحقول النصية العادية، ولا يسجل حقول كلمات المرور أو البريد أو عناوين الويب أو الحقول الرقمية.\n\nالإملاء الصوتي اختياري ويتطلب تفعيلك وإذن الميكروفون وضغط زر الميكروفون. يُرسل الصوت إلى مزود خدمة التعرف على الكلام المثبت أو المختار في جهازك وفق سياسة ذلك المزود؛ ثم يُدرج النص الناتج في الحقل.\n\nمركز التحديثات يتصل بخدمة GitHub لقراءة الإصدارات العامة وملفاتها. النسخ الاحتياطي اختياري وتصدر ملفاته أو تستوردها باختيارك. لا يتضمن هذا الملخص شروط مزودي الخدمات الخارجية.</string>
+    <string name="home_legacy_terms_title">شروط الاستخدام</string>
+    <string name="home_legacy_terms_body">استخدم لوحة المفاتيح وفق القوانين وشروط التطبيقات التي تكتب فيها. أنت مسؤول عن مراجعة النص قبل إرساله؛ الاقتراحات والتصحيح والإملاء الصوتي قد يخطئون ولا تضمن دقتها.\n\nميزات سجل الحافظة والإملاء الصوتي اختيارية وتبدأ متوقفة؛ فعّلها فقط عندما تحتاج إليها، وراجع أذوناتها وإعداداتها. قد تخضع معالجة الصوت لسياسة مزود التعرف على الكلام في جهازك.\n\nملفات النسخ الاحتياطي التي تصدرها قد تحتوي على إعداداتك واختصاراتك، فاحفظها في مكان آمن ولا تشاركها إلا مع من تثق به.\n\nتحديثات التطبيق وملفاتها تُعرض من مستودع GitHub العام. بعض خدمات المتجر أو الكتالوج القديمة غير متاحة حالياً، ولا تُعرض على أنها تعمل.</string>
+
 </resources>

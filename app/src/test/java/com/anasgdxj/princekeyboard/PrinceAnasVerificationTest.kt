@@ -31,6 +31,7 @@ import com.anasgdxj.princekeyboard.engine.BinaryDictionaryEngine
 import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.ime.PrinceAnasInputMethodService
 import com.anasgdxj.princekeyboard.services.UpdateCenter
+import com.anasgdxj.princekeyboard.ui.screens.HomeLegacyAction
 import com.android.inputmethod.latin.BinaryDictionary as NativeBinaryDictionary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -187,6 +188,57 @@ class PrinceAnasVerificationTest {
         assertEquals(null, ArabicFrequencyDictionary.trailingArabicWord("hello world"))
 
         dictionary.close()
+    }
+
+    @Test
+    fun `legacy home action list contains all nine original entries`() {
+        assertEquals(9, HomeLegacyAction.entries.size)
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.BUILT_IN_THEMES))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.REMOTE_KEYBOARD_THEMES))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.DYNAMIC_DEVELOPER_LINK))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.RESET_HOME_PREFERENCES))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.REMOTE_APP_CATALOG))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.REFRESH_UPDATES))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.SEND_FEEDBACK))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.PRIVACY_POLICY))
+        assertTrue(HomeLegacyAction.entries.contains(HomeLegacyAction.TERMS_OF_USE))
+    }
+
+    @Test
+    fun `legacy home reset clears only original home preference files and preserves keyboard settings`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = SettingsStore(context)
+        val currentSettings = KeyboardSettings(
+            arabic = false,
+            soundEnabled = true,
+            voiceInputEnabled = true,
+        )
+        store.saveKeyboardSettings(currentSettings)
+        context.getSharedPreferences("color", Context.MODE_PRIVATE)
+            .edit().putString("colour", "#ff0000").commit()
+        context.getSharedPreferences("click", Context.MODE_PRIVATE)
+            .edit().putString("click", "1").putBoolean("Checkbox1", true).commit()
+        context.getSharedPreferences("click1", Context.MODE_PRIVATE)
+            .edit().putString("click1", "1").commit()
+        context.getSharedPreferences("view", Context.MODE_PRIVATE)
+            .edit().putBoolean("view", true).commit()
+
+        store.resetLegacyHomePreferences()
+
+        listOf("color", "click", "click1", "view").forEach { name ->
+            assertTrue(
+                "Legacy preference file $name should be cleared",
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.isEmpty(),
+            )
+        }
+        assertEquals("2", store.loadFirstRunPreferences().click)
+        assertFalse(store.loadFirstRunPreferences().skipNextTime)
+        assertEquals(currentSettings, store.loadKeyboardSettings())
+
+        listOf("color", "click", "click1", "view", "prince_anas_keyboard_prefs")
+            .forEach { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+            }
     }
 
     @Test

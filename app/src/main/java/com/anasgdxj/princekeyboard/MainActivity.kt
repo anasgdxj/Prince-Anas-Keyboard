@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.anasgdxj.princekeyboard.constants.KeyboardConstants
 import com.anasgdxj.princekeyboard.data.PageId
+import com.anasgdxj.princekeyboard.data.ToastTone
 import com.anasgdxj.princekeyboard.ui.MainUiState
 import com.anasgdxj.princekeyboard.ui.MainViewModel
 import com.anasgdxj.princekeyboard.ui.components.KeyboardWorkbench
@@ -65,6 +66,7 @@ import com.anasgdxj.princekeyboard.ui.components.ToastBanner
 import com.anasgdxj.princekeyboard.ui.screens.AboutScreen
 import com.anasgdxj.princekeyboard.ui.screens.DecorationScreen
 import com.anasgdxj.princekeyboard.ui.screens.HomeScreen
+import com.anasgdxj.princekeyboard.ui.screens.HomeLegacyAction
 import com.anasgdxj.princekeyboard.ui.screens.LanguagesScreen
 import com.anasgdxj.princekeyboard.ui.screens.SettingsScreen
 import com.anasgdxj.princekeyboard.ui.screens.SetupScreen
@@ -355,6 +357,35 @@ private fun ActiveScreenContent(
                 onNavigate = viewModel::navigateTo,
                 onFocusKeyboard = viewModel::requestFocusWorkbench,
                 onOpenSetup = viewModel::openSetup,
+                onResetLegacyPreferences = viewModel::resetLegacyHomePreferences,
+                onLegacyAction = { action ->
+                    when (action) {
+                        HomeLegacyAction.BUILT_IN_THEMES ->
+                            viewModel.navigateTo(PageId.THEMES)
+                        HomeLegacyAction.REMOTE_KEYBOARD_THEMES ->
+                            viewModel.notify(
+                                "متجر حزم الثيمات القديم غير متاح؛ خادم التنزيل السابق لا يستجيب. يمكنك استخدام المظاهر الستة المدمجة من شاشة المظاهر.",
+                                ToastTone.ERROR,
+                            )
+                        HomeLegacyAction.DYNAMIC_DEVELOPER_LINK ->
+                            viewModel.notify(
+                                "الرابط الخارجي القديم كان يُحمّل من الخادم السابق، ولا توجد وجهة موثوقة محفوظة حالياً.",
+                                ToastTone.ERROR,
+                            )
+                        HomeLegacyAction.RESET_HOME_PREFERENCES ->
+                            viewModel.resetLegacyHomePreferences()
+                        HomeLegacyAction.REMOTE_APP_CATALOG ->
+                            viewModel.notify(
+                                "كتالوج التطبيقات القديم غير متاح لأن خدمة قاعدة البيانات السابقة لا تستجيب.",
+                                ToastTone.ERROR,
+                            )
+                        HomeLegacyAction.REFRESH_UPDATES ->
+                            viewModel.navigateTo(PageId.UPDATES)
+                        HomeLegacyAction.SEND_FEEDBACK,
+                        HomeLegacyAction.PRIVACY_POLICY,
+                        HomeLegacyAction.TERMS_OF_USE -> Unit
+                    }
+                },
             )
             PageId.SETTINGS -> SettingsScreen(
                 settings = state.settings,

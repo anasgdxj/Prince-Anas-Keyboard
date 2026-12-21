@@ -182,6 +182,34 @@ class SettingsStore(context: Context) {
         )
     }
 
+    /**
+     * Reproduces the original home reset scope without clearing keyboard settings,
+     * AutoText shortcuts or the optional clipboard-history database.
+     */
+    fun resetLegacyHomePreferences() {
+        listOf(
+            LEGACY_COLOR_PREFS_FILE,
+            LEGACY_FIRST_RUN_FILE,
+            LEGACY_CLICK1_PREFS_FILE,
+            LEGACY_VIEW_PREFS_FILE,
+        ).forEach { name ->
+            try {
+                appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .apply()
+            } catch (_: Exception) {
+                // A failed legacy preference reset must not crash the app.
+            }
+        }
+        saveFirstRunPreferences(
+            FirstRunPreferences(
+                click = "2",
+                skipNextTime = false,
+            ),
+        )
+    }
+
     private fun readLegacyThemeIndex(): String? {
         val rawValue = legacyDefaultPreferences.all[LEGACY_THEME_KEY]
             ?: prefs.all[LEGACY_THEME_KEY]
@@ -228,6 +256,9 @@ class SettingsStore(context: Context) {
         private const val SETTINGS_KEY = "keyboard_settings"
         private const val FIRST_RUN_KEY = "click"
         private const val LEGACY_FIRST_RUN_FILE = "click"
+        private const val LEGACY_COLOR_PREFS_FILE = "color"
+        private const val LEGACY_CLICK1_PREFS_FILE = "click1"
+        private const val LEGACY_VIEW_PREFS_FILE = "view"
         private const val LEGACY_CLICK_KEY = "click"
         private const val LEGACY_CHECKBOX_KEY = "Checkbox1"
         private const val LEGACY_DEFAULT_PREFS_SUFFIX = "_preferences"

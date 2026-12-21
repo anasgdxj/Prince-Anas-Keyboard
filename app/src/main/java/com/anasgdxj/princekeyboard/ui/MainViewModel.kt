@@ -119,6 +119,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(skipSetupNextTime = skip) }
     }
 
+    fun resetLegacyHomePreferences() {
+        settingsStore.resetLegacyHomePreferences()
+        _uiState.update {
+            it.copy(
+                currentPage = PageId.SETUP,
+                skipSetupNextTime = false,
+            )
+        }
+        notify("أُعيدت تهيئة شاشة البداية. بقيت إعدادات الكتابة والاختصارات كما هي.")
+    }
+
     fun openSetup() {
         settingsStore.markSetupRequested()
         navigateTo(PageId.SETUP)

@@ -165,3 +165,14 @@ The V8 APK link published from the old host (https://princefahdapp.com/PrinceFah
 
 - [x] Declare the `android.speech.RecognitionService` intent under the manifest `<queries>` element so Android 11+ package visibility restrictions do not hide installed speech-recognition providers from `SpeechRecognizer.isRecognitionAvailable()`.
 - [ ] Physical-device verification is still required with the actual speech-recognition provider installed on the user's device.
+
+
+## 16. Original nine-action Home menu
+
+- [x] Restore an accessible additional-actions menu containing all nine original Home actions.
+- [x] Map the built-in appearance action to the native theme gallery and refresh action to the current GitHub update centre.
+- [x] Rebuild the setup/home reset confirmation with the exact legacy preference scope (`color`, `click`, `click1`, `view`); keyboard settings, shortcuts and clipboard history are retained.
+- [x] Recreate current privacy and terms summaries for the features that now exist, rather than copying the old placeholder text or developer identity.
+- [x] Explain that the legacy remote keyboard-theme store, dynamic external link, app catalogue and feedback POST endpoint are unavailable because their old server is no longer reachable; the feedback action provides the official Telegram channel as a manual alternative.
+- [x] Add source-level checks for the nine action entries and the selective reset behavior.
+- [ ] Physical-device verification of the dialog, confirmation, Telegram handoff and resulting first-run setup is still required.
