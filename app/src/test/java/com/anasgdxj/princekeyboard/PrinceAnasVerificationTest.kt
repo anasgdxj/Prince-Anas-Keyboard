@@ -252,6 +252,52 @@ class PrinceAnasVerificationTest {
     }
 
     @Test
+    fun `automatic Android backups exclude clipboard history for cloud and device transfer`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        fun exclusions(resourceId: Int, sectionAware: Boolean): Set<String> {
+            val parser = context.resources.getXml(resourceId)
+            val found = linkedSetOf<String>()
+            var section = ""
+            try {
+                var eventType = parser.eventType
+                while (eventType != XmlResourceParser.END_DOCUMENT) {
+                    if (eventType == XmlResourceParser.START_TAG) {
+                        when (parser.name) {
+                            "cloud-backup", "device-transfer" -> section = parser.name
+                            "exclude" -> {
+                                val domain = parser.getAttributeValue(null, "domain").orEmpty()
+                                val path = parser.getAttributeValue(null, "path").orEmpty()
+                                found += if (sectionAware) "$section:$domain:$path" else "$domain:$path"
+                            }
+                        }
+                    } else if (eventType == XmlResourceParser.END_TAG &&
+                        (parser.name == "cloud-backup" || parser.name == "device-transfer")
+                    ) {
+                        section = ""
+                    }
+                    eventType = parser.next()
+                }
+            } finally {
+                parser.close()
+            }
+            return found
+        }
+
+        assertTrue(
+            "Android 11 and lower backup rules must exclude the clipboard database",
+            "database:Clipboard1.db" in exclusions(R.xml.backup_rules, sectionAware = false),
+        )
+        assertEquals(
+            setOf(
+                "cloud-backup:database:Clipboard1.db",
+                "device-transfer:database:Clipboard1.db",
+            ),
+            exclusions(R.xml.data_extraction_rules, sectionAware = true),
+        )
+    }
+
+    @Test
     fun `method xml defines Arabic and English subtypes`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val parser: XmlResourceParser = context.resources.getXml(R.xml.method)
