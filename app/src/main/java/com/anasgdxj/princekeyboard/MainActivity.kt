@@ -1,5 +1,6 @@
 package com.anasgdxj.princekeyboard
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -91,13 +92,22 @@ private val TOP_NAV_ITEMS = listOf(
 class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_SETTINGS = "com.anasgdxj.princekeyboard.extra.OPEN_SETTINGS"
+        const val EXTRA_OPEN_PAGE = "com.anasgdxj.princekeyboard.extra.OPEN_PAGE"
+
+        internal fun pageFromIntent(source: Intent?): PageId? {
+            val requestedPage = source?.getStringExtra(EXTRA_OPEN_PAGE)
+                ?.let { route -> PageId.entries.firstOrNull { it.route == route } }
+            return requestedPage ?: if (source?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
+                PageId.SETTINGS
+            } else {
+                null
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
-            ViewModelProvider(this)[MainViewModel::class.java].navigateTo(PageId.SETTINGS)
-        }
+        navigateToRequestedPage(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -108,6 +118,18 @@ class MainActivity : ComponentActivity() {
                     PrinceAnasApp()
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        navigateToRequestedPage(intent)
+    }
+
+    private fun navigateToRequestedPage(source: Intent?) {
+        pageFromIntent(source)?.let { page ->
+            ViewModelProvider(this)[MainViewModel::class.java].navigateTo(page)
         }
     }
 }
@@ -183,6 +205,8 @@ private fun PrinceAnasApp(viewModel: MainViewModel = viewModel()) {
                                 onLanguageChange = viewModel::selectLanguage,
                                 onFindExpansion = viewModel::findShortcutExpansion,
                                 onNotify = { msg -> viewModel.notify(msg) },
+                                onOpenDecorations = { viewModel.navigateTo(PageId.DECORATIONS) },
+                                onOpenShortcuts = { viewModel.navigateTo(PageId.SHORTCUTS) },
                                 dictReady = state.dictReady,
                                 arabicDictReady = state.arabicDictReady,
                                 arabicDictionary = viewModel.arabicDictionary,
@@ -216,6 +240,8 @@ private fun PrinceAnasApp(viewModel: MainViewModel = viewModel()) {
                                 onLanguageChange = viewModel::selectLanguage,
                                 onFindExpansion = viewModel::findShortcutExpansion,
                                 onNotify = { msg -> viewModel.notify(msg) },
+                                onOpenDecorations = { viewModel.navigateTo(PageId.DECORATIONS) },
+                                onOpenShortcuts = { viewModel.navigateTo(PageId.SHORTCUTS) },
                                 dictReady = state.dictReady,
                                 arabicDictReady = state.arabicDictReady,
                                 arabicDictionary = viewModel.arabicDictionary,
