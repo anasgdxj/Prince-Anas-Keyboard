@@ -136,6 +136,12 @@ object KeyboardConstants {
         listOf("*", "\"", "'", ":", ";", "!", "?"),
     )
 
+    val RARE_SYMBOL_ROWS: List<List<String>> = listOf(
+        listOf("§", "¶", "•", "…", "‰", "°", "′", "″", "©", "®"),
+        listOf("™", "€", "£", "¥", "¢", "∞", "≈", "≠", "±", "√"),
+        listOf("∑", "π", "Ω", "µ", "×", "÷", "≤", "≥", "←", "→"),
+    )
+
     val EMOJI_CATEGORIES: List<EmojiCategoryOption> = listOf(
         EmojiCategoryOption(
             id = "smileys",
