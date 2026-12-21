@@ -184,6 +184,7 @@
     <string name="workbench_strip_ar">اكتب لتظهر الاقتراحات العربية</string>
     <string name="workbench_strip_ar_ready">اقتراحات عربية محلية جاهزة</string>
     <string name="workbench_strip_symbols">الأرقام والرموز</string>
+    <string name="workbench_strip_emoji">الإيموجي · اختر القسم ثم الرمز</string>
     <string name="workbench_strip_ready">اكتب لتظهر الاقتراحات من القاموس</string>
     <string name="workbench_strip_loading">جارٍ تحميل القاموس...</string>
     <string name="workbench_strip_off">الاقتراحات متوقفة</string>

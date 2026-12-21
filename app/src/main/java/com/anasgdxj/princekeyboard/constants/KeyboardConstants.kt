@@ -4,6 +4,15 @@ import androidx.compose.ui.graphics.Color
 import com.anasgdxj.princekeyboard.data.KeyboardThemeId
 import com.anasgdxj.princekeyboard.data.ThemeOption
 
+data class EmojiCategoryOption(
+    val id: String,
+    val title: String,
+    val icon: String,
+    val rows: List<List<String>>,
+) {
+    val allEmojis: List<String> get() = rows.flatten()
+}
+
 object KeyboardConstants {
     const val APP_VERSION = "1.1.0"
     const val DISPLAY_APPLICATION_ID = "com.anasgdxj.princekeyboard"
@@ -113,6 +122,75 @@ object KeyboardConstants {
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("@", "#", "$", "%", "&", "-", "+", "(", ")"),
         listOf("*", "\"", "'", ":", ";", "!", "?"),
+    )
+
+    val EMOJI_CATEGORIES: List<EmojiCategoryOption> = listOf(
+        EmojiCategoryOption(
+            id = "smileys",
+            title = "الوجوه",
+            icon = "😀",
+            rows = listOf(
+                listOf("😀", "😃", "😄", "😁", "😆", "😅", "😂", "🙂", "🙃"),
+                listOf("😉", "😊", "😇", "🥰", "😍", "🤩", "😘", "😗", "😚"),
+                listOf("😋", "😛", "😜", "🤪", "😝", "🤑", "🤗", "🤭", "🤔"),
+                listOf("🫡", "😐", "😑", "😶", "🙄", "😏", "😣", "🥳", "😎"),
+            ),
+        ),
+        EmojiCategoryOption(
+            id = "people",
+            title = "الأشخاص",
+            icon = "👋",
+            rows = listOf(
+                listOf("👋", "🤚", "🖐", "✋", "🖖", "👌", "🤌", "🤏", "✌"),
+                listOf("🤞", "🫰", "🤟", "🤘", "🤙", "👈", "👉", "👆", "👇"),
+                listOf("☝", "👍", "👎", "✊", "👊", "🤛", "🤜", "👏", "🙌"),
+                listOf("👐", "🤲", "🤝", "🙏", "💪", "🦾", "🦿", "🫶", "👀"),
+            ),
+        ),
+        EmojiCategoryOption(
+            id = "animals",
+            title = "الحيوانات",
+            icon = "🐶",
+            rows = listOf(
+                listOf("🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨"),
+                listOf("🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🙈", "🙉", "🙊"),
+                listOf("🐔", "🐧", "🐦", "🐤", "🦆", "🦅", "🦉", "🦇", "🐺"),
+                listOf("🐗", "🐴", "🦄", "🐝", "🦋", "🐌", "🐞", "🐜", "🐢"),
+            ),
+        ),
+        EmojiCategoryOption(
+            id = "food",
+            title = "الطعام",
+            icon = "🍎",
+            rows = listOf(
+                listOf("🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓"),
+                listOf("🫐", "🍈", "🍒", "🍑", "🥭", "🍍", "🥥", "🥝", "🍅"),
+                listOf("🥑", "🍆", "🥔", "🥕", "🌽", "🌶", "🥒", "🥬", "🥦"),
+                listOf("🍞", "🥐", "🥨", "🧀", "🥚", "🍳", "🥞", "🧇", "🥓"),
+            ),
+        ),
+        EmojiCategoryOption(
+            id = "travel",
+            title = "السفر",
+            icon = "🚗",
+            rows = listOf(
+                listOf("🚗", "🚕", "🚙", "🚌", "🚎", "🏎", "🚓", "🚑", "🚒"),
+                listOf("🚲", "🛵", "🏍", "🚂", "🚆", "🚇", "✈", "🛫", "🛬"),
+                listOf("🚀", "🛸", "🚁", "⛵", "🚤", "🛳", "🚢", "⚓", "⛽"),
+                listOf("🏠", "🏡", "🏢", "🏙", "🌉", "🌄", "🏖", "🏕", "🗺"),
+            ),
+        ),
+        EmojiCategoryOption(
+            id = "activities",
+            title = "الأنشطة والرموز",
+            icon = "⚽",
+            rows = listOf(
+                listOf("⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🏉", "🎱", "🏓"),
+                listOf("🏸", "🥊", "🥋", "🛹", "🏆", "🥇", "🥈", "🥉", "🎖"),
+                listOf("🎮", "🕹", "🎲", "♟", "🎯", "🎳", "🎤", "🎧", "🎼"),
+                listOf("💖", "💛", "💚", "💙", "💜", "🖤", "🤍", "🤎", "💯"),
+            ),
+        ),
     )
 
     val ARABIC_DIGITS: List<String> = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")

@@ -75,6 +75,8 @@ fun KeyboardSurface(
     arabic: Boolean,
     shifted: Boolean,
     symbols: Boolean,
+    emojiMode: Boolean = false,
+    emojiCategory: Int = 0,
     candidates: List<String>,
     dictReady: Boolean,
     onBoardSizeChanged: (IntSize) -> Unit = {},
@@ -82,6 +84,9 @@ fun KeyboardSurface(
     onCandidateClick: (String) -> Unit,
     onShiftClick: () -> Unit,
     onSymbolsClick: () -> Unit,
+    onEmojiToggle: () -> Unit = {},
+    onEmojiClick: (String) -> Unit = {},
+    onEmojiCategoryChange: (Int) -> Unit = {},
     onLanguageClick: () -> Unit,
     onSpaceClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -93,6 +98,7 @@ fun KeyboardSurface(
     val theme = KeyboardConstants.getThemeOption(settings.keyboardTheme)
     val safeKeyHeightDp = settings.keyHeightDp.coerceIn(40, 60)
     val rows = when {
+        emojiMode -> KeyboardConstants.EMOJI_CATEGORIES.getOrNull(emojiCategory.coerceIn(0, KeyboardConstants.EMOJI_CATEGORIES.lastIndex))?.rows.orEmpty()
         symbols -> KeyboardConstants.SYMBOL_ROWS
         arabic -> KeyboardConstants.ARABIC_ROWS
         else -> KeyboardConstants.ENGLISH_ROWS
@@ -125,8 +131,8 @@ fun KeyboardSurface(
                 .onSizeChanged(onBoardSizeChanged)
                 .onGloballyPositioned { swipeBoardOrigin = it.positionInRoot() }
                 .then(
-                    if (settings.swipeTypingEnabled && !arabic && !symbols) {
-                        Modifier.pointerInput(settings.swipeTypingEnabled, arabic, symbols) {
+                    if (settings.swipeTypingEnabled && !arabic && !symbols && !emojiMode) {
+                        Modifier.pointerInput(settings.swipeTypingEnabled, arabic, symbols, emojiMode) {
                             val visited = StringBuilder()
                             fun appendNearest(position: Offset) {
                                 val rootPoint = swipeBoardOrigin + position
@@ -170,7 +176,28 @@ fun KeyboardSurface(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
+                if (emojiMode) {
+                    KeyboardConstants.EMOJI_CATEGORIES.forEachIndexed { index, category ->
+                        val selected = index == emojiCategory
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) theme.accent else theme.candidate)
+                                .clickable { onEmojiCategoryChange(index) }
+                                .semantics { contentDescription = category.title }
+                                .testTag("emoji_category_$index"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = category.icon,
+                                color = if (selected) theme.background else theme.text,
+                                fontSize = 18.sp,
+                            )
+                        }
+                    }
+                } else if (!symbols && settings.suggestionsEnabled && candidates.isNotEmpty()) {
                     candidates.take(5).forEachIndexed { idx, candidate ->
                         Box(
                             modifier = Modifier
@@ -206,6 +233,7 @@ fun KeyboardSurface(
                         Text(
                             text = stringResource(
                                 when {
+                                    emojiMode -> R.string.workbench_strip_emoji
                                     symbols -> R.string.workbench_strip_symbols
                                     !settings.suggestionsEnabled -> R.string.workbench_strip_off
                                     arabic && dictReady -> R.string.workbench_strip_ar_ready
@@ -224,7 +252,7 @@ fun KeyboardSurface(
             }
 
             // Optional Number Row
-            if (settings.numberRowEnabled && !symbols) {
+            if (settings.numberRowEnabled && !symbols && !emojiMode) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -256,17 +284,17 @@ fun KeyboardSurface(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     row.forEachIndexed { keyIndex, key ->
-                        val output = if (!arabic && !symbols && shifted) {
+                        val output = if (!emojiMode && !arabic && !symbols && shifted) {
                             key.uppercase()
                         } else {
                             key
                         }
-                        val alternates = if (symbols) {
+                        val alternates = if (symbols || emojiMode) {
                             emptyList()
                         } else {
                             KeyboardConstants.LONG_PRESS_ALTERNATES[key.lowercase()].orEmpty()
                         }
-                        val hintLabel = if (!symbols && !arabic && rowIndex == 0 && alternates.isNotEmpty()) {
+                        val hintLabel = if (!emojiMode && !symbols && !arabic && rowIndex == 0 && alternates.isNotEmpty()) {
                             alternates.first()
                         } else {
                             null
@@ -282,7 +310,10 @@ fun KeyboardSurface(
                             popupBackground = theme.candidate,
                             fontSize = 16,
                             alternates = alternates,
-                            onClick = { onCharacterKey(output, rowIndex, keyIndex, row.size) },
+                            onClick = {
+                                if (emojiMode) onEmojiClick(output)
+                                else onCharacterKey(output, rowIndex, keyIndex, row.size)
+                            },
                             onAlternateSelected = { alt ->
                                 val committed = if (!arabic && !symbols && shifted && alt.length == 1 && alt[0].isLetter()) {
                                     alt.uppercase()
@@ -294,7 +325,7 @@ fun KeyboardSurface(
                             modifier = Modifier
                                 .weight(1f)
                                 .then(
-                                    if (!arabic && !symbols && key.length == 1 && key[0] in 'a'..'z') {
+                                    if (!emojiMode && !arabic && !symbols && key.length == 1 && key[0] in 'a'..'z') {
                                         Modifier.onGloballyPositioned { coordinates ->
                                             val position = coordinates.positionInRoot()
                                             swipeKeyCenters[key[0]] = Offset(
@@ -315,23 +346,39 @@ fun KeyboardSurface(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val shiftCd = stringResource(R.string.workbench_key_shift_cd)
-                KeyCap(
-                    label = "⇧",
-                    height = safeKeyHeightDp.dp,
-                    backgroundColor = if (shifted) theme.accent else theme.candidate,
-                    textColor = if (shifted) theme.background else theme.accent,
-                    accentColor = theme.accent,
-                    popupBackground = theme.candidate,
-                    fontSize = 16,
-                    alternates = emptyList(),
-                    onClick = onShiftClick,
-                    onAlternateSelected = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { contentDescription = shiftCd }
-                        .testTag("key_shift"),
-                )
+                if (emojiMode) {
+                    KeyCap(
+                        label = "ABC",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = theme.accent,
+                        textColor = theme.background,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 12,
+                        alternates = emptyList(),
+                        onClick = onEmojiToggle,
+                        onAlternateSelected = {},
+                        modifier = Modifier.weight(1f).testTag("key_emoji_back"),
+                    )
+                } else {
+                    val shiftCd = stringResource(R.string.workbench_key_shift_cd)
+                    KeyCap(
+                        label = "⇧",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = if (shifted) theme.accent else theme.candidate,
+                        textColor = if (shifted) theme.background else theme.accent,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 16,
+                        alternates = emptyList(),
+                        onClick = onShiftClick,
+                        onAlternateSelected = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = shiftCd }
+                            .testTag("key_shift"),
+                    )
+                }
 
                 KeyCap(
                     label = if (symbols) "ABC" else "؟123",
@@ -344,10 +391,24 @@ fun KeyboardSurface(
                     alternates = emptyList(),
                     onClick = onSymbolsClick,
                     onAlternateSelected = {},
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .testTag("key_symbols"),
+                    modifier = Modifier.weight(1.2f).testTag("key_symbols"),
                 )
+
+                if (!emojiMode) {
+                    KeyCap(
+                        label = "☺",
+                        height = safeKeyHeightDp.dp,
+                        backgroundColor = theme.key,
+                        textColor = theme.text,
+                        accentColor = theme.accent,
+                        popupBackground = theme.candidate,
+                        fontSize = 19,
+                        alternates = emptyList(),
+                        onClick = onEmojiToggle,
+                        onAlternateSelected = {},
+                        modifier = Modifier.weight(0.8f).testTag("key_emoji_toggle"),
+                    )
+                }
 
                 val langCd = stringResource(R.string.workbench_key_lang_cd)
                 Box(
@@ -385,7 +446,7 @@ fun KeyboardSurface(
                     onClick = onSpaceClick,
                     onAlternateSelected = {},
                     modifier = Modifier
-                        .weight(3.8f)
+                        .weight(if (emojiMode) 3.9f else 3.1f)
                         .testTag("key_space"),
                 )
 

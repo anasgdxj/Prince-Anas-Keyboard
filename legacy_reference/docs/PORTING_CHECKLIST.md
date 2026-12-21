@@ -111,3 +111,14 @@ The public release archive describes four keyboard content sections (girls, boys
 
 Source archive: https://t.me/keyboard_fahd/27 and https://t.me/s/keyboard_fahd?before=45.
 The V8 APK link published from the old host (https://princefahdapp.com/PrinceFahdV8/Prince_Fahd_V8_IOS.apk) could not be fetched in this environment because the hostname failed DNS resolution during inspection. The old SheetDB endpoints also returned Invalid grant; remote theme stores, original per-style datasets and backend flows therefore remain pending rather than being represented as working features.
+
+
+## 11. Native emoji keyboard
+
+- [x] Add an emoji mode button on letter and symbol keyboard layouts.
+- [x] Provide six selectable emoji categories (smileys, people/gestures, animals, food, travel and activities/symbols) with 216 built-in emoji entries.
+- [x] Commit selected emoji directly through the active InputConnection; return to letters and switch to symbols without leaving emoji mode stuck.
+- [x] Disable word suggestions, number row and English swipe tracking while the emoji panel is active.
+- [x] Add test hooks and integration coverage for emoji category navigation, emoji commit, and mode transitions.
+- [ ] Physical-device verification of emoji font coverage, clipboard behavior and grapheme deletion in target Android apps remains required.
+- [ ] Original V8 artwork, full historical emoji inventory and exact original category ordering are not yet imported.

@@ -339,7 +339,24 @@ class PrinceAnasVerificationTest {
         service.triggerSymbolsToggleForTest()
         assertFalse(service.isSymbolsForTest)
 
-        // 8. Surrogate pair (emoji) deletion safety
+        // 8. Built-in emoji keyboard category navigation and InputConnection commit.
+        assertFalse(service.isEmojiModeForTest)
+        service.triggerEmojiToggleForTest()
+        assertTrue("Emoji toggle must show the emoji key grid", service.isEmojiModeForTest)
+        assertFalse("Emoji mode must leave the symbols grid", service.isSymbolsForTest)
+        assertEquals(0, service.emojiCategoryForTest)
+        service.triggerEmojiCategoryForTest(2)
+        assertEquals("Emoji category buttons must change the active category", 2, service.emojiCategoryForTest)
+        service.triggerEmojiForTest("🐶")
+        assertEquals("13é@🐶", editText.text.toString())
+        assertTrue("Emoji grid must stay open after committing an emoji", service.isEmojiModeForTest)
+        service.triggerSymbolsToggleForTest()
+        assertFalse("Switching to symbols must close emoji mode", service.isEmojiModeForTest)
+        assertTrue(service.isSymbolsForTest)
+        service.triggerSymbolsToggleForTest()
+        assertFalse(service.isSymbolsForTest)
+
+        // 9. Surrogate pair (emoji) deletion safety
         editText.setText("a\uD83D\uDE00", android.widget.TextView.BufferType.EDITABLE)
         editText.setSelection(editText.text.length)
         service.triggerDeleteForTest()

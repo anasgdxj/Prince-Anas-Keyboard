@@ -80,6 +80,8 @@ fun KeyboardWorkbench(
     var arabic by remember { mutableStateOf(settings.arabic) }
     var shifted by remember { mutableStateOf(false) }
     var symbols by remember { mutableStateOf(false) }
+    var emojiMode by remember { mutableStateOf(false) }
+    var emojiCategory by remember { mutableStateOf(0) }
     var candidates by remember { mutableStateOf<List<String>>(emptyList()) }
     var typedCodes by remember { mutableStateOf<List<List<Int>>>(emptyList()) }
     var typedWord by remember { mutableStateOf("") }
@@ -135,10 +137,11 @@ fun KeyboardWorkbench(
         boardSize.height,
         arabic,
         symbols,
+        emojiMode,
         safeKeyHeightDp,
         settings.numberRowEnabled,
     ) {
-        if (boardSize.width <= 0 || boardSize.height <= 0 || arabic || symbols) {
+        if (boardSize.width <= 0 || boardSize.height <= 0 || arabic || symbols || emojiMode) {
             null
         } else {
             val hPad = 4
@@ -309,6 +312,8 @@ fun KeyboardWorkbench(
         val nextArabic = !arabic
         arabic = nextArabic
         symbols = false
+        emojiMode = false
+        emojiCategory = 0
         shifted = false
         clearComposing()
         candidates = emptyList()
@@ -495,6 +500,8 @@ fun KeyboardWorkbench(
                 arabic = arabic,
                 shifted = shifted,
                 symbols = symbols,
+                emojiMode = emojiMode,
+                emojiCategory = emojiCategory,
                 candidates = candidates,
                 dictReady = if (arabic) arabicDictReady else dictReady,
                 onBoardSizeChanged = { boardSize = it },
@@ -519,9 +526,30 @@ fun KeyboardWorkbench(
                 onSymbolsClick = {
                     keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
                     symbols = !symbols
+                    emojiMode = false
                     shifted = false
                     clearComposing()
                     candidates = emptyList()
+                },
+                onEmojiToggle = {
+                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                    emojiMode = !emojiMode
+                    symbols = false
+                    shifted = false
+                    clearComposing()
+                    candidates = emptyList()
+                },
+                onEmojiCategoryChange = { index ->
+                    if (index in KeyboardConstants.EMOJI_CATEGORIES.indices) emojiCategory = index
+                },
+                onEmojiClick = { emoji ->
+                    if (emoji in KeyboardConstants.EMOJI_CATEGORIES.flatMap { it.allEmojis }) {
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        lastExpansion = null
+                        onTextChange(text + emoji)
+                        clearComposing()
+                        candidates = emptyList()
+                    }
                 },
                 onLanguageClick = { handleToggleLanguage() },
                 onSpaceClick = { handleSpace() },

@@ -79,6 +79,8 @@ class PrinceAnasInputMethodService :
     private var arabicState by mutableStateOf(true)
     private var shiftedState by mutableStateOf(false)
     private var symbolsState by mutableStateOf(false)
+    private var emojiState by mutableStateOf(false)
+    private var emojiCategoryState by mutableStateOf(0)
     private var dictReadyState by mutableStateOf(false)
     private var arabicDictionaryReadyState by mutableStateOf(false)
     private var candidatesState by mutableStateOf<List<String>>(emptyList())
@@ -130,6 +132,8 @@ class PrinceAnasInputMethodService :
                     val activeSettings = settingsState
                     val activeArabic = arabicState
                     val activeSymbols = symbolsState
+                    val activeEmoji = emojiState
+                    val activeEmojiCategory = emojiCategoryState
                     val boardSize = boardSizeState
 
                     androidx.compose.runtime.LaunchedEffect(
@@ -137,6 +141,7 @@ class PrinceAnasInputMethodService :
                         boardSize.height,
                         activeArabic,
                         activeSymbols,
+                        activeEmoji,
                         activeSettings.keyHeightDp,
                         activeSettings.numberRowEnabled,
                     ) {
@@ -144,7 +149,7 @@ class PrinceAnasInputMethodService :
                             width = boardSize.width,
                             height = boardSize.height,
                             arabic = activeArabic,
-                            symbols = activeSymbols,
+                            symbols = activeSymbols || activeEmoji,
                             keyHeightDp = activeSettings.keyHeightDp,
                             numberRowEnabled = activeSettings.numberRowEnabled,
                         )
@@ -157,6 +162,8 @@ class PrinceAnasInputMethodService :
                         arabic = activeArabic,
                         shifted = shiftedState,
                         symbols = activeSymbols,
+                        emojiMode = activeEmoji,
+                        emojiCategory = activeEmojiCategory,
                         candidates = candidatesState,
                         dictReady = if (activeArabic) arabicDictionaryReadyState else dictReadyState,
                         applyOuterBorder = false,
@@ -170,12 +177,10 @@ class PrinceAnasInputMethodService :
                             triggerFeedback()
                             shiftedState = !shiftedState
                         },
-                        onSymbolsClick = {
-                            triggerFeedback()
-                            symbolsState = !symbolsState
-                            shiftedState = false
-                            clearComposing()
-                        },
+                        onSymbolsClick = { handleSymbolsToggle() },
+                        onEmojiToggle = { handleEmojiToggle() },
+                        onEmojiClick = { emoji -> handleEmojiClick(emoji) },
+                        onEmojiCategoryChange = { index -> handleEmojiCategoryChange(index) },
                         onLanguageClick = { handleLanguageToggle() },
                         onSpaceClick = { handleSpaceKey() },
                         onDeleteClick = { handleDeleteKey() },
@@ -195,6 +200,8 @@ class PrinceAnasInputMethodService :
         arabicState = latest.arabic
         shiftedState = false
         symbolsState = false
+        emojiState = false
+        emojiCategoryState = 0
         clearComposing()
     }
 
@@ -240,6 +247,8 @@ class PrinceAnasInputMethodService :
     internal val currentCandidatesForTest: List<String> get() = candidatesState
     internal val isArabicForTest: Boolean get() = arabicState
     internal val isSymbolsForTest: Boolean get() = symbolsState
+    internal val isEmojiModeForTest: Boolean get() = emojiState
+    internal val emojiCategoryForTest: Int get() = emojiCategoryState
     internal val isShiftedForTest: Boolean get() = shiftedState
     internal val isDictReadyForTest: Boolean get() = dictReadyState
     internal val isArabicDictionaryReadyForTest: Boolean get() = arabicDictionaryReadyState
@@ -267,16 +276,46 @@ class PrinceAnasInputMethodService :
     internal fun triggerDeleteForTest() = handleDeleteKey()
     internal fun triggerEnterForTest() = handleEnterKey()
     internal fun triggerLanguageToggleForTest() = handleLanguageToggle()
-    internal fun triggerSymbolsToggleForTest() {
-        symbolsState = !symbolsState
-        shiftedState = false
-        clearComposing()
-    }
+    internal fun triggerSymbolsToggleForTest() = handleSymbolsToggle()
+    internal fun triggerEmojiToggleForTest() = handleEmojiToggle()
+    internal fun triggerEmojiForTest(value: String) = handleEmojiClick(value)
+    internal fun triggerEmojiCategoryForTest(index: Int) = handleEmojiCategoryChange(index)
     internal fun triggerCandidateCommitForTest(candidate: String) = handleCandidateCommit(candidate)
     internal fun triggerSwipeWordForTest(word: String) = handleSwipeWord(word)
     internal fun triggerLongPressAlternateForTest(baseKey: String, index: Int = 0) {
         val alt = KeyboardConstants.LONG_PRESS_ALTERNATES[baseKey.lowercase()]?.getOrNull(index) ?: return
         handleCharacterKey(alt, 0, 0, 10)
+    }
+
+    private fun handleSymbolsToggle() {
+        triggerFeedback()
+        symbolsState = !symbolsState
+        emojiState = false
+        shiftedState = false
+        clearComposing()
+    }
+
+    private fun handleEmojiToggle() {
+        triggerFeedback()
+        emojiState = !emojiState
+        symbolsState = false
+        shiftedState = false
+        clearComposing()
+    }
+
+    private fun handleEmojiCategoryChange(index: Int) {
+        if (index in KeyboardConstants.EMOJI_CATEGORIES.indices) {
+            emojiCategoryState = index
+        }
+    }
+
+    private fun handleEmojiClick(value: String) {
+        if (value !in KeyboardConstants.EMOJI_CATEGORIES.flatMap { it.allEmojis }) return
+        val ic = activeConnection() ?: return
+        triggerFeedback()
+        clearComposing()
+        candidatesState = emptyList()
+        ic.commitText(value, 1)
     }
 
     private fun triggerFeedback() {
@@ -530,6 +569,8 @@ class PrinceAnasInputMethodService :
         val nextArabic = !arabicState
         arabicState = nextArabic
         symbolsState = false
+        emojiState = false
+        emojiCategoryState = 0
         shiftedState = false
         clearComposing()
         val nextSettings = settingsState.copy(arabic = nextArabic)
