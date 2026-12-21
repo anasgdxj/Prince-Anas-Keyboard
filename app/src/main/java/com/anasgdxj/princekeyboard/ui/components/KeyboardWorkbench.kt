@@ -82,6 +82,7 @@ fun KeyboardWorkbench(
     var arabic by remember { mutableStateOf(settings.arabic) }
     var shifted by remember { mutableStateOf(false) }
     var symbols by remember { mutableStateOf(false) }
+    var symbolPage by remember { mutableStateOf(0) }
     var emojiMode by remember { mutableStateOf(false) }
     var emojiCategory by remember { mutableStateOf(0) }
     var candidates by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -502,6 +503,7 @@ fun KeyboardWorkbench(
                 arabic = arabic,
                 shifted = shifted,
                 symbols = symbols,
+                symbolPage = symbolPage,
                 emojiMode = emojiMode,
                 emojiCategory = emojiCategory,
                 candidates = candidates,
@@ -530,15 +532,25 @@ fun KeyboardWorkbench(
                 onSymbolsClick = {
                     keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
                     symbols = !symbols
+                    symbolPage = 0
                     emojiMode = false
                     shifted = false
                     clearComposing()
                     candidates = emptyList()
                 },
+                onSymbolPageToggle = {
+                    if (symbols) {
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        symbolPage = if (symbolPage == 0) 1 else 0
+                        clearComposing()
+                        candidates = emptyList()
+                    }
+                },
                 onEmojiToggle = {
                     keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
                     emojiMode = !emojiMode
                     symbols = false
+                    symbolPage = 0
                     shifted = false
                     clearComposing()
                     candidates = emptyList()
