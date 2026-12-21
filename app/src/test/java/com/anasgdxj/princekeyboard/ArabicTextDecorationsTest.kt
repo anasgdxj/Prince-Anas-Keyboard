@@ -60,15 +60,18 @@ class ArabicTextDecorationsTest {
         assertFalse(target.id in preferences.enabledOptionIds())
         preferences.setEnabled(target.id, true)
         assertTrue(target.id in preferences.enabledOptionIds())
+        ArabicTextDecorations.options.forEach { preferences.setEnabled(it.id, false) }
         preferences.resetAll()
+        assertEquals(ArabicTextDecorations.options.map { it.id }.toSet(), preferences.enabledOptionIds())
     }
 
     @Test
     fun arabicDiacriticsAppendWithoutReplacingExistingText() {
-        assertEquals(
-            "مرحباَ",
-            ArabicTextDecorations.appendDiacritic("مرحبا", ArabicTextDecorations.diacritics.first()),
-        )
+        val fatha = ArabicTextDecorations.diacritics.first()
+        assertEquals("مرحباَ", ArabicTextDecorations.appendDiacritic("مرحبا", fatha))
+        assertEquals("مرحباَ، ", ArabicTextDecorations.appendDiacritic("مرحبا، ", fatha))
+        assertEquals("مرحباًَ!", ArabicTextDecorations.appendDiacritic("مرحباً!", fatha))
+        assertEquals("helloَ", ArabicTextDecorations.appendDiacritic("hello", fatha))
         assertEquals(10, ArabicTextDecorations.diacritics.size)
     }
 }
