@@ -69,6 +69,8 @@ fun KeyboardWorkbench(
     onLanguageChange: (Boolean) -> Unit,
     onFindExpansion: (String) -> String?,
     onNotify: (String) -> Unit,
+    onOpenDecorations: () -> Unit,
+    onOpenShortcuts: () -> Unit,
     dictReady: Boolean,
     arabicDictReady: Boolean,
     arabicDictionary: ArabicFrequencyDictionary,
@@ -509,6 +511,8 @@ fun KeyboardWorkbench(
                     handleCharacterKey(output, rowIndex, keyIndex, rowCount)
                 },
                 onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
+                onOpenDecorations = onOpenDecorations,
+                onOpenShortcuts = onOpenShortcuts,
                 onSwipeWord = { word ->
                     if (settings.swipeTypingEnabled && !arabic && settings.suggestionsEnabled && dictReady) {
                         keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
