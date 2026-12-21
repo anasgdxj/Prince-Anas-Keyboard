@@ -102,7 +102,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -s "$APK"
           BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.anasgdxj.princekeyboard'"
+          echo "$BADGING" | grep -F "package: name='com.anasgdxj.princekeyboard.preview'"
           echo "$BADGING" | grep -F "application-label:'كيبورد البرنس أنس'"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libjni_latinime_pt2_new.so"
           unzip -l "$APK" | grep -F "lib/armeabi-v7a/libjni_latinime_pt2_new.so"
