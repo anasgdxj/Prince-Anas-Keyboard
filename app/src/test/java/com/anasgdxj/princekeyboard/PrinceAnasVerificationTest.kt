@@ -228,6 +228,11 @@ class PrinceAnasVerificationTest {
     @Test
     fun `manifest declares required permissions and IME service registration`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val expectedApplicationId = if (BuildConfig.DEBUG) {
+            "com.anasgdxj.princekeyboard.preview"
+        } else {
+            "com.anasgdxj.princekeyboard"
+        }
         val pm = context.packageManager
 
         val pkgInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
