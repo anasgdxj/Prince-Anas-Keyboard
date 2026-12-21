@@ -1,5 +1,7 @@
 package com.anasgdxj.princekeyboard.ime
 
+import com.anasgdxj.princekeyboard.R
+
 import android.inputmethodservice.InputMethodService
 import android.Manifest
 import android.content.ClipboardManager

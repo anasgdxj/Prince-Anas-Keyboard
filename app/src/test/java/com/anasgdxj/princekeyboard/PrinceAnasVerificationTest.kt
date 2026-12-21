@@ -358,6 +358,7 @@ class PrinceAnasVerificationTest {
     fun `clipboard history is disabled by default and is part of app backups`() {
         val defaultSettings = KeyboardSettings()
         assertFalse(defaultSettings.clipboardHistoryEnabled)
+        assertFalse(defaultSettings.voiceInputEnabled)
         val enabled = defaultSettings.copy(clipboardHistoryEnabled = true)
         val payload = AppBackupCodec.encode(
             settings = enabled,
@@ -365,10 +366,13 @@ class PrinceAnasVerificationTest {
             shortcuts = emptyList(),
         )
         assertTrue(AppBackupCodec.decode(payload).settings.clipboardHistoryEnabled)
+        assertTrue(AppBackupCodec.decode(payload).settings.voiceInputEnabled)
 
         val legacyBackup = JSONObject(payload)
         legacyBackup.getJSONObject("settings").remove("clipboard_history_enabled")
+        legacyBackup.getJSONObject("settings").remove("voice_input_enabled")
         assertFalse(AppBackupCodec.decode(legacyBackup.toString()).settings.clipboardHistoryEnabled)
+        assertFalse(AppBackupCodec.decode(legacyBackup.toString()).settings.voiceInputEnabled)
     }
 
     @Test

@@ -49,7 +49,8 @@ enum class SwipeGestureAction(val id: String) {
     MOVE_CURSOR_UP("move_cursor_up"),
     MOVE_CURSOR_DOWN("move_cursor_down"),
     TOGGLE_SYMBOLS("toggle_symbols"),
-    TOGGLE_CAPS_LOCK("toggle_caps_lock");
+    TOGGLE_CAPS_LOCK("toggle_caps_lock"),
+    START_VOICE("start_voice");
 
     companion object {
         fun fromId(value: String?): SwipeGestureAction? = entries.firstOrNull { it.id == value }
@@ -86,6 +87,9 @@ enum class SwipeGestureAction(val id: String) {
                 "تبديل لوحة الرموز" -> TOGGLE_SYMBOLS
                 "toggle caps lock", "caps lock", "تبديل الأحرف الكبيرة",
                 "تبديل الاحرف الكبيرة", "تفعيل الأحرف الكبيرة", "تفعيل الاحرف الكبيرة" -> TOGGLE_CAPS_LOCK
+                "start voice", "start voice input", "voice input", "speech",
+                "gesture start voice", "gesture start voice input",
+                "بدء الإملاء الصوتي", "الإملاء الصوتي", "التعرف على الكلام", "تشغيل الصوت" -> START_VOICE
                 else -> null
             }
         }
@@ -149,6 +153,7 @@ data class KeyboardSettings(
     val swipeTypingEnabled: Boolean = false,
     val swipeGestures: SwipeGestureSettings = SwipeGestureSettings(),
     val clipboardHistoryEnabled: Boolean = false,
+    val voiceInputEnabled: Boolean = false,
 )
 
 data class FirstRunPreferences(
