@@ -437,7 +437,7 @@ fun KeyboardSurface(
             }
 
             // Optional Number Row
-            if (settings.numberRowEnabled && !symbols && !emojiMode)
+            if (settings.numberRowEnabled && !symbols && !emojiMode) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
