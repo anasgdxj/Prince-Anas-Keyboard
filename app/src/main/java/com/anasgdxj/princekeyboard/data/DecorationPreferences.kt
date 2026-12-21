@@ -18,12 +18,26 @@ class DecorationPreferences(context: Context) {
         preferences.edit().putStringSet(DISABLED_IDS_KEY, disabled).apply()
     }
 
+    fun selectedOptionId(options: List<TextDecorationOption> = ArabicTextDecorations.options): String {
+        val saved = preferences.getString(SELECTED_STYLE_ID_KEY, null)
+        return options.firstOrNull { it.id == saved }?.id ?: options.firstOrNull()?.id.orEmpty()
+    }
+
+    fun setSelectedOptionId(
+        optionId: String,
+        options: List<TextDecorationOption> = ArabicTextDecorations.options,
+    ) {
+        if (options.none { it.id == optionId }) return
+        preferences.edit().putString(SELECTED_STYLE_ID_KEY, optionId).apply()
+    }
+
     fun resetAll() {
-        preferences.edit().remove(DISABLED_IDS_KEY).apply()
+        preferences.edit().clear().apply()
     }
 
     companion object {
         private const val PREFERENCES_NAME = "prince_anas_decoration_preferences"
         private const val DISABLED_IDS_KEY = "disabled_style_ids"
+        private const val SELECTED_STYLE_ID_KEY = "selected_style_id"
     }
 }
