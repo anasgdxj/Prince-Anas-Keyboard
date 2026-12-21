@@ -540,7 +540,7 @@ fun KeyboardWorkbench(
                     handleCharacterKey(output, rowIndex, keyIndex, rowCount)
                 },
                 onDiacriticClick = { mark -> handleCharacterKey(mark, 0, 0, KeyboardConstants.ARABIC_DIACRITICS.size) },
-                onCandidateClick = { candidate -> handleCandidateCommit(candidate) }
+                onCandidateClick = { candidate -> handleCandidateCommit(candidate) },
                 onOpenDecorations = onOpenDecorations,
                 onOpenShortcuts = onOpenShortcuts,
                 onSwipeWord = { word ->

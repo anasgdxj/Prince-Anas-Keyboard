@@ -1306,6 +1306,7 @@ class PrinceAnasVerificationTest {
             assertEquals("secret", editText.text.toString())
         } finally {
             controller.destroy()
+            store.saveKeyboardSettings(KeyboardSettings())
         }
     }
 
@@ -1330,6 +1331,7 @@ class PrinceAnasVerificationTest {
             assertEquals("hello. ", editText.text.toString())
         } finally {
             controller.destroy()
+            store.saveKeyboardSettings(KeyboardSettings())
         }
     }
 
@@ -1352,6 +1354,7 @@ class PrinceAnasVerificationTest {
             assertTrue(service.shiftedForTest)
         } finally {
             controller.destroy()
+            SettingsStore(context).saveKeyboardSettings(KeyboardSettings())
         }
     }
 

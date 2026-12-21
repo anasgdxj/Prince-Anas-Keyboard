@@ -20,7 +20,7 @@ object TypingBehavior {
         enabled: Boolean,
         hasSelection: Boolean,
     ): Boolean {
-        if (!enabled || hasSelection || lastSpaceAtMillis <= 0L || nowMillis < lastSpaceAtMillis) {
+        if (!enabled || hasSelection || lastSpaceAtMillis == 0L || nowMillis < lastSpaceAtMillis) {
             return false
         }
         if (nowMillis - lastSpaceAtMillis > DOUBLE_SPACE_TIMEOUT_MILLIS) return false
