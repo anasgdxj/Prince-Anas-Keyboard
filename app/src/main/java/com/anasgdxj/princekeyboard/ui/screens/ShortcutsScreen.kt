@@ -94,7 +94,7 @@ fun ShortcutsScreen(
         scope.launch {
             try {
                 val (text, size) = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    val bytes = context.contentResolver.openInputStream(uri)?.use(ShortcutFileCodec::readImportBytes)
                         ?: throw IllegalArgumentException(importErrorFallback)
                     bytes.toString(Charsets.UTF_8) to bytes.size.toLong()
                 }
