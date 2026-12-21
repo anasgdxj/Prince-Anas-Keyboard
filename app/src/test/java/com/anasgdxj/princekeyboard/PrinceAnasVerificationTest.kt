@@ -546,11 +546,17 @@ class PrinceAnasVerificationTest {
         oldSettings.remove("auto_capitalization_enabled")
         oldSettings.remove("double_space_period_enabled")
         oldSettings.remove("diacritics_row_enabled")
+        oldSettings.remove("show_key_popup")
+        oldSettings.remove("sound_volume")
+        oldSettings.remove("long_press_delay_ms")
         val restoredOldBackup = AppBackupCodec.decode(old.toString())
         assertEquals(SwipeGestureSettings(), restoredOldBackup.settings.swipeGestures)
         assertTrue(restoredOldBackup.settings.autoCapitalizationEnabled)
         assertTrue(restoredOldBackup.settings.doubleSpacePeriodEnabled)
         assertTrue(restoredOldBackup.settings.diacriticsRowEnabled)
+        assertTrue(restoredOldBackup.settings.showKeyPopup)
+        assertEquals(0.4f, restoredOldBackup.settings.soundVolume, 0.001f)
+        assertEquals(420, restoredOldBackup.settings.longPressDelayMs)
     }
 
     @Test
@@ -1383,6 +1389,9 @@ class PrinceAnasVerificationTest {
             autoCapitalizationEnabled = false,
             doubleSpacePeriodEnabled = false,
             diacriticsRowEnabled = false,
+            showKeyPopup = false,
+            soundVolume = 0.7f,
+            longPressDelayMs = 600,
         )
         settingsStore.saveKeyboardSettings(updated)
         assertEquals(updated, settingsStore.loadKeyboardSettings())

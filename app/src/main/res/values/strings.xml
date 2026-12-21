@@ -54,6 +54,11 @@
     <string name="settings_title">إعدادات الكتابة</string>
     <string name="settings_suggestions_title">التصحيح والاقتراحات</string>
     <string name="settings_suggestions_desc">اقتراح الكلمات أثناء الكتابة وبعد المسافة</string>
+    <string name="settings_key_popup_title">معاينة المفتاح عند الضغط</string>
+    <string name="settings_key_popup_desc">أظهر فقاعة مكبرة للحرف أثناء لمس المفتاح، ويمكن إخفاؤها.</string>
+    <string name="settings_long_press_delay_title">زمن الضغط المطوّل</string>
+    <string name="settings_sound_volume_title">مستوى صوت النقر</string>
+    <string name="settings_sound_test">تجربة الصوت</string>
     <string name="settings_auto_capitalization_title">تكبير الحرف الأول تلقائياً</string>
     <string name="settings_auto_capitalization_desc">ابدأ الجمل الإنجليزية بحرف كبير، وأعد التفعيل بعد النقطة أو علامة الاستفهام أو السطر الجديد.</string>
     <string name="settings_double_space_period_title">نقطة عند الضغط المزدوج للمسافة</string>

@@ -61,6 +61,9 @@ object AppBackupCodec {
                     put("auto_capitalization_enabled", settings.autoCapitalizationEnabled)
                     put("double_space_period_enabled", settings.doubleSpacePeriodEnabled)
                     put("diacritics_row_enabled", settings.diacriticsRowEnabled)
+                    put("show_key_popup", settings.showKeyPopup)
+                    put("sound_volume", settings.soundVolume.coerceIn(0.1f, 1f))
+                    put("long_press_delay_ms", settings.longPressDelayMs.coerceIn(250, 700))
                     put("key_height_dp", settings.keyHeightDp.coerceIn(40, 60))
                     put("keyboard_theme", settings.keyboardTheme.id)
                 },
@@ -121,6 +124,11 @@ object AppBackupCodec {
             autoCapitalizationEnabled = settingsObject.optBoolean("auto_capitalization_enabled", true),
             doubleSpacePeriodEnabled = settingsObject.optBoolean("double_space_period_enabled", true),
             diacriticsRowEnabled = settingsObject.optBoolean("diacritics_row_enabled", true),
+            showKeyPopup = settingsObject.optBoolean("show_key_popup", true),
+            soundVolume = settingsObject.optDouble("sound_volume", 0.4).toFloat().let {
+                if (it.isFinite()) it.coerceIn(0.1f, 1f) else 0.4f
+            },
+            longPressDelayMs = settingsObject.optInt("long_press_delay_ms", 420).coerceIn(250, 700),
             swipeGestures = settingsObject.optJSONObject("swipe_gestures")?.let { gestureObject ->
                 fun action(name: String): SwipeGestureAction =
                     SwipeGestureAction.fromId(gestureObject.optString(name)) ?: SwipeGestureAction.NONE

@@ -71,6 +71,11 @@ class SettingsStore(context: Context) {
                 autoCapitalizationEnabled = parsed.optBoolean("auto_capitalization_enabled", true),
                 doubleSpacePeriodEnabled = parsed.optBoolean("double_space_period_enabled", true),
                 diacriticsRowEnabled = parsed.optBoolean("diacritics_row_enabled", true),
+                showKeyPopup = parsed.optBoolean("show_key_popup", true),
+                soundVolume = parsed.optDouble("sound_volume", 0.4).toFloat().let {
+                    if (it.isFinite()) it.coerceIn(0.1f, 1f) else 0.4f
+                },
+                longPressDelayMs = parsed.optInt("long_press_delay_ms", 420).coerceIn(250, 700),
             )
 
             if (storedTheme == null && isSupportedLegacyTheme(legacyTheme)) {
@@ -114,6 +119,9 @@ class SettingsStore(context: Context) {
                 put("auto_capitalization_enabled", next.autoCapitalizationEnabled)
                 put("double_space_period_enabled", next.doubleSpacePeriodEnabled)
                 put("diacritics_row_enabled", next.diacriticsRowEnabled)
+                put("show_key_popup", next.showKeyPopup)
+                put("sound_volume", next.soundVolume.coerceIn(0.1f, 1f))
+                put("long_press_delay_ms", next.longPressDelayMs.coerceIn(250, 700))
             }
             prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         } catch (_: Exception) {

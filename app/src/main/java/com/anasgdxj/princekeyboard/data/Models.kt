@@ -157,6 +157,9 @@ data class KeyboardSettings(
     val autoCapitalizationEnabled: Boolean = true,
     val doubleSpacePeriodEnabled: Boolean = true,
     val diacriticsRowEnabled: Boolean = true,
+    val showKeyPopup: Boolean = true,
+    val soundVolume: Float = 0.4f,
+    val longPressDelayMs: Int = 420,
 )
 
 data class FirstRunPreferences(

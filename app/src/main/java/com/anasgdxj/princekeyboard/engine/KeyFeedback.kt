@@ -56,13 +56,14 @@ class KeyFeedback(private val context: Context) : AutoCloseable {
     internal val pendingAudioEventsForTest: Int
         get() = audioExecutor.queue.size
 
-    fun trigger(soundEnabled: Boolean, vibrationEnabled: Boolean) {
+    fun trigger(soundEnabled: Boolean, vibrationEnabled: Boolean, volume: Float = 0.4f) {
         if (closed.get()) return
         if (vibrationEnabled) triggerVibration()
-        if (soundEnabled && !closed.get()) {
+        val safeVolume = if (volume.isFinite()) volume.coerceIn(0f, 1f) else 0.4f
+        if (soundEnabled && safeVolume > 0f && !closed.get()) {
             try {
                 audioExecutor.execute {
-                    if (!closed.get()) playClickSound()
+                    if (!closed.get()) playClickSound(safeVolume)
                 }
             } catch (_: RejectedExecutionException) {
                 // A close racing with a key press must not escape into the IME thread.
@@ -101,7 +102,7 @@ class KeyFeedback(private val context: Context) : AutoCloseable {
         }
     }
 
-    private fun playClickSound() {
+    private fun playClickSound(volume: Float) {
         var track: AudioTrack? = null
         try {
             val data = clickSamples
@@ -128,6 +129,7 @@ class KeyFeedback(private val context: Context) : AutoCloseable {
             }
             val written = created.write(data, 0, data.size)
             check(written >= 0) { "AudioTrack rejected click samples." }
+            created.setVolume(volume.coerceIn(0f, 1f))
             created.play()
             Thread.sleep(45L)
             if (created.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -139,7 +141,7 @@ class KeyFeedback(private val context: Context) : AutoCloseable {
             if (!closed.get()) {
                 try {
                     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                    audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK)
+                    audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, volume.coerceIn(0f, 1f))
                 } catch (_: Exception) {
                     // Ignore audio limitations.
                 }

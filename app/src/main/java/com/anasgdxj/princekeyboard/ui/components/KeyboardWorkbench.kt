@@ -208,7 +208,7 @@ fun KeyboardWorkbench(
 
     fun handleCharacterKey(output: String, rowIndex: Int, keyIndex: Int, rowCount: Int) {
         lastSpaceAtMillis = 0L
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         lastExpansion = null
         onTextChange(text + output)
 
@@ -251,7 +251,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleSpace() {
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         val beforeCursor = if (text.length > 256) text.takeLast(256) else text
         val shortcut = Regex("\\S+$").find(beforeCursor)?.value.orEmpty()
         val expansion = if (shortcut.isNotEmpty()) onFindExpansion(shortcut) else null
@@ -293,7 +293,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleCandidateCommit(candidate: String) {
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         val updated = if (typedWord.isNotEmpty() && text.endsWith(typedWord)) {
             text.dropLast(typedWord.length) + candidate
         } else {
@@ -309,7 +309,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleDelete() {
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         lastExpansion = null
         if (text.isEmpty()) return
 
@@ -330,7 +330,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleEnter() {
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         lastExpansion = null
         onTextChange("$text\n")
         clearComposing()
@@ -338,7 +338,7 @@ fun KeyboardWorkbench(
     }
 
     fun handleToggleLanguage() {
-        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
         val nextArabic = !arabic
         arabic = nextArabic
         symbols = false
@@ -545,7 +545,7 @@ fun KeyboardWorkbench(
                 onOpenShortcuts = onOpenShortcuts,
                 onSwipeWord = { word ->
                     if (settings.swipeTypingEnabled && !arabic && settings.suggestionsEnabled && dictReady) {
-                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                         lastExpansion = null
                         onTextChange(text + word)
                         typedWord = word
@@ -554,11 +554,11 @@ fun KeyboardWorkbench(
                     }
                 },
                 onShiftClick = {
-                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                     shifted = !shifted
                 },
                 onSymbolsClick = {
-                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                     symbols = !symbols
                     symbolPage = 0
                     emojiMode = false
@@ -568,14 +568,14 @@ fun KeyboardWorkbench(
                 },
                 onSymbolPageToggle = {
                     if (symbols) {
-                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                         symbolPage = if (symbolPage == 0) 1 else 0
                         clearComposing()
                         candidates = emptyList()
                     }
                 },
                 onEmojiToggle = {
-                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                    keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                     emojiMode = !emojiMode
                     symbols = false
                     symbolPage = 0
@@ -588,7 +588,7 @@ fun KeyboardWorkbench(
                 },
                 onEmojiClick = { emoji ->
                     if (emoji in KeyboardConstants.EMOJI_CATEGORIES.flatMap { it.allEmojis }) {
-                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled)
+                        keyFeedback.trigger(settings.soundEnabled, settings.vibrationEnabled, settings.soundVolume)
                         lastExpansion = null
                         onTextChange(text + emoji)
                         clearComposing()

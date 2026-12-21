@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -123,6 +125,12 @@ fun KeyboardSurface(
 ) {
     val theme = KeyboardConstants.getThemeOption(settings.keyboardTheme)
     val safeKeyHeightDp = settings.keyHeightDp.coerceIn(40, 60)
+    val inheritedViewConfiguration = LocalViewConfiguration.current
+    val keyboardViewConfiguration = remember(inheritedViewConfiguration, settings.longPressDelayMs) {
+        object : androidx.compose.ui.platform.ViewConfiguration by inheritedViewConfiguration {
+            override val longPressTimeoutMillis: Long = settings.longPressDelayMs.coerceIn(250, 700).toLong()
+        }
+    }
     val rows = when {
         emojiMode -> KeyboardConstants.EMOJI_CATEGORIES.getOrNull(emojiCategory.coerceIn(0, KeyboardConstants.EMOJI_CATEGORIES.lastIndex))?.rows.orEmpty()
         symbols -> if (symbolPage == 1) KeyboardConstants.RARE_SYMBOL_ROWS else KeyboardConstants.SYMBOL_ROWS
@@ -152,7 +160,10 @@ fun KeyboardSurface(
     val shortcutsDescription = stringResource(R.string.workbench_key_shortcuts_cd)
     val moreSymbolsDescription = stringResource(R.string.workbench_key_more_symbols_cd)
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+        LocalViewConfiguration provides keyboardViewConfiguration,
+    ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -310,7 +321,7 @@ fun KeyboardSurface(
                             .clip(RoundedCornerShape(8.dp))
                             .background(theme.candidate)
                             .combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interactionSource,
                                 indication = ripple(),
                                 onClickLabel = decoratePreviousLabel,
                                 onLongClickLabel = openDecorationsLabel,
@@ -450,6 +461,7 @@ fun KeyboardSurface(
                             textColor = theme.text,
                             accentColor = theme.accent,
                             popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                             fontSize = 15,
                             alternates = emptyList(),
                             onClick = { onCharacterKey(digit, -1, index, digits.size) },
@@ -493,6 +505,7 @@ fun KeyboardSurface(
                             textColor = theme.text,
                             accentColor = theme.accent,
                             popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                             fontSize = 16,
                             alternates = alternates,
                             onClick = {
@@ -539,6 +552,7 @@ fun KeyboardSurface(
                         textColor = theme.background,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 12,
                         alternates = emptyList(),
                         onClick = onEmojiToggle,
@@ -554,6 +568,7 @@ fun KeyboardSurface(
                         textColor = if (shifted) theme.background else theme.accent,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 16,
                         alternates = emptyList(),
                         onClick = onShiftClick,
@@ -572,6 +587,7 @@ fun KeyboardSurface(
                     textColor = theme.text,
                     accentColor = theme.accent,
                     popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                     fontSize = 12,
                     alternates = emptyList(),
                     onClick = onSymbolsClick,
@@ -587,6 +603,7 @@ fun KeyboardSurface(
                         textColor = theme.accent,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 13,
                         alternates = emptyList(),
                         onClick = onSymbolPageToggle,
@@ -605,6 +622,7 @@ fun KeyboardSurface(
                         textColor = theme.text,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 19,
                         alternates = emptyList(),
                         onClick = onEmojiToggle,
@@ -621,6 +639,7 @@ fun KeyboardSurface(
                         textColor = if (clipboardMode) theme.background else theme.text,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 16,
                         alternates = emptyList(),
                         onClick = onClipboardToggle,
@@ -637,6 +656,7 @@ fun KeyboardSurface(
                         textColor = if (voiceListening) theme.background else theme.text,
                         accentColor = theme.accent,
                         popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                         fontSize = 17,
                         alternates = emptyList(),
                         onClick = onVoiceClick,
@@ -676,6 +696,7 @@ fun KeyboardSurface(
                     textColor = theme.text,
                     accentColor = theme.accent,
                     popupBackground = theme.candidate,
+                            showKeyPopup = settings.showKeyPopup,
                     fontSize = 13,
                     alternates = emptyList(),
                     onClick = onSpaceClick,
@@ -746,6 +767,7 @@ private fun KeyCap(
     textColor: Color,
     accentColor: Color,
     popupBackground: Color,
+    showKeyPopup: Boolean = true,
     fontSize: Int,
     alternates: List<String>,
     onClick: () -> Unit,
@@ -754,6 +776,9 @@ private fun KeyCap(
     modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val previewOffsetY = with(LocalDensity.current) { -(height.roundToPx() + 8.dp.roundToPx()) }
 
     Box(modifier = modifier) {
         Box(
@@ -797,6 +822,31 @@ private fun KeyCap(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
+        }
+
+        if (showKeyPopup && isPressed && !showPopup) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, previewOffsetY),
+                onDismissRequest = {},
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = popupBackground,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.testTag("key_press_popup_$label"),
+                ) {
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = textColor,
+                        fontSize = (fontSize + 12).coerceAtMost(34).sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
 
         if (showPopup && alternates.isNotEmpty()) {

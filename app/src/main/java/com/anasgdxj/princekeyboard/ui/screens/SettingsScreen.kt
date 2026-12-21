@@ -33,6 +33,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import com.anasgdxj.princekeyboard.R
 import com.anasgdxj.princekeyboard.data.AppBackupCodec
 import com.anasgdxj.princekeyboard.data.KeyboardSettings
 import com.anasgdxj.princekeyboard.data.ToastTone
+import com.anasgdxj.princekeyboard.engine.KeyFeedback
 import com.anasgdxj.princekeyboard.data.SwipeGestureAction
 import com.anasgdxj.princekeyboard.ui.components.ScreenHeader
 import com.anasgdxj.princekeyboard.ui.theme.MonoFamily
@@ -73,6 +75,10 @@ fun SettingsScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val keyFeedback = remember(context) { KeyFeedback(context) }
+    DisposableEffect(keyFeedback) {
+        onDispose { keyFeedback.close() }
+    }
     val backupExportedToast = stringResource(R.string.settings_backup_exported)
     val backupExportError = stringResource(R.string.settings_backup_export_error)
     val backupImportError = stringResource(R.string.settings_backup_import_error)
@@ -167,6 +173,14 @@ fun SettingsScreen(
         )
 
         ToggleSettingCard(
+            title = stringResource(R.string.settings_key_popup_title),
+            description = stringResource(R.string.settings_key_popup_desc),
+            checked = settings.showKeyPopup,
+            onCheckedChange = { checked -> onUpdate { it.copy(showKeyPopup = checked) } },
+            testTag = "toggle_key_press_popup",
+        )
+
+        ToggleSettingCard(
             title = stringResource(R.string.settings_auto_capitalization_title),
             description = stringResource(R.string.settings_auto_capitalization_desc),
             checked = settings.autoCapitalizationEnabled,
@@ -245,6 +259,104 @@ fun SettingsScreen(
             onCheckedChange = { checked -> onUpdate { it.copy(soundEnabled = checked) } },
             testTag = "toggle_sound",
         )
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PrinceColors.Panel,
+            border = BorderStroke(1.dp, PrinceColors.Edge),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_long_press_delay_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PrinceColors.Ivory,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "${settings.longPressDelayMs} ms",
+                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFamily),
+                    color = PrinceColors.Gold,
+                    modifier = Modifier.fillMaxWidth().testTag("long_press_delay_value"),
+                )
+                Slider(
+                    value = settings.longPressDelayMs.coerceIn(250, 700).toFloat(),
+                    onValueChange = { raw ->
+                        val stepped = (250 + ((raw - 250f) / 50f).roundToInt() * 50)
+                            .coerceIn(250, 700)
+                        onUpdate { it.copy(longPressDelayMs = stepped) }
+                    },
+                    valueRange = 250f..700f,
+                    steps = 8,
+                    colors = SliderDefaults.colors(
+                        thumbColor = PrinceColors.Gold,
+                        activeTrackColor = PrinceColors.Gold,
+                        inactiveTrackColor = PrinceColors.Raised,
+                        activeTickColor = PrinceColors.Night.copy(alpha = 0.25f),
+                        inactiveTickColor = PrinceColors.Edge,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("long_press_delay_slider"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("250 ms", style = MaterialTheme.typography.labelSmall, color = PrinceColors.Muted)
+                    Text("700 ms", style = MaterialTheme.typography.labelSmall, color = PrinceColors.Muted)
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_sound_volume_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = PrinceColors.Ivory,
+                    )
+                    Text(
+                        text = "${(settings.soundVolume.coerceIn(0.1f, 1f) * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFamily),
+                        color = PrinceColors.Gold,
+                    )
+                }
+                Slider(
+                    value = settings.soundVolume.coerceIn(0.1f, 1f),
+                    onValueChange = { raw ->
+                        val stepped = (raw * 10f).roundToInt() / 10f
+                        onUpdate { it.copy(soundVolume = stepped.coerceIn(0.1f, 1f)) }
+                    },
+                    valueRange = 0.1f..1f,
+                    steps = 8,
+                    colors = SliderDefaults.colors(
+                        thumbColor = PrinceColors.Gold,
+                        activeTrackColor = PrinceColors.Gold,
+                        inactiveTrackColor = PrinceColors.Raised,
+                        activeTickColor = PrinceColors.Night.copy(alpha = 0.25f),
+                        inactiveTickColor = PrinceColors.Edge,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("sound_volume_slider"),
+                )
+                OutlinedButton(
+                    onClick = {
+                        keyFeedback.trigger(
+                            soundEnabled = true,
+                            vibrationEnabled = false,
+                            volume = settings.soundVolume,
+                        )
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrinceColors.Gold),
+                    border = BorderStroke(1.dp, PrinceColors.Edge),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("sound_test_button"),
+                ) {
+                    Text(stringResource(R.string.settings_sound_test))
+                }
+            }
+        }
 
         Text(
             text = stringResource(R.string.settings_gestures_title),

@@ -746,6 +746,7 @@ class PrinceAnasInputMethodService :
         keyFeedback.trigger(
             soundEnabled = settingsState.soundEnabled,
             vibrationEnabled = settingsState.vibrationEnabled,
+            volume = settingsState.soundVolume,
         )
     }
 
